@@ -23,7 +23,7 @@ function walk(dir, keep, out = []) {
 
 const isExternal = (u) => /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(u);
 
-function markdownLinks(text) {
+export function markdownLinks(text) {
   const noCode = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
   const links = [];
   for (const m of noCode.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) links.push(m[1]);
@@ -31,7 +31,7 @@ function markdownLinks(text) {
   return links;
 }
 
-function htmlLinks(text) {
+export function htmlLinks(text) {
   const body = text.replace(/<head>[\s\S]*?<\/head>/, (h) => h.replace(/<meta[^>]*>|<link rel="canonical"[^>]*>/g, ''));
   const noScripts = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (s) => s.replace(/>[\s\S]*<\/script>/, '></script>'));
   return [...noScripts.matchAll(/\s(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
@@ -82,4 +82,4 @@ function main() {
   process.exitCode = problems.length ? 1 : 0;
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

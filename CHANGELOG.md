@@ -9,3 +9,4 @@ First public release.
 - 67 examples: 32 dioramas, 23 scenes, 12 site backgrounds. Gallery and catalog.
 - Four templates: 3D diorama, 2D scene, page background, banner.
 - Tools with no dependencies: software preview and GIF export, shader check, docs generator, browser capture through Playwright. 511 tests.
+- Repository tools: site build, link check, README media.

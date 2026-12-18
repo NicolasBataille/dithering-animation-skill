@@ -32,7 +32,7 @@ Claude Code picks it up at the next session and loads it when a request mentions
 For dithered animation, animated pixel art or dioramas, follow skills/dithering-animation/SKILL.md.
 ```
 
-The skill's own text is written in French. Claude reads it without trouble and answers in your language.
+The skill's own text (SKILL.md, references, example titles) is in French.
 
 ## Use
 
@@ -75,16 +75,16 @@ Everything is a function of `t` and periodic, so the loop closes exactly and any
 
 <table>
 <tr>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/16-chateau-hiver.html"><img src="assets/loops/16-chateau-hiver.gif" width="480" alt="A snowed-in castle on a floating block of earth, smoke rising from the chimneys"></a><br><sub>16 · winter castle · 3D, Bayer 8</sub></td>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/38-bassin-koi.html"><img src="assets/loops/38-bassin-koi.gif" width="480" alt="Koi circling in a pond under lily pads and cherry blossom"></a><br><sub>38 · koi pond · 2D</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/16-chateau-hiver.html"><img src="assets/loops/16-chateau-hiver.gif" width="400" alt="A snowed-in castle on a floating block of earth, smoke rising from the chimneys"></a><br><sub>16 · winter castle · 3D, Bayer 8</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/38-bassin-koi.html"><img src="assets/loops/38-bassin-koi.gif" width="400" alt="Koi circling in a pond under lily pads and cherry blossom"></a><br><sub>38 · koi pond · 2D</sub></td>
 </tr>
 <tr>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/41-combat-jrpg.html"><img src="assets/loops/41-combat-jrpg.gif" width="480" alt="A turn-based battle screen with an ice dragon and three heroes"></a><br><sub>41 · turn-based battle · 2D, pixel font</sub></td>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/48-gb-plateforme.html"><img src="assets/loops/48-gb-plateforme.gif" width="480" alt="A four-shade green platformer level"></a><br><sub>48 · handheld platformer · 4 colours</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/41-combat-jrpg.html"><img src="assets/loops/41-combat-jrpg.gif" width="400" alt="A turn-based battle screen with an ice dragon and three heroes"></a><br><sub>41 · turn-based battle · 2D, pixel font</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/48-gb-plateforme.html"><img src="assets/loops/48-gb-plateforme.gif" width="400" alt="A four-shade green platformer level"></a><br><sub>48 · handheld platformer · 4 colours</sub></td>
 </tr>
 <tr>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/56-champ-de-flux.html"><img src="assets/loops/56-champ-de-flux.gif" width="480" alt="Fine dark strokes drifting along a flow field on off-white paper"></a><br><sub>56 · flow field · site background</sub></td>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/57-polyedres.html"><img src="assets/loops/57-polyedres.gif" width="480" alt="A slowly turning polyhedron inside a gold wireframe"></a><br><sub>57 · polyhedra · site background</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/56-champ-de-flux.html"><img src="assets/loops/56-champ-de-flux.gif" width="400" alt="Fine dark strokes drifting along a flow field on off-white paper"></a><br><sub>56 · flow field · site background</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/57-polyedres.html"><img src="assets/loops/57-polyedres.gif" width="400" alt="A slowly turning polyhedron inside a gold wireframe"></a><br><sub>57 · polyhedra · site background</sub></td>
 </tr>
 </table>
 
@@ -102,7 +102,7 @@ The other 61 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 
 **Dioramas.** Three.js r180 with a scale-model camera, tilt-shift blur and a kit of terrain, animated water with foam, trees, houses, temples, boats, articulated people and animals, birds, fish, fire, smoke, rain, snow and fireflies. The composition guide covers twenty layouts (island, street, cutaway, cliff, crater…).
 
-**Site backgrounds.** Twelve abstract loops meant to sit behind text: flow field, polyhedra, dot torus, metaballs, Truchet tiles, reaction–diffusion, a cyclic automaton, moiré, wireframe ridges, a Lorenz attractor, a harmonograph and a mesh gradient. They react to scroll and pointer, run at 30 fps and take an intensity setting so the text in front stays readable. Simulations are computed once and replayed by phase, so they loop too.
+**Site backgrounds.** Twelve abstract loops meant to sit behind text: flow field, polyhedra, dot torus, metaballs, Truchet tiles, reaction–diffusion, a cyclic automaton, moiré, wireframe ridges, a Lorenz attractor, a harmonograph and a mesh gradient. Most of them react to scroll or the pointer. They run at 30 fps and take an intensity setting so the text in front stays readable. Simulations are computed once and replayed by phase, so they loop too.
 
 <p>
 <img src="assets/thumbs/60-truchet.png" width="240" alt="Truchet tiles in brown on cream">
@@ -115,10 +115,10 @@ The other 61 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 
 ## Checking the output
 
-The tools need Node 18 or later and nothing else. Run them from `dithering-animation/`:
+The tools need Node 20 or later and nothing else. Run them from `dithering-animation/`:
 
 ```sh
-node --test tests/                                   # engine, all 67 examples (purity, loop closure, motion), gallery
+node --test tests/*.test.mjs                         # engine, all 67 examples (purity, loop closure, motion), gallery
 node scripts/preview.mjs examples/38-bassin-koi.html --gif   # poster, GIF and motion check, no browser
 node scripts/preview.mjs examples/03-kowloon-2089.html --modes all   # the six render modes side by side
 node scripts/check-shaders.mjs                       # compiles the engine's shaders (glslangValidator, or OpenGL on macOS)
@@ -140,7 +140,7 @@ dithering-animation/     the skill: copy this folder
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites
 assets/                  images for this README and the site thumbnails
-tools/                   site build, link check, README media
+tools/                   site build, link check, README media, their tests
 ```
 
 ## Credits
