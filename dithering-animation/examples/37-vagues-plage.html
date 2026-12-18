@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vagues sur la plage — scène 2D tramée</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Crique des Cyclades en été : deux vagues par boucle (une grande, une petite) naissent à l'horizon,
+// grossissent, déferlent, montent sur le sable en dentelle d'écume puis se retirent en laissant
+// un sable mouillé qui brille. Un crabe fuit l'eau, des mouettes tournent, un voilier tire des bords.
+const W = 320, H = 180, P = 12, TAU = Math.PI * 2, YB = 101;
+const C = {
+  m0: '#0b1026', m1: '#1c2a4a', m2: '#234f7a', m3: '#2f7fa6', m4: '#4fb3c8', m5: '#a8e0e0', m6: '#f4efe1', m7: '#d9c6a0',
+  m8: '#a8875a', m9: '#6b4a33', m10: '#3b2a22', m11: '#2e4a2b', m12: '#5c7a3a', m13: '#9bb05a', m14: '#c0392b', m15: '#e8b04a',
+};
+const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const on = (x, y, d) => B4[((y & 3) << 2) | (x & 3)] < d;
+const shoreY = (x) => 113 + 2 * Math.sin((TAU * 2 * x) / W + 1) + 1.2 * Math.sin((TAU * 5 * x) / W);
+const reachY = (x) => shoreY(x) + 15 + 5 * Math.sin((TAU * 3 * x) / W + 0.5) + 3 * Math.sin((TAU * 7 * x) / W + 2);
+
+const CRAB = [
+  ['.e.....e.', 'cc.ccc.cc', '.ccdcdcc.', 'l.ccccc.l', '.l.l.l.l.'],
+  ['.e.....e.', 'cc.ccc.cc', '.ccdcdcc.', '.lcccccl.', 'l.l...l.l'],
+  ['c.e...e.c', 'c..ccc..c', '.ccdcdcc.', 'l.ccccc.l', '.l.l.l.l.'],
+].map((r) => Dither.sprite(r, { c: C.m14, d: C.m9, l: C.m9, e: C.m10 }));
+const GULL = [['k.......k', '.ww...ww.', '...www...'], ['.........', 'kww.w.wwk', '...www...'], ['...www...', '.ww...ww.', 'k.......k']]
+  .map((r) => Dither.sprite(r, { w: C.m6, k: C.m1 }));
+const BOAT = Dither.sprite(['...m...', '..sm...', '.ssmj..', '.ssmjj.', 'sssmjjj', 'hhhhhhh', '.hhhhh.'], { m: C.m10, s: C.m6, j: C.m5, h: C.m14 });
+
+function paintBack(r, k) {
+  const R = k.rng;
+  r.vgrad([[0, C.m4], [1, C.m5]], 0, 40);
+  for (const [cx, cy, w] of [[64, 13, 24], [182, 8, 16], [262, 19, 20]]) {
+    r.ellipse(cx, cy, w, 4, C.m6).ellipse(cx - w * 0.3, cy - 3, w * 0.45, 4, C.m6).ellipse(cx + w * 0.25, cy - 2, w * 0.35, 3.5, C.m6).hline(cx - w * 0.7, cx + w * 0.7, cy + 3, C.m5);
+  }
+  r.vgrad([[0, C.m2], [0.55, C.m3], [1, C.m4]], 40, YB);
+  // promontoire, village blanc et chapelle au dôme bleu ; îlot au loin
+  r.poly([0, 24, 18, 19, 40, 20, 62, 27, 84, 35, 98, 41, 0, 41], C.m12);
+  for (let y = 19; y < 41; y++) for (let x = 0; x < 98; x++) if (on(x, y, (x - 30) / 70) && r.get(x, y)[2] < 0.3) r.px(x, y, C.m11);
+  r.poly([60, 41, 72, 35, 90, 38, 98, 41], C.m9).hline(62, 96, 40, C.m8);
+  for (const [x, y] of [[14, 22], [22, 24], [44, 23], [52, 26], [60, 29], [27, 27]]) r.rect(x, y, 5, 4, C.m6).rect(x + 3, y, 2, 4, C.m7).px(x + 1, y + 2, C.m3);
+  r.rect(32, 16, 7, 6, C.m6).ellipse(35.5, 16, 3.5, 3, C.m3).px(35, 11, C.m6).px(35, 12, C.m6);
+  r.poly([262, 41, 270, 35, 281, 33, 292, 36, 300, 41], C.m9).hline(270, 290, 35, C.m8);
+  // plage : sable mouillé jusqu'à la laisse de mer, sable sec piqueté
+  for (let x = 0; x < W; x++) {
+    const ys = Math.round(shoreY(x)), yr = reachY(x);
+    r.rect(x, YB, 1, ys - YB, C.m4);
+    for (let y = ys; y < H; y++) {
+      const dry = y - yr;
+      const hs = (Math.imul(x, 374761393) ^ Math.imul(y, 668265263)) >>> 0;
+      r.px(x, y, dry < 1 || (dry < 4 && on(x, y, 1 - dry / 4)) ? C.m8 : hs % 97 < 5 ? C.m8 : hs % 89 < 3 ? C.m6 : C.m7);
+    }
+    if ((x * 37) % 11 < 3) r.px(x, Math.round(yr) + 2 + ((x * 13) % 3), (x & 1) ? C.m11 : C.m12);
+  }
+  for (let i = 0; i < 14; i++) { const x = 30 + i * 9 + (i & 1) * 3, y = 178 - i * 3.2; r.px(x, y, C.m8).px(x + 1, y, C.m8); }
+  for (let i = 0; i < 9; i++) r.px(20 + R() * 230, 142 + R() * 34, R() < 0.5 ? C.m6 : C.m15);
+  r.px(112, 158, C.m15).rect(111, 159, 3, 1, C.m15).px(112, 160, C.m15).px(110, 161, C.m15).px(114, 161, C.m15);
+  // parasol rayé et son ombre, coupé par le bord
+  for (let y = 162; y < 178; y++) for (let x = 248; x < W; x++) if (((x - 290) / 38) ** 2 + ((y - 170) / 7) ** 2 < 1 && on(x, y, 0.55)) r.px(x, y, C.m8);
+}
+
+/** Parasol rayé au premier plan, festons qui battent au vent. */
+function umbrella(g, t, k) {
+  const sh = Math.floor(k.L.saw(t, 6) * 4);
+  g.rect(299, 124, 2, 56, C.m10);
+  for (let y = 119; y <= 136; y++) for (let x = 260; x < W; x++) {
+    const dx = x + 0.5 - 300, dy = y + 0.5 - 136;
+    if ((dx / 40) ** 2 + (dy / 16) ** 2 >= 1 || y > 133 + (Math.floor((x + sh) / 4) & 1) * 2) continue;
+    const band = Math.floor((Math.atan2(dy, dx) + Math.PI) / (Math.PI / 9)) & 1;
+    g.px(x, y, y > 132 ? (band ? C.m9 : C.m8) : band ? C.m14 : C.m6);
+  }
+  g.rect(299, 117, 2, 3, C.m10);
+}
+
+/** Une vague d'âge a (en cycles, 0..2) : approche, déferlement, jet de rive, retrait. */
+function wave(g, k, s, a, A, j) {
+  if (a < 1.2) {
+    const v = a / 1.2, yc = 42 + (YB - 42) * v ** 1.4, amp = 0.4 + 1.6 * v, th = Math.round(v * v * 3);
+    for (let x = 0; x < W; x++) {
+      if (Math.sin((TAU * 3 * x) / W + j * 2.1 + v * 1.5) < 0.8 - 1.6 * v) continue;
+      const y = Math.round(yc + Math.sin((TAU * 4 * x) / W + j + a * 2) * amp);
+      if (v < 0.15 && !on(x, y, v / 0.15)) continue;
+      g.px(x, y, v > 0.8 && on(x, y, (v - 0.8) * 5) ? C.m6 : C.m5);
+      for (let i = 1; i <= th; i++) g.px(x, y + i, C.m2);
+    }
+    return;
+  }
+  if (a < 1.4) {   // lèvre qui plonge et embruns
+    const b = (a - 1.2) / 0.2;
+    for (let x = 0; x < W; x++) if (on(x, YB, 1 - b)) g.px(x, YB - 1 + Math.round(Math.sin(x * 0.4) * 0.6), C.m6);
+    for (const p of s.spray) if (b < 0.8 + p.d * 0.2) g.px(p.x, YB - 2 - p.h * A * (4 * b - 4 * b * b), C.m6);
+  }
+  const up = a < 1.55, u = up ? (a - 1.2) / 0.35 : (a - 1.55) / 0.45;
+  const thr = up ? 0.53 : 0.53 + 0.22 * u, thrS = up ? 0.48 + 0.08 * u : 0.56 + 0.3 * u;
+  for (let x = 0; x < W; x++) {
+    const ys = s.shore[x], yr = ys + A * (s.reach[x] - ys);
+    const yf = up ? YB + (yr - YB) * (1 - (1 - u) ** 2) : yr - (yr - ys) * u * u * (3 - 2 * u);
+    const shift = Math.round(up ? yf - YB : yr - YB - (yr - yf) * 0.4);
+    for (let y = YB; y < Math.min(H, Math.ceil(yf)); y++) {
+      const n = s.foam[((((y - shift) % H) + H) % H) * W + x];
+      if (y < ys) { if (n > thrS) g.px(x, y, C.m6); continue; }
+      g.px(x, y, yf - y < (up ? 2 : 1) || n > thr ? C.m6 : C.m5);
+    }
+    if (!up) for (let y = Math.ceil(yf); y < yr; y++) if (on(x, y, 0.45 * (1 - u) * (1 - (y - yf) / (yr - yf + 1)))) g.px(x, y, C.m5);
+  }
+}
+
+Dither.pixels({
+  title: 'Vagues sur la plage',
+  palette: 'mediterranee',
+  period: P,
+  still: 9,
+  size: [W, H],
+
+  setup(g, k) {
+    const s = k.state, R = k.rng;
+    s.back = new Dither.Raster(W, H);
+    paintBack(s.back, k);
+    s.shore = Array.from({ length: W }, (_, x) => Math.round(shoreY(x)));
+    s.reach = Array.from({ length: W }, (_, x) => reachY(x));
+    s.foam = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) s.foam[y * W + x] = k.fbm2(x * 0.11, y * 0.42, 3, 21);
+    s.spray = Array.from({ length: 70 }, () => ({ x: R() * W, h: 3 + R() * 7, d: R() }));
+    s.glints = Array.from({ length: 46 }, () => ({ x: R() * W, y: 45 + R() * 52, c: 2 + Math.floor(R() * 5), p: R() }));
+  },
+
+  draw(g, t, k) {
+    const s = k.state, L = k.L, ph = t / P;
+    g.buf.set(s.back.buf);
+    // Éclats du soleil sur la mer.
+    for (const gl of s.glints) if (Math.sin(TAU * (ph * gl.c + gl.p)) > 0.7) g.hline(gl.x, gl.x + (gl.y > 75 ? 2 : 1), gl.y, C.m6);
+    // Voilier qui tire des bords à l'horizon.
+    const bx = Math.round(206 + 44 * L.pingpong(t, 1));
+    g.sprite(BOAT, bx, 33 + Math.round(0.6 * L.sin(t, 4)), { flipX: ph >= 0.5 });
+
+    // Deux vagues par boucle, la seconde plus petite.
+    const ages = [k.fract(ph) * 2, k.fract(ph - 0.5) * 2];
+    ages.forEach((a, j) => wave(g, k, s, a, j ? 0.72 : 1, j));
+
+    // Crabe : flâne de côté, lève les pinces et fuit quand l'eau arrive, revient quand elle se retire.
+    const flee = (a) => (a < 1.42 || a > 1.98 ? 0 : a < 1.58 ? k.smoothstep(1.42, 1.58, a) : 1 - k.smoothstep(1.58, 1.98, a));
+    const e = Math.max(flee(ages[0]), 0.72 * flee(ages[1]));
+    const cx = Math.round(166 + 24 * L.sin(t, 1) + 8 * e), cy = Math.round(136 + 11 * e);
+    g.sprite(CRAB[e > 0.12 ? 2 : Math.floor((cx + cy) / 2) & 1], cx, cy);
+    umbrella(g, t, k);
+
+    // Mouettes : boucles lentes, battements par rafales, plané le reste du temps.
+    [[118, 24, 52, 8, 1, 0], [214, 30, 34, 6, -2, 0.4], [150, 58, 60, 10, 1, 0.7]].forEach(([mx, my, rx, ry, c, o]) => {
+      const a = TAU * (ph * c + o), dir = -Math.sin(a) * c;
+      const flap = k.fract(ph * 3 + o) < 0.35, f = flap ? [0, 1, 2, 1][Math.floor(k.fract(ph * 48 + o) * 4)] : 1;
+      g.sprite(GULL[f], Math.round(mx + Math.cos(a) * rx), Math.round(my + Math.sin(a) * ry) + (f === 2 ? 2 : 0), { flipX: dir < 0 });
+    });
+  },
+});
+</script>
+</body>
+</html>

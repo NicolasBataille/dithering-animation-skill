@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tableau des départs — scène 2D tramée</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Hall de gare un soir d'automne : tableau à palettes dont les destinations se retournent lettre
+// par lettre, horloge à trotteuse, voyant de départ immédiat, bandeau qui défile, pigeon. Boucle de 16 s.
+const W = 320, H = 180, P = 16, X0 = 30, Y0 = 75, FLIP = 0.06, MAXF = 16;
+const DRUM = " ABCDEFGHIJKLMNOPQRSTUVWXYZÀÉ0123456789:'.";
+const row = (h, d, v, e) => h + ' ' + d.padEnd(12) + ' ' + v.padStart(2) + ' ' + e.padEnd(9);
+const ROWS = [
+  [row('18:42', 'MARSEILLE', '3', 'IMMÉDIAT'), row('18:42', 'VIA AVIGNON', '3', 'IMMÉDIAT')],
+  [row('18:55', 'BORDEAUX', '7', 'À L\'HEURE'), row('18:55', 'VIA POITIERS', '7', 'À L\'HEURE')],
+  [row('19:04', 'STRASBOURG', '11', 'RETARD 10'), row('19:04', 'VIA NANCY', '11', 'RETARD 10')],
+  [row('19:17', 'LILLE', '2', 'À L\'HEURE'), row('19:17', 'DIRECT', '2', 'À L\'HEURE')],
+  [row('19:30', 'NANTES', '5', 'À L\'HEURE'), row('19:30', 'VIA LE MANS', '5', 'À L\'HEURE')],
+];
+const MSG = 'BON VOYAGE · ATTENTION À LA FERMETURE DES PORTES · ';
+const PIGEON = [
+  ['......bb.', '.....bbeo', '..aaabbb.', '.aaaaaab.', 'aaaaaaa..', '..k..k...'],
+  ['.........', '.........', '..aaabb..', '.aaaaaabb', 'aaaaaaabe', '..k..k..o'],
+];
+const id = (c) => DRUM.indexOf(c), N = DRUM.length;
+
+// Palette n° j de la ligne r à l'instant t : [lettre] au repos, [avant, après, avancement] en vol.
+function flap(r, j, t) {
+  const [A, B] = ROWS[r];
+  let shown = A[j];
+  for (const [tu, from, to] of [[0.6 + 1.5 * r, A, B], [8.4 + 1.5 * r, B, A]]) {
+    const a = from[j], b = to[j], e = (t - tu - j * 0.03) / FLIP;
+    if (e < 0 || a === b) break;
+    const m = Math.min((id(b) - id(a) + N) % N, MAXF);
+    if (e >= m) { shown = b; continue; }
+    const s = (i) => (i === 0 ? a : DRUM[(id(b) - m + i + N) % N]), k = Math.floor(e);
+    return [s(k), s(k + 1), e - k];
+  }
+  return [shown];
+}
+
+Dither.pixels({
+  title: 'Tableau des départs',
+  palette: 'automne',
+  period: P,
+  still: 3.95,
+  size: [W, H],
+  setup(g, k) {
+    const c = (i) => k.pal(i);
+    const C = { k: c(0), d1: c(1), d2: c(2), d3: c(3), d4: c(4), d5: c(5), d6: c(6), d7: c(7), w: c(8), r1: c(12), r2: c(13), sl: c(14), sl2: c(15) };
+    const bg = new Dither.Raster(W, H);
+    // Pignon vitré du hall : ciel du soir derrière les carreaux, arc et meneaux de fonte.
+    bg.vgrad([[0, C.d4], [0.5, C.d5], [1, C.d6]], 0, H);
+    bg.ellipse(250, 22, 26, 5, C.d7).ellipse(236, 26, 18, 4, C.d7).ellipse(64, 30, 22, 4, C.d6);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot(x - 160, (y - 190) * 1.2);
+      if (d > 212) bg.px(x, y, C.d1);
+      else if (d > 207) bg.px(x, y, C.k);
+    }
+    for (let x = 0; x < W; x += 20) bg.rect(x, 0, 2, H, C.d1);
+    for (const y of [18, 36]) bg.rect(0, y, W, 2, C.d1);
+    bg.rect(0, 166, W, 14, C.d2).rect(0, 166, W, 1, C.d3);
+    for (let x = 0; x < W; x += 24) bg.rect(x, 167, 1, 13, C.d1);
+    // Tableau suspendu : tiges, cadre de bois, rivets, titres.
+    bg.line(60, 0, 60, 40, C.k, 1, 2).line(260, 0, 260, 40, C.k, 1, 2).line(160, 0, 160, 5, C.k, 1, 2);
+    bg.rect(20, 40, 280, 126, C.k).rect(21, 41, 278, 124, C.d3).rect(21, 41, 278, 1, C.d4).rect(23, 43, 274, 120, C.k);
+    for (const [x, y] of [[22, 42], [297, 42], [22, 163], [297, 163]]) bg.px(x, y, C.d6);
+    bg.text('DÉPARTS', 30, 48, C.w, { scale: 2 });
+    bg.text('GRANDES LIGNES', 289, 53, C.d5, { align: 'right' });
+    [['HEURE', 0], ['DESTINATION', 6], ['VOIE', 19], ['ÉTAT', 23]].forEach(([s, col]) => bg.text(s, X0 + col * 8 + 1, 65, C.d5));
+    bg.rect(28, 147, 264, 13, C.k);
+    for (let y = 148; y < 159; y += 2) for (let x = 29; x < 291; x += 2) bg.px(x, y, C.d1);
+    // Horloge de quai : cadran, index, aiguilles fixes (18 h 41).
+    bg.circle(160, 21, 16, C.k).circle(160, 21, 14, C.w);
+    for (let h = 0; h < 12; h++) {
+      const a = (h / 12) * k.TAU, l = h % 3 ? 2 : 3;
+      bg.line(160 + Math.sin(a) * (13 - l), 21 - Math.cos(a) * (13 - l), 160 + Math.sin(a) * 12, 21 - Math.cos(a) * 12, C.k, 1, h % 3 ? 1 : 2);
+    }
+    const hand = (a, len, w) => bg.line(160, 21, 160 + Math.sin(a) * len, 21 - Math.cos(a) * len, C.k, 1, w);
+    hand(((6 + 41 / 60) / 12) * k.TAU, 7, 2);
+    hand((41 / 60) * k.TAU, 11, 2);
+    const pmap = { a: C.sl, b: C.sl2, e: C.k, o: C.d5, k: C.d5 };
+    k.state = { C, bg: bg.buf, pigeon: PIGEON.map((p) => Dither.sprite(p, pmap)), msgW: Dither.font.measure(MSG) + 6 };
+  },
+  draw(g, t, k) {
+    const s = k.state, C = s.C, E = k.ease, TAU = k.TAU, ph = t / P;
+    g.buf.set(s.bg);
+    const glyph = (ch, x, y, y0, y1, col) => Dither.font.draw(ch, x, y, 1, (px, py) => { if (py >= y0 && py < y1) g.px(px, py, col); });
+
+    // Palettes : la moitié haute tombe (arête claire), puis le dos dévoile la moitié basse.
+    for (let r = 0; r < 5; r++) for (let j = 0; j < 31; j++) {
+      const x = X0 + j * 8, y = Y0 + r * 14, f = flap(r, j, t);
+      const col = j < 5 ? C.d7 : C.w;
+      g.rect(x, y, 7, 11, C.d1).rect(x, y + 5, 7, 1, C.k);
+      if (f.length === 1) { glyph(f[0], x + 1, y + 2, y, y + 11, col); continue; }
+      const [a, b, u] = f;
+      if (u < 0.5) {
+        const e = y + Math.round(u * 10);
+        glyph(b, x + 1, y + 2, y, e, col);
+        g.rect(x, e, 7, y + 5 - e, C.d2).rect(x, e, 7, 1, C.d4);
+        glyph(a, x + 1, y + 2, y + 6, y + 11, col);
+      } else {
+        const e = y + 6 + Math.round((u - 0.5) * 10);
+        glyph(b, x + 1, y + 2, y, e, col);
+        glyph(a, x + 1, y + 2, e, y + 11, col);
+        g.rect(x, Math.min(e, y + 10), 7, 1, C.d4);
+      }
+    }
+    // Voyant du départ immédiat : clignote une fois par seconde.
+    const on = k.L.wave(t, 16);
+    g.circle(288, Y0 + 5, 2.5, on > 0.5 ? C.r2 : C.r1);
+    if (on > 0.5) g.px(287, Y0 + 4, C.d7).blend('add').glow(288, Y0 + 5, 9, C.r2, 0.6 * on).blend('normal');
+
+    // Bandeau lumineux : le message défile d'une largeur exacte par boucle.
+    const off = Math.round(ph * s.msgW) % s.msgW;
+    for (const x0 of [29 - off, 29 - off + s.msgW]) {
+      Dither.font.draw(MSG, x0, 150, 1, (px, py) => { if (px >= 29 && px < 291) g.px(px, py, C.d6); });
+    }
+
+    // Trotteuse rouge : un tour, pause à midi.
+    const a = TAU * Math.min(1, t / (0.92 * P));
+    g.line(160 - Math.sin(a) * 3, 21 + Math.cos(a) * 3, 160 + Math.sin(a) * 12, 21 - Math.cos(a) * 12, C.r2);
+    g.circle(160 + Math.sin(a) * 9, 21 - Math.cos(a) * 9, 1.5, C.r2).px(160, 21, C.r2);
+
+    // Pigeon sur le cadre : marche, picore, repart dans l'autre sens.
+    const go = E.inOutSine(k.clamp((t - 1) / 3.5)) - E.inOutSine(k.clamp((t - 8) / 3.5));
+    const moving = (t > 1 && t < 4.5) || (t > 8 && t < 11.5);
+    const peck = !moving && k.fract(t / 0.8 + 0.2) < 0.3;
+    const step = moving && k.fract(t * 4 + 0.1) < 0.5 ? 1 : 0;
+    g.sprite(s.pigeon[peck ? 1 : 0], 214 + Math.round(go * 44), 34 - step, { flipX: t >= 8 || t < 1 });
+  },
+});
+</script>
+</body>
+</html>

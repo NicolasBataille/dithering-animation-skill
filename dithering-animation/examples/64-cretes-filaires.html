@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crêtes filaires — fond tramé abstrait</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Terrain filaire qui défile : des lignes de crête parallèles avancent vers nous, dessinées de la
+// plus proche à la plus lointaine avec un horizon flottant (chaque ligne ne se trace qu'au-dessus
+// de celles déjà tracées : les reliefs se cachent). Relief en sinus de fréquences entières le long
+// de la marche, périodique sur la distance parcourue en une boucle : raccord exact. Vallée au
+// centre, lune basse au-dessus de l'horizon. Le pointeur déplace un peu le regard. 24 s.
+const P = 24, ROWS = 46, DZ = 1, ZP = 46;
+// [fréquence en x, nombre d'ondes le long de la boucle, amplitude, phase]
+const WAVES = [[0.11, 1, 1.0, 0.3], [0.23, 2, 0.55, 1.7], [0.47, 5, 0.22, 4.1], [0.9, 9, 0.08, 2.2], [0.05, 3, 0.7, 5.3]];
+
+Dither.pixels({
+  title: 'Crêtes filaires',
+  palette: 'himalaya',
+  period: P,
+  still: 6,
+  pixelSize: 3,
+  fps: 30,
+  setup(g, k) {
+    const R = k.rng, c = (i) => Dither.parseColor(k.pal(i));
+    k.state = {
+      stars: Array.from({ length: 90 }, () => [R(), R() * 0.36, R()]),
+      line: [c(4), c(5), c(6), c(7), c(8)], ymin: new Float32Array(0),
+    };
+  },
+  draw(g, t, k) {
+    const { w: W, h: H, TAU, L } = k, s = k.state, B = g.buf, ph = t / P;
+    const hor = H * 0.4, F = H * 0.9, camH = 2.3, look = k.pointer.active ? (k.pointer.x - 0.5) * W * 0.08 : 0;
+    g.vgrad([[0, k.pal(0)], [0.32, k.pal(1)], [0.4, k.pal(2)], [0.41, k.pal(0)], [1, k.pal(1)]]);
+    for (const [x, y, p] of s.stars) if (Math.sin(TAU * (ph * 3 + p)) > -0.2) g.px(x * W, y * H, k.pal(6), 0.5 + 0.5 * Math.sin(TAU * (ph * 3 + p)));
+    const mx = W * 0.62 + look * 0.3, my = hor - H * 0.1;
+    g.glow(mx, my, H * 0.32, k.pal(10), 0.16).circle(mx, my, H * 0.055, k.pal(12)).circle(mx - H * 0.012, my - H * 0.01, H * 0.05, k.pal(7), 0.55);
+    if (s.ymin.length !== W) s.ymin = new Float32Array(W);
+    s.ymin.fill(H);
+    const scroll = ph * ZP, fr = scroll % DZ;
+    const height = (X, z) => {
+      const u = z / ZP;
+      let h = 0;
+      for (const [fx, n, a, p] of WAVES) h += a * (1 - Math.abs(Math.sin(fx * X + TAU * n * u + p)));
+      const valley = k.smoothstep(1.2, 7, Math.abs(X - 1.5 * Math.sin(TAU * u + 0.8)));
+      return h * (0.15 + 1.6 * valley) - 0.4;
+    };
+    let prev = null;
+    for (let j = 0; j < ROWS; j++) {
+      const d = 1.2 + j * DZ - fr, zw = scroll + d, fog = k.clamp((d - 3) / (ROWS - 6)), cur = new Float32Array(W);
+      for (let x = 0; x < W; x++) {
+        const X = (x - W / 2 - look) * d / F;
+        cur[x] = hor + (camH - height(X, zw)) * F / d;
+      }
+      // Couleur : blanc proche, bleu lointain.
+      const li = (1 - fog) * (s.line.length - 1), i0 = Math.min(s.line.length - 2, Math.floor(li)), base = Dither.mixColor(s.line[i0], s.line[i0 + 1], li - i0);
+      const alpha = d < 2.2 ? k.smoothstep(1.2, 2.2, d) : 1 - 0.7 * fog * fog;
+      for (let x = 0; x < W; x++) {
+        const y1 = cur[x], y0 = x > 0 ? cur[x - 1] : y1, top = Math.round(Math.min(y0, y1)), bot = Math.round(Math.max(y0, y1));
+        const lim = s.ymin[x], c = base;
+        for (let y = Math.max(0, top); y <= bot && y < lim && y < H; y++) {
+          const o = (y * W + x) * 3;
+          B[o] += (c[0] - B[o]) * alpha; B[o + 1] += (c[1] - B[o + 1]) * alpha; B[o + 2] += (c[2] - B[o + 2]) * alpha;
+        }
+        if (y1 < lim) s.ymin[x] = y1;
+      }
+      prev = cur;
+    }
+    void prev;
+  },
+});
+</script>
+</body>
+</html>

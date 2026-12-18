@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volcan préhistorique — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Vallée volcanique de la Préhistoire, aube rouge d'une saison chaude, humeur menaçante : le volcan
+// gronde au fond, deux coulées de lave descendent son flanc, le panache monte, des bombes de lave
+// jaillissent du cratère ; dans la vallée, un troupeau de sauropodes longe la rivière, un geyser
+// crache par intervalles, des ptérosaures tournent, des braises flottent au-dessus des fougères.
+const K = Dither.kit, P = 30, TAU = Math.PI * 2;
+// Palette « volcan » : chaque couleur de la scène vient d'ici.
+const C = {
+  black: '#070302', char: '#1a0805', ox: '#3a0f08', maroon: '#62160b', blood: '#931f0d', red: '#c4320f',
+  lava: '#ec5a14', orange: '#ff8c1a', amber: '#ffc23d', yellow: '#fff07a', basalt: '#3d3d45', ash: '#5c5a62',
+  grey: '#85828a', fern: '#2d3b2a', green: '#4e6b3a', bone: '#d8d2c8',
+};
+const VOLC = [-6, -38], CRATER_Y = 25;
+// Rivière : de l'arrière-plan droit vers le premier plan gauche.
+const RIVER = [[34, -26], [20, -14], [9, -6], [0, 0], [-10, 7], [-24, 13], [-40, 18]];
+function riverDist(x, z) {
+  let best = 99;
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [ax, az] = RIVER[i], [bx, bz] = RIVER[i + 1], dx = bx - ax, dz = bz - az;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - u * dx, z - az - u * dz));
+  }
+  return best;
+}
+function H(x, z) {
+  const d = Math.hypot(x - VOLC[0], z - VOLC[1]);
+  let h = 27 * Math.pow(Math.max(0, 1 - d / 34), 1.25);
+  h -= 5 * Dither.smoothstep(4.2, 2.2, d);                                    // cratère
+  const rd = riverDist(x, z);
+  h += 3.2 * Dither.smoothstep(3, 16, rd) * (1 - Dither.smoothstep(26, 40, d)); // versants de la vallée
+  h -= 1.4 * Dither.smoothstep(3.2, 0.8, rd);                                 // lit de la rivière
+  h += 4.5 * K.bump(x, z, 26, 4, 12, 1.4) + 3.5 * K.bump(x, z, -22, -8, 11, 1.4);
+  h += 16 * K.bump(x, z, -55, -80, 30, 1.2) + 12 * K.bump(x, z, 45, -85, 32, 1.2) + 9 * K.bump(x, z, 80, -50, 24, 1.3);   // crêtes lointaines
+  return h + 0.9 * (Dither.fbm2(x * 0.12, z * 0.12, 3, 6) - 0.5);
+}
+function groundColor(x, y, z, slope) {
+  const d = Math.hypot(x - VOLC[0], z - VOLC[1]), n = Dither.fbm2(x * 0.25, z * 0.25, 2, 4);
+  if (d < 4.6) return C.char;
+  if (d < 30 && y > 3.5) return slope > 0.45 ? C.char : n > 0.6 ? C.ash : C.basalt;
+  if (y < -0.6) return C.ash;
+  if (slope > 0.42) return C.basalt;
+  return n > 0.6 ? C.green : n < 0.3 ? C.basalt : C.fern;
+}
+
+// Coulée de lave : ruban posé sur le flanc, couleurs non éclairées qui descendent en pulsations.
+function lavaFlow(points, width) {
+  const path = K.path(points, false), n = 70, pos = [], idx = [];
+  for (let i = 0; i <= n; i++) {
+    const a = path.at(i / n), nx = -a.tangent.z, nz = a.tangent.x, l = Math.hypot(nx, nz) || 1, w = width * (0.7 + 0.5 * Math.sin(i * 0.7));
+    for (const s of [-1, 1]) { const x = a.p.x + (nx / l) * w * s, z = a.p.z + (nz / l) * w * s; pos.push(x, H(x, z) + 0.12, z); }
+    if (i < n) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const ramp = [C.blood, C.red, C.lava, C.orange, C.amber].map((c) => new THREE.Color(c)), c = new THREE.Color();
+  const update = (t, seed) => {
+    const col = geo.attributes.color;
+    for (let i = 0; i <= n; i++) {
+      const s = i / n, pulse = 0.5 + 0.5 * Math.sin(TAU * (s * 4 - 3 * t / P) + seed), heat = Math.max(0, Math.min(3.999, (1 - s) * 2.2 + pulse * 1.8));
+      const j = Math.floor(heat);
+      c.copy(ramp[j]).lerp(ramp[j + 1], heat - j);
+      col.setXYZ(i * 2, c.r, c.g, c.b); col.setXYZ(i * 2 + 1, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+  };
+  return { mesh, update, path };
+}
+
+// Sauropode : corps massif, long cou en trois segments, queue, quatre pattes articulées.
+function sauropod(s, color, color2) {
+  const g = new THREE.Group();
+  const body = K.blob(1.5 * s, color, { squash: 0.75, jitter: 0.1, seed: 3, y: 2.3 * s });
+  body.scale.x = 1.7;
+  g.add(body);
+  const neck = new THREE.Group();
+  neck.position.set(1.9 * s, 2.7 * s, 0);
+  let tip = neck;
+  for (let i = 0; i < 3; i++) {
+    const seg = new THREE.Group();
+    seg.position.y = i ? 1.25 * s : 0;
+    seg.rotation.z = i ? -0.18 : -0.55;
+    seg.add(K.cyl(0.32 * s * (1 - i * 0.18), 0.42 * s * (1 - i * 0.18), 1.35 * s, i % 2 ? color2 : color, { seg: 6 }));
+    tip.add(seg);
+    tip = seg;
+  }
+  const head = K.box(0.75 * s, 0.38 * s, 0.4 * s, color2, { center: true, x: 0.25 * s, y: 1.45 * s });
+  tip.add(head);
+  g.add(neck);
+  const tail = new THREE.Group();
+  tail.position.set(-2.3 * s, 2.4 * s, 0);
+  const tc = K.cone(0.5 * s, 4.2 * s, color, { seg: 6, center: true, x: -1.9 * s });
+  tc.rotation.z = Math.PI / 2 + 0.25;
+  tail.add(tc);
+  g.add(tail);
+  const legs = [[1.3, 0.55, 0], [1.3, -0.55, 0.5], [-1.4, 0.55, 0.5], [-1.4, -0.55, 0]].map(([lx, lz, ph]) => {
+    const p = new THREE.Group();
+    p.position.set(lx * s, 1.9 * s, lz * s);
+    p.add(K.cyl(0.3 * s, 0.36 * s, 1.9 * s, color2, { seg: 6, y: -1.9 * s }));
+    p.userData.ph = ph;
+    g.add(p);
+    return p;
+  });
+  const pose = (phase, amount, t, L, seed) => {
+    legs.forEach((l) => { l.rotation.z = 0.28 * amount * Math.sin(TAU * (phase + l.userData.ph)); });
+    body.position.y = 2.3 * s + 0.08 * s * amount * Math.abs(Math.sin(TAU * phase * 2));
+    neck.rotation.z = 0.12 * L.sin(t, 2, seed) - 0.05 * amount * Math.sin(TAU * phase * 2);
+    neck.rotation.y = 0.25 * L.sin(t, 1, seed + 0.3);
+    tail.rotation.y = 0.2 * Math.sin(TAU * phase);
+  };
+  return { group: g, pose };
+}
+
+Dither.diorama({
+  title: 'Volcan préhistorique',
+  palette: 'volcan',
+  period: P,
+  sky: { top: C.maroon, horizon: C.lava, bottom: C.red, curve: 0.55 },
+  fog: { color: C.red, near: 115, far: 250 },
+  camera: { fov: 28, distance: 112, pitch: 24, yaw: -14, sweep: 6, target: [-2, 11, -12] },
+  light: { sun: { color: '#ffb070', intensity: 3.0, dir: [0.85, 0.42, -0.15], area: 48 }, hemi: { sky: '#e8a080', ground: C.ox, intensity: 1.1 } },
+  tilt: { focus: 0.58, band: 0.22, falloff: 0.28, blur: 8 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    k.add(K.terrain({ size: [200, 170], seg: [130, 110], x: 0, z: -36, height: H, color: groundColor }));
+    const river = K.water({
+      size: [110, 70], seg: [110, 70], x: -2, z: -4, level: -0.55, period: P,
+      depthAt: (x, z) => -0.55 - H(x, z), deep: C.char, mid: C.char, shallow: C.basalt, spray: C.ash, foam: C.grey,
+      waves: [{ dir: [-0.8, 0.5], amp: 0.07, len: 3.5, cycles: 6 }, { dir: [-0.5, 0.9], amp: 0.04, len: 1.8, cycles: 11 }], foamDepth: 0.3, swashCycles: 5,
+    });
+    river.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true });   // eau sombre, non éclairée : elle reste lisible sous le soleil rasant
+    k.add(river.mesh);
+
+    // Cratère : lac de lave et lumière ; deux coulées sur le flanc.
+    const pool = K.cyl(3.2, 2.8, 0.4, null, { material: K.glow(C.orange, 1.8), x: VOLC[0], y: CRATER_Y - 2.4, z: VOLC[1], seg: 12, cast: false });
+    k.add(pool);
+    const craterLight = new THREE.PointLight(K.col(C.orange), 30, 40, 2);
+    craterLight.position.set(VOLC[0], CRATER_Y + 3, VOLC[1]);
+    k.add(craterLight);
+    const flows = [
+      lavaFlow([[VOLC[0] + 2, VOLC[1] + 2.4], [VOLC[0] + 5, VOLC[1] + 9], [VOLC[0] + 6, VOLC[1] + 16], [VOLC[0] + 10, VOLC[1] + 22], [VOLC[0] + 13, VOLC[1] + 30]], 0.9),
+      lavaFlow([[VOLC[0] - 2, VOLC[1] + 2.6], [VOLC[0] - 6, VOLC[1] + 10], [VOLC[0] - 7, VOLC[1] + 18], [VOLC[0] - 12, VOLC[1] + 26]], 0.7),
+    ];
+    flows.forEach((f) => k.add(f.mesh));
+    const flowLights = [[VOLC[0] + 9, VOLC[1] + 20], [VOLC[0] - 8, VOLC[1] + 18]].map(([x, z]) => {
+      const l = new THREE.PointLight(K.col(C.lava), 10, 18, 2);
+      l.position.set(x, H(x, z) + 2, z);
+      k.add(l);
+      return l;
+    });
+
+    // Panache : deux fumées épaisses, et des bombes de lave lancées du cratère.
+    const plumes = [
+      K.smoke({ x: VOLC[0], y: CRATER_Y, z: VOLC[1], period: P, cycles: 2, count: 16, rise: 34, drift: [14, 3], size: 3.4, color: C.ash, opacity: 0.85 }),
+      K.smoke({ x: VOLC[0] + 1, y: CRATER_Y, z: VOLC[1], period: P, cycles: 3, count: 12, rise: 26, drift: [8, 5], size: 2.6, color: C.basalt, opacity: 0.8 }),
+    ];
+    plumes.forEach((p) => k.add(p.group));
+    const bombN = 16, bombs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.45, 0), K.glow('#ffffff', 2), bombN), bombSeeds = [];
+    for (let i = 0; i < bombN; i++) {
+      const a = R() * TAU, sp = 2 + R() * 5;
+      bombSeeds.push({ v: [Math.cos(a) * sp, 10 + R() * 8, Math.sin(a) * sp], off: R() });
+      bombs.setColorAt(i, K.col([C.amber, C.orange, C.yellow][i % 3]));
+    }
+    bombs.castShadow = false; bombs.frustumCulled = false;
+    k.add(bombs);
+    const embers = K.particles({ kind: 'embers', count: 60, period: P, area: [40, 14, 30], x: 2, y0: 3, z: -14, colors: [C.amber, C.orange, C.lava], wind: [0.8, 0.4], size: 0.16, cycles: 2 });
+    k.add(embers.object);
+
+    // Fougères arborescentes, prêles et rochers dans la vallée.
+    let placed = 0;
+    for (let tries = 0; placed < 46 && tries < 900; tries++) {
+      const x = (R() - 0.5) * 100, z = -30 + R() * 50, rd = riverDist(x, z), y = H(x, z);
+      if (rd < 3.5 || Math.hypot(x - VOLC[0], z - VOLC[1]) < 30 || y > 6) continue;
+      still.add(K.tree.palm({ x, y: y - 0.1, z, h: 3.5 + R() * 3, lean: 0.12 + R() * 0.2, leaves: 8, seed: placed, colors: [C.fern, C.green], trunk: C.maroon }));
+      placed++;
+    }
+    for (let i = 0; i < 24; i++) {
+      const x = (R() - 0.5) * 90, z = -26 + R() * 46;
+      if (riverDist(x, z) < 2.6) continue;
+      still.add(K.blob(0.6 + R() * 1.3, R() > 0.5 ? C.basalt : C.ash, { jitter: 0.5, seed: i, squash: 0.6, x, y: H(x, z) - 0.2, z }));
+    }
+    k.add(K.tufts({ count: 900, area: [100, 56], x: 0, z: -6, where: (x, z) => riverDist(x, z) > 2.8 && H(x, z) < 5 && Math.hypot(x - VOLC[0], z - VOLC[1]) > 28, heightAt: H, colors: [C.fern, C.green, C.green], r: 0.3, h: 1.0, seed: 5 }));
+    // Geyser : cône de concrétions et bassin.
+    const GEY = [17, 6];
+    still.add(K.cone(2.2, 1.2, C.bone, { x: GEY[0], y: H(GEY[0], GEY[1]) - 0.3, z: GEY[1], seg: 9 }));
+    still.add(K.cyl(1.3, 1.3, 0.1, C.grey, { x: GEY[0], y: H(GEY[0], GEY[1]) + 0.92, z: GEY[1], seg: 9, cast: false }));
+    k.add(K.bake(still));
+    const jet = new THREE.Group();
+    jet.position.set(GEY[0], H(GEY[0], GEY[1]) + 0.9, GEY[1]);
+    const jetParts = [0, 1, 2, 3, 4].map((i) => { const b = K.blob(0.7 - i * 0.06, i % 2 ? C.bone : C.grey, { detail: 0, jitter: 0.3, seed: i, cast: false }); jet.add(b); return b; });
+    k.add(jet);
+    const steam = K.smoke({ x: GEY[0], y: H(GEY[0], GEY[1]) + 2, z: GEY[1], period: P, cycles: 4, count: 8, rise: 9, drift: [2, 1], size: 1, color: C.bone, opacity: 0.6 });
+    k.add(steam.group);
+
+    // Troupeau de sauropodes qui longe la rivière, ptérosaures qui tournent.
+    // rive du côté du volcan : aller le long de l'eau, retour un peu plus haut sur le versant
+    const herdPath = K.path([[15, -18], [6, -11.5], [-3, -5.5], [-12, 0.5], [-9, -4], [0, -10], [9, -15.5]], true);
+    const herd = [[1.6, C.bone, C.grey, 0], [1.25, C.grey, C.ash, 0.06], [1.0, C.bone, C.grey, 0.11]].map(([sz, c1, c2, off]) => {
+      const d = sauropod(sz, c1, c2);
+      d.group.rotation.order = 'YXZ';
+      k.add(d.group);
+      return { d, off, sz };
+    });
+    const ptero = [0, 1, 2].map((i) => {
+      const b = K.bird({ size: 2.8, color: C.maroon, wing: C.ox });
+      b.group.add(K.cone(0.18, 0.9, C.maroon, { center: true, x: 0.5, y: 0.05, rz: -Math.PI / 2, seg: 4 }));
+      b.group.rotation.order = 'YXZ';
+      k.add(b.group);
+      return b;
+    });
+
+    k.state = { river, flows, craterLight, flowLights, pool, plumes, bombs, bombSeeds, embers, jet, jetParts, steam, GEY, herd, herdPath, ptero,
+      steps: Math.round(herdPath.length / 2.4), dummy: new THREE.Object3D() };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P;
+    s.river.update(t);
+    s.flows.forEach((f, i) => f.update(t, i * 1.7));
+    s.plumes.forEach((p) => p.update(t));
+    s.embers.update(t);
+    s.steam.update(t);
+
+    // Le volcan gronde : lueur du cratère et des coulées qui palpitent.
+    const rumble = 0.75 + 0.35 * L.noise(t, 4.1, 6) + 0.25 * L.wave(t, 3, 0.1);
+    s.craterLight.intensity = 30 * rumble;
+    s.flowLights.forEach((l, i) => K.flicker(l, t, L, 10, 0.35, i * 2.9, 5));
+    s.pool.material.color.copy(K.col(C.orange)).multiplyScalar(1.4 + 0.6 * L.noise(t, 1.3, 8));
+
+    // Bombes de lave : trois salves par boucle, arcs balistiques.
+    s.bombSeeds.forEach((b, i) => {
+      const a = k.fract(3 * ph + b.off * 0.25 + 0.5), tau = a * 4;
+      const on = a < 0.6, sc = on ? Math.sin(Math.PI * a / 0.6) : 0;
+      if (on) s.dummy.position.set(VOLC[0] + b.v[0] * tau, CRATER_Y - 2 + b.v[1] * tau - 4.9 * tau * tau, VOLC[1] + b.v[2] * tau);
+      else s.dummy.position.set(VOLC[0], CRATER_Y - 2, VOLC[1]);
+      s.dummy.scale.setScalar(sc);
+      s.dummy.updateMatrix();
+      s.bombs.setMatrixAt(i, s.dummy.matrix);
+    });
+    s.bombs.instanceMatrix.needsUpdate = true;
+
+    // Geyser : deux éruptions par boucle, colonne qui monte, se tient, retombe.
+    const g = k.fract(2 * ph + 0.35), hgt = g < 0.3 ? 8 * k.ease.outCubic(g / 0.3) * (1 - k.smoothstep(0.22, 0.3, g) * 0.15) : 8 * Math.pow(Math.max(0, 1 - (g - 0.3) / 0.25), 2);
+    s.jetParts.forEach((b, i) => {
+      const f = (i + 1) / s.jetParts.length;
+      b.position.set(0.3 * L.sin(t, 7, i * 0.2) * f, hgt * f, 0.3 * L.cos(t, 5, i * 0.3) * f);
+      b.scale.setScalar(Math.max(0.001, Math.min(1, hgt / 2)) * (0.8 + 0.4 * L.wave(t, 13, i * 0.17)));
+    });
+
+    // Troupeau : un tour de vallée par boucle, pas lents comptés sur la distance.
+    s.herd.forEach((h, i) => {
+      const u = ph + h.off;
+      K.follow(h.d.group, s.herdPath, u, H, -0.2);
+      h.d.pose(u * Math.round(s.steps / h.sz), 1, t, L, i * 0.37);   // nombre entier de pas par tour
+    });
+
+    // Ptérosaures : grands cercles autour du panache, battements rares, long vol plané.
+    s.ptero.forEach((b, i) => {
+      const a = TAU * (ph * (i === 2 ? 2 : 1) + i / 3), r = 16 + i * 5;
+      b.group.position.set(VOLC[0] + 6 + Math.cos(a) * r, 20 + i * 4 + 2 * L.sin(t, 2, i * 0.3), VOLC[1] + 14 + Math.sin(a) * r * 0.7);
+      b.group.rotation.y = Math.atan2(-Math.cos(a) * 0.7, -Math.sin(a));
+      b.group.rotation.z = 0.25;
+      b.flap(L.wave(t, 4, i * 0.21) > 0.75 ? L.saw(t, 24, i * 0.1) : 0.2);
+    });
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fjord viking — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Fond d'un fjord norvégien à l'âge viking, une nuit d'été au soleil de minuit : maisons longues
+// aux toits de bardeaux rouges, champs d'orge, forge, drakkar qui rentre à la rame, baleine, chèvres, mouettes.
+const K = Dither.kit, P = 32, ss = Dither.smoothstep;
+const C = { night: '#16233a', navy: '#24375a', slate: '#3a4f7a', blue: '#5c6f96', lav: '#8d97b3', mist: '#c3c3d3', snow: '#f3ecec',
+  gold: '#ffd9a0', apricot: '#ffb070', rose: '#c95a5a', pine: '#1d4a48', teal: '#2f7069', wood: '#6a4a3a', brass: '#e8c25a' };
+
+// Le fjord part du village (z ≈ 7) et fuit vers le large en dérivant vers la droite.
+const xc = (z) => (z > 0 ? 0 : -0.22 * z + 3 * Math.sin(0.05 * z));
+const half = (z) => 8 + Math.max(0, -z) * 0.05;
+const shore = (x, z) => (z <= 0 ? Math.abs(x - xc(z)) - half(z) : Math.hypot(x, z * 1.15) - 8);
+function H(x, z) {
+  const s = shore(x, z);
+  if (s < 0) return Math.max(-4, s * 0.8);
+  const n = Dither.fbm2(x * 0.06, z * 0.06, 3, 5), zz = Math.min(z, 0);
+  const lat = Math.abs(x - xc(zz)) - half(zz), start = 5 + 10 * ss(-12, 6, z);
+  const wall = Math.pow(ss(start, start + 24, lat + 5 * n), 1.4);
+  return 0.9 * ss(0, 2.2, s) + (14 + 30 * ss(14, -30, z)) * (0.6 + 0.8 * n) * wall;
+}
+
+// Champs d'orge : [x, z, rotation, largeur, profondeur].
+const FIELDS = [[-12, 27, 0.25, 8, 5], [8, 28, -0.15, 9, 5], [17, 5, 0.4, 6, 6], [-3, 31, 0.1, 7, 4]];
+const inField = (x, z) => FIELDS.some(([fx, fz, ry, w, d]) => {
+  const dx = x - fx, dz = z - fz, lx = dx * Math.cos(ry) - dz * Math.sin(ry), lz = dx * Math.sin(ry) + dz * Math.cos(ry);
+  return Math.abs(lx) < w / 2 && Math.abs(lz) < d / 2;
+});
+
+function longhouse(o) {
+  const g = new THREE.Group(), L = o.len, W = 3.2;
+  g.add(K.box(L, 1.3, W, C.wood));
+  g.add(K.prism(W + 0.7, 1.9, L + 0.5, C.rose, { y: 1.3, ry: Math.PI / 2 }));
+  g.add(K.box(L + 0.6, 0.22, 0.4, C.wood, { y: 3.12 }));
+  for (const s of [-1, 1]) for (const r of [-0.6, 0.6]) g.add(K.box(0.14, 1.1, 0.14, C.brass, { x: s * (L / 2 + 0.25), y: 2.9, z: r * 0.25, rx: r }));
+  g.add(K.box(0.9, 1, 0.06, null, { material: K.glow(C.apricot, 1.5), z: W / 2 + 0.02, cast: false }));
+  g.add(K.box(0.6, 0.25, 0.6, C.night, { y: 3.05 }));
+  return K.place(g, o);
+}
+
+function drakkar() {
+  const g = new THREE.Group();
+  g.add(K.boat({ len: 7, width: 1.8, hull: C.wood, deck: C.wood, stripe: C.brass, sail: false }));
+  g.add(K.box(0.25, 1.5, 0.22, C.wood, { x: 3.7, y: 0.5, rz: -0.45 }), K.box(0.7, 0.32, 0.26, C.brass, { x: 4.55, y: 1.85 }));
+  g.add(K.box(0.25, 1.4, 0.22, C.wood, { x: -3.5, y: 0.5, rz: 0.5 }), K.box(0.22, 0.5, 0.22, C.brass, { x: -4.2, y: 1.7, rz: 0.9 }));
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) {
+    g.add(K.cyl(0.26, 0.26, 0.06, [C.rose, C.brass, C.snow][(i + (s > 0)) % 3], { x: -2.4 + i * 0.8, y: 0.62, z: s * 0.93, rx: Math.PI / 2, seg: 8, cast: false }));
+  }
+  g.add(K.cyl(0.07, 0.09, 5.4, C.wood, { x: 0.2, y: 0.6, seg: 5 }), K.box(0.12, 0.12, 4, C.wood, { center: true, x: 0.2, y: 5.6 }));
+  const sg = new THREE.PlaneGeometry(3.8, 3.4, 6, 4), p = sg.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, 0.45 * Math.cos(p.getX(i) / 2.4) * Math.cos(p.getY(i) / 2.2));
+  sg.computeVertexNormals();
+  const sail = K.mesh(sg, K.mat('#ffffff', { map: K.tex.stripes({ colors: [C.rose, C.snow], count: 3 }), side: THREE.DoubleSide }), { x: 0.55, y: 3.9, ry: Math.PI / 2 });
+  g.add(sail);
+  const oars = [];
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+    const pv = new THREE.Group();
+    pv.position.set(-2 + i * 0.95, 0.7, s * 0.95);
+    pv.add(K.box(0.1, 0.08, 3, C.wood, { center: true, z: s * 1.5 }));
+    pv.userData.s = s;
+    g.add(pv);
+    oars.push(pv);
+  }
+  g.rotation.order = 'YXZ';
+  return { group: g, oars };
+}
+
+function whale() {
+  const g = new THREE.Group(), body = new THREE.Group(), fluke = new THREE.Group();
+  body.add(K.sphere(1, C.night, { seg: 10, rings: 7, s: [3, 0.85, 1.05] }), K.cone(0.3, 0.6, C.night, { x: -1, y: 0.7, seg: 4 }));
+  fluke.position.x = -3;
+  for (const s of [-1, 1]) fluke.add(K.box(0.7, 0.1, 1.2, C.navy, { center: true, x: -0.35, z: s * 0.6, ry: s * 0.4 }));
+  body.add(fluke);
+  const spout = K.smoke({ x: 1.6, y: 0.6, period: P, cycles: 8, count: 5, rise: 2.4, drift: [0.4, 0], size: 0.4, color: C.snow, opacity: 0.75 });
+  g.add(body, spout.group);
+  g.scale.setScalar(1.25);
+  g.rotation.y = Math.PI / 2;
+  return { group: g, body, fluke, spout };
+}
+
+const win = (ph, c, r) => { const d = Math.abs(((ph - c + 1.5) % 1) - 0.5); return d < r ? 0.5 + 0.5 * Math.cos(Math.PI * d / r) : 0; };
+const dive = (ph) => -3.4 + 3.6 * (win(ph, 0.36, 0.1) + win(ph, 0.86, 0.09));
+
+Dither.diorama({
+  title: 'Fjord viking',
+  palette: 'fjord',
+  period: P,
+  still: 11.5,
+  background: C.mist,
+  fog: { color: C.mist, near: 120, far: 260 },
+  camera: { fov: 26, distance: 74, pitch: 27, yaw: 16, sweep: 5, target: [2, 1, 4] },
+  light: { sun: { color: '#ffe2b8', intensity: 2.9, dir: [0.75, 0.5, 0.35], area: 50 }, hemi: { sky: '#dce6ec', ground: C.wood, intensity: 1.45 } },
+  tilt: { focus: 0.52, band: 0.18, falloff: 0.26, blur: 8 },
+
+  build(k) {
+    const R = k.rng;
+    k.add(K.terrain({
+      size: [170, 200], seg: [110, 120], x: 12, z: -40, height: H,
+      color(x, y, z, slope) {
+        const n = Dither.fbm2(x * 0.22, z * 0.22, 2, 9);
+        if (y > 17 + 8 * n) return slope > 0.6 ? C.mist : C.snow;
+        if (slope > 0.38) return n > 0.5 ? C.blue : C.slate;
+        if (y < 0.4) return n > 0.5 ? C.lav : C.blue;
+        if (y > 9) return n > 0.45 ? C.lav : C.blue;
+        if (inField(x, z)) return n > 0.55 ? C.gold : C.brass;
+        if (Math.hypot(x + 0.5, z - 15) < 10 + 4 * n) return n > 0.62 ? C.teal : C.wood;
+        return n > 0.56 ? C.pine : C.teal;
+      },
+    }));
+    const sea = K.water({
+      size: [80, 110], seg: [64, 88], x: 14, z: -45, period: P, depthAt: (x, z) => -H(x, z),
+      deep: C.navy, mid: C.slate, shallow: C.blue, spray: C.lav, foam: C.snow,
+      waves: [{ dir: [0.3, 1], amp: 0.12, len: 8, cycles: 4 }, { dir: [-0.7, 0.6], amp: 0.07, len: 4, cycles: 7 }], foamDepth: 1.2,
+    });
+    k.add(sea.mesh);
+    // Reflet du ciel de minuit : le fjord s'éclaire vers le large, du bleu à l'or.
+    const pos = sea.mesh.geometry.attributes.position, refl = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      refl[i] = ss(0, -55, z) * (1 - 0.6 * ss(0.2, 1, Math.abs(x - xc(z)) / half(z)));
+    }
+    const ramp = [C.navy, C.slate, C.blue, C.lav, C.mist, C.snow, C.gold].map((c) => new THREE.Color(c));
+
+    const still = new THREE.Group();
+    const houses = [[-6, 13, 0.25, 9], [5.5, 15.5, -0.2, 10], [-1, 21, 0.05, 8]];
+    houses.forEach(([x, z, ry, len]) => still.add(longhouse({ x, y: H(x, z) - 0.1, z, ry, len })));
+    still.add(K.box(1.5, 0.18, 9, C.wood, { x: 1.5, y: 0.45, z: 4.5 }));
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) still.add(K.cyl(0.1, 0.1, 2.2, C.night, { x: 1.5 + s * 0.65, y: -1.6, z: 0.6 + i * 2.2, seg: 5 }));
+    still.add(K.box(1.6, 0.9, 1.2, C.blue, { x: 12, y: H(12, 12), z: 12 }), K.box(0.4, 0.5, 0.4, C.wood, { x: 10.4, y: H(10.4, 10.6), z: 10.6 }));
+    still.add(K.box(0.9, 0.3, 0.4, C.night, { x: 10.4, y: H(10.4, 10.6) + 0.5, z: 10.6 }));
+    still.add(K.box(0.8, 2.2, 0.35, C.lav, { x: -2, y: H(-2, 9), z: 9, ry: 0.4 }), K.box(0.84, 0.18, 0.4, C.rose, { x: -2, y: H(-2, 9) + 1.5, z: 9, ry: 0.4 }));
+    for (const x of [-12.5, -9.5]) still.add(K.box(0.16, 2.2, 0.16, C.wood, { x, y: H(x, 8), z: 8 }));
+    still.add(K.box(3.3, 0.12, 0.12, C.wood, { x: -11, y: H(-11, 8) + 2.1, z: 8 }));
+    for (let i = 0; i < 6; i++) still.add(K.box(0.14, 0.7, 0.3, C.mist, { x: -12.2 + i * 0.5, y: H(-11, 8) + 1.35, z: 8 }));
+    for (let n = 0, tries = 0; n < 50 && tries < 900; tries++) {
+      const z = 24 - R() * 110, zz = Math.min(z, 0), x = xc(zz) + (R() < 0.5 ? -1 : 1) * (half(zz) + 4 + R() * 20), y = H(x, z);
+      if (y < 1.2 || y > 16 || Math.hypot(x, z - 14) < 18) continue;
+      still.add(K.tree.pine({ x, y: y - 0.2, z, h: 3 + R() * 2.4, r: 1.1, tiers: 3, colors: [C.pine, C.teal], trunk: C.wood }));
+      n++;
+    }
+    still.add(K.fence(K.path([[-21, 9], [-16, 4], [-9.5, 9], [-11, 19], [-19, 20]], true), { heightAt: H, color: C.wood, count: 22 }));
+    k.add(K.bake(still));
+    k.add(K.tufts({ count: 220, area: [44, 26], x: 0, z: 16, heightAt: H, where: (x, z) => H(x, z) > 0.6 && !inField(x, z), colors: [C.pine, C.teal], r: 0.12, h: 0.4, seed: 4 }));
+    k.add(K.tufts({ count: 900, area: [44, 40], x: 2, z: 18, heightAt: H, where: inField, colors: [C.brass, C.gold, C.brass, C.wood], r: 0.2, h: 0.8, seed: 8 }));
+
+    const smokes = houses.map(([x, z], i) => K.smoke({ x, y: H(x, z) + 3.2, z, period: P, cycles: 2 + (i % 2), count: 5, rise: 6, drift: [2.2, -1.8], size: 0.5, color: C.mist, opacity: 0.4 }));
+    smokes.forEach((m) => k.add(m.group));
+    const forge = K.fire({ x: 12, y: H(12, 12) + 0.9, z: 12, size: 0.6, seed: 3, intensity: 5, distance: 7, lightColor: C.apricot });
+    const sparks = K.particles({ kind: 'sparks', count: 14, period: P, cycles: 16, area: [0.8, 1.4, 0.8], x: 10.4, z: 10.6, y0: H(10.4, 10.6) + 0.9, colors: [C.gold, C.apricot], size: 0.2 });
+    const smith = K.figure({ h: 1.6, body: C.rose, legs: C.night, hair: C.brass, arms: C.rose });
+    smith.group.position.set(9.4, H(9.4, 10.6), 10.6);
+    smith.parts.aR.add(K.box(0.14, 0.5, 0.14, C.night, { center: true, y: -0.5, x: 0.1 }), K.box(0.35, 0.2, 0.2, C.slate, { center: true, y: -0.75, x: 0.1 }));
+    const greeter = K.figure({ h: 1.5, body: C.lav, robe: true, hair: C.apricot, skin: C.gold, ry: Math.PI / 2, x: 1.5, y: 0.63, z: 1.2 });
+    k.add(forge.group, sparks.object, smith.group, greeter.group);
+
+    const ship = drakkar(), wh = whale();
+    const route = K.path([[25, -112], [10, -78], [2, -48], [-3.5, -22], [-3.5, -9], [1, -4.5], [5.5, -10], [8.5, -25], [16, -52], [26, -82], [36, -110]], true);
+    const pasture = K.path([[-19, 12], [-15, 7], [-11.5, 10.5], [-13, 16], [-17.5, 17]], true);
+    const goats = [C.snow, C.wood, C.mist].map((c, i) => {
+      const q = K.quadruped({ size: 1.15, color: c, color2: i === 1 ? C.night : c, legs: C.night, horns: C.mist, beard: c });
+      q.group.rotation.order = 'YXZ';
+      return q;
+    });
+    const gulls = [0, 1, 2, 3].map(() => { const b = K.bird({ size: 1, color: C.snow, wing: C.mist }); b.group.rotation.order = 'YXZ'; return b; });
+    k.add(ship.group, wh.group, ...goats.map((g) => g.group), ...gulls.map((g) => g.group));
+    k.state = { sea, refl, ramp, tmp: new THREE.Color(), glint: new THREE.Color(C.gold), ship, route, wh, goats, pasture, gulls,
+      smokes, forge, sparks, smith, greeter,
+      goatSteps: Math.round(pasture.length / 0.8) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, TAU = k.TAU, ph = t / P;
+    s.sea.update(t);
+    const pos = s.sea.mesh.geometry.attributes.position, col = s.sea.mesh.geometry.attributes.color;
+    for (let i = 0; i < s.refl.length; i++) {
+      const w = s.refl[i];
+      if (w <= 0.01) continue;
+      const f = w * 6, j = Math.min(5, Math.floor(f));
+      s.tmp.copy(s.ramp[j]).lerp(s.ramp[j + 1], f - j);
+      if (w > 0.5 && pos.getY(i) > 0.12) s.tmp.copy(s.glint);
+      col.setXYZ(i, s.tmp.r, s.tmp.g, s.tmp.b);
+    }
+    col.needsUpdate = true;
+    s.smokes.forEach((m) => m.update(t));
+    s.forge.update(t, L);
+    s.sparks.update(t);
+
+    // drakkar : lent devant le village, rapide dans la brume du large
+    const u = ph - 0.88 * Math.sin(TAU * (ph - 0.5)) / TAU, speed = 1 - 0.88 * Math.cos(TAU * (ph - 0.5));
+    const b = K.follow(s.ship.group, s.route, u);
+    s.ship.group.position.y = s.sea.heightAt(b.p.x, b.p.z, t) - 0.05;
+    s.ship.group.rotation.x = 0.05 * L.sin(t, 3);
+    s.ship.group.rotation.z = 0.03 * L.sin(t, 5, 0.3);
+    const row = k.smoothstep(0.1, 0.6, speed), a = TAU * 16 * ph;
+    s.ship.oars.forEach((o) => {
+      o.rotation.y = o.userData.s * 0.45 * Math.sin(a) * row;
+      o.rotation.x = o.userData.s * (0.55 - 0.22 * Math.cos(a) * row);
+    });
+
+    // baleine : deux sorties par tour, le dos, le souffle puis la caudale
+    s.wh.group.position.set(2, dive(ph), -14 + 3.5 * Math.cos(TAU * 2 * (ph - 0.235)));
+    s.wh.body.rotation.z = k.clamp((dive(ph + 0.004) - dive(ph - 0.004)) * 2.2, -0.7, 0.6);
+    s.wh.fluke.rotation.z = 0.25 * L.sin(t, 9);
+    s.wh.spout.update(t);
+    s.wh.spout.group.scale.setScalar(Math.max(1e-4, k.smoothstep(0.55, 0.95, win(ph, 0.36, 0.1) + win(ph, 0.86, 0.09))));
+
+    // chèvres : tour du pré, deux haltes pour brouter
+    s.goats.forEach((g, i) => {
+      const q = ph + i / 3, uu = q + Math.sin(TAU * 2 * q) * 0.9 / (TAU * 2), sp = 1 + 0.9 * Math.cos(TAU * 2 * q);
+      K.follow(g.group, s.pasture, uu, H);
+      g.pose(uu * s.goatSteps, k.clamp(sp / 1.1));
+      g.graze(k.smoothstep(0.7, 0.2, sp));
+    });
+
+    // forgeron : séries de coups de marteau ; sur le ponton, on salue le drakkar
+    const beat = Math.pow(0.5 + 0.5 * Math.sin(TAU * 16 * ph), 3) * k.smoothstep(-0.2, 0.4, L.sin(t, 2));
+    s.smith.parts.aR.rotation.z = 0.6 + 1.9 * (1 - beat);
+    s.smith.parts.torso.rotation.z = -0.05 - 0.15 * beat;
+    s.greeter.parts.aR.rotation.x = -(2.3 + 0.35 * L.sin(t, 32)) * k.smoothstep(0.25, 0.6, L.wave(t, 1, 0.05));
+
+    // mouettes : orbes au-dessus du port, battements puis vol plané
+    s.gulls.forEach((g, i) => {
+      const dir = i % 2 ? -1 : 1, a2 = TAU * (dir * ph * (i === 2 ? 2 : 1) + i / 4), r = 4 + i * 1.6;
+      const c = [[2, 2], [-3, -5], [6, -2], [-1, 9]][i];
+      g.group.position.set(c[0] + Math.cos(a2) * r, 5.5 + i + 0.6 * L.sin(t, 3, i * 0.2), c[1] + Math.sin(a2) * r);
+      g.group.rotation.y = Math.atan2(-Math.cos(a2), -Math.sin(a2)) + (dir < 0 ? Math.PI : 0);
+      g.group.rotation.x = -0.3 * dir;
+      g.flap(L.wave(t, 3, i * 0.25) > 0.4 ? L.saw(t, 32, i * 0.1) : 0.25);
+    });
+  },
+});
+</script>
+</body>
+</html>

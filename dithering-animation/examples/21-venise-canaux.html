@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canaux de Venise — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Venise à la Renaissance, fin d'après-midi de carnaval : un rio entre palais ocre et rouges,
+// pont de pierre, gondoles qui se croisent sous l'arche, masques, linge, pigeons, lanternes, reflets.
+const K = Dither.kit, P = 30, TAU = Math.PI * 2;
+const C = {
+  ink: '#140c10', soot: '#2b1a1f', rust: '#73423a', terra: '#a35d45', ochre: '#cf8657', sand: '#e8b77d',
+  cream: '#f6e3c2', white: '#fffaf0', abyss: '#123c40', teal: '#1f6466', lagoon: '#3d9690', aqua: '#8cc7b8',
+  wine: '#7a1f2e', gold: '#c4a14a', indigo: '#3b3f6e',
+};
+const CW = 4.6, QX = -7.6, QY = 0.7;            // rive droite des palais, façades du quai gauche, quai
+const BZ = -4, BW = 3, BX = 7.2;                 // pont : axe, largeur, demi-portée
+const deckY = (x) => QY + 2.8 * Math.max(0, 1 - (x / BX) ** 2);
+const archY = (x) => (Math.abs(x) < 4 ? 2.6 * Math.sqrt(1 - (x / 4) ** 2) : -1);
+const walkY = (x, z) => (Math.abs(x) < BX && Math.abs(z - BZ) < BW / 2 ? deckY(x) : QY);
+const CAM = { distance: 52, pitch: 25, target: [0, 2, -5] };
+const LIT = K.glow(C.sand, 1.25);
+
+// Rangée de palais entre des ouvertures (campo, calle, rii) : [z, longueur] de chaque maison.
+function lots(R, gaps) {
+  const out = [];
+  let z = -62;
+  for (const [a, b] of [...gaps, [44, 44]]) {
+    while (z < a - 0.6) { let len = 4.5 + R() * 4; if (a - z - len < 3) len = a - z; out.push([z, len]); z += len; }
+    z = b;
+  }
+  return out;
+}
+
+function palace(g, R, side, face, z0, len, front) {
+  const h = 6 + R() * 4, x = face + side * 4, zc = z0 + len / 2;
+  const wall = [C.ochre, C.terra, C.sand, C.wine, C.ochre, C.rust, C.cream][Math.floor(R() * 7)];
+  g.add(K.box(8, h, len - 0.08, wall, { x, z: zc }));
+  if (R() < 0.5) g.add(K.prism(8.4, 0.9, len + 0.1, C.terra, { x, y: h, z: zc }));
+  else g.add(K.box(8.3, 0.2, len + 0.06, R() < 0.5 ? C.terra : C.ochre, { x, y: h, z: zc }));
+  if (R() < 0.6) {
+    const cx = x + (R() - 0.5) * 4, cz = z0 + len * (0.25 + R() * 0.5);
+    g.add(K.cyl(0.14, 0.14, 1.3, C.rust, { x: cx, y: h + 0.2, z: cz, seg: 5 }), K.cyl(0.3, 0.12, 0.4, C.terra, { x: cx, y: h + 1.5, z: cz, seg: 5 }));
+  }
+  if (!front) return;
+  for (let c = 0; c < 3; c++) g.add(K.box(0.6, 1.1, 0.12, null, { material: R() < 0.3 ? LIT : K.mat(C.soot), x: x + (c - 1) * 2.4, y: h - 2.3, z: z0 + len - 0.02 }));
+  const wx = face - side * 0.04, cols = Math.max(2, Math.floor(len / 1.6));
+  for (let f = 0; 1.9 + f * 2.2 < h - 1.2; f++) for (let c = 0; c < cols; c++) {
+    const lit = R() < 0.14;
+    g.add(K.box(0.12, f === 1 ? 1.5 : 1.1, 0.6, null, { material: lit ? LIT : K.mat(C.soot), x: wx, y: 1.9 + f * 2.2, z: z0 + (c + 0.5) * len / cols }));
+  }
+  g.add(K.box(0.5, 0.16, len * 0.5, C.cream, { x: face - side * 0.25, y: 4, z: zc }));
+  g.add(K.box(0.3, 0.25, len, C.cream, { x: face - side * 0.12, y: h - 0.35, z: zc }));
+  if (side > 0) g.add(K.box(0.12, 1.5, 1.3, C.ink, { x: wx, y: -0.2, z: zc }));
+}
+
+function gondola(i) {
+  const boat = K.boat({ len: 5.6, width: 1, hull: C.ink, deck: C.soot, stripe: C.gold, sail: false });
+  boat.add(K.box(0.12, 0.9, 0.14, C.white, { x: 2.9, y: 0.55 }), K.box(0.9, 0.3, 0.8, C.wine, { x: 0.2, y: 0.68 }));
+  const man = K.figure({ h: 1.5, body: C.white, legs: C.ink, skin: C.sand, hat: C.sand, arms: C.white, x: -2.2, y: 0.7 });
+  boat.add(man.group);
+  const oar = new THREE.Group();
+  oar.position.set(-1.8, 1.5, 0.45);
+  oar.add(K.box(0.08, 3.4, 0.08, C.rust, { center: true, y: -1.3 }), K.box(0.08, 0.7, 0.3, C.rust, { center: true, y: -2.8 }));
+  boat.add(oar);
+  if (i === 0) for (const [z, c] of [[0.22, C.indigo], [-0.22, C.wine]]) boat.add(K.figure({ h: 1.1, body: c, skin: C.white, robe: true, hat: C.ink, x: 0.6, y: 0.3, z }).group);
+  boat.rotation.order = 'YXZ';
+  return { boat, man, oar };
+}
+
+const masked = (body, hat = C.ink) => { const f = K.figure({ h: 1.55, body, skin: C.white, robe: true, hat, arms: body }); f.group.rotation.order = 'YXZ'; return f; };
+// Aller-retour sur un chemin : demi-tours en douceur, pause facultative au milieu de chaque trajet.
+function shuttle(ph, e, stay = 0) {
+  const walk = (r) => Math.sqrt(Math.sin(Math.PI * r));
+  const leg = (q) => {
+    if (!stay) return { u: e(q), amt: walk(q), rest: 0 };
+    if (q < 0.4) return { u: 0.5 * e(q / 0.4), amt: walk(q / 0.4), rest: 0 };
+    if (q < 0.4 + stay) return { u: 0.5, amt: 0, rest: (q - 0.4) / stay };
+    const r = (q - 0.4 - stay) / (0.6 - stay);
+    return { u: 0.5 + 0.5 * e(r), amt: walk(r), rest: 0 };
+  };
+  if (ph < 0.44) return Object.assign(leg(ph / 0.44), { turn: 0 });
+  if (ph < 0.5) return { u: 1, amt: 0, rest: 0, turn: e((ph - 0.44) / 0.06) };
+  if (ph < 0.94) { const l = leg((ph - 0.5) / 0.44); return { u: 1 - l.u, amt: l.amt, rest: l.rest, turn: 1 }; }
+  return { u: 0, amt: 0, rest: 0, turn: 1 + e((ph - 0.94) / 0.06) };
+}
+
+Dither.diorama({
+  title: 'Canaux de Venise',
+  palette: 'venise',
+  period: P,
+  still: P * 0.46,
+  background: C.cream,
+  fog: { color: C.sand, near: 95, far: 175 },
+  camera: Object.assign({ fov: 24, yaw: -3, sweep: 4 }, CAM),
+  light: { sun: { color: '#ffe3bc', intensity: 2.9, dir: [-0.85, 0.55, 0.32], area: 48 }, hemi: { sky: '#eee8e0', ground: '#8a6050', intensity: 1.4 } },
+  tilt: { focus: 0.52, band: 0.17, falloff: 0.26, blur: 8 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    const water = K.water({
+      size: [48, 160], seg: [48, 150], x: 0, z: -40, depthAt: () => 3, period: P, foamDepth: 0, crest: 0.6, crestGrain: 0.72,
+      deep: C.abyss, mid: C.teal, shallow: C.lagoon, spray: C.aqua, foam: C.aqua,
+      waves: [{ dir: [0.2, 1], amp: 0.04, len: 5, cycles: 3 }, { dir: [-0.7, 0.6], amp: 0.025, len: 2.6, cycles: 5 }],
+    });
+    k.add(water.mesh);
+
+    // Palais : rangée sur l'eau à droite, rangée derrière le quai à gauche, toits en arrière-plan.
+    for (const [z, len] of lots(R, [[-34, -29], [-6, -2]])) palace(still, R, 1, CW, z, len, true);
+    for (const [z, len] of lots(R, [[-42, -37], [-14, 26]])) palace(still, R, -1, QX, z, len, true);
+    for (const side of [-1, 1]) for (const face of [8.6, 17]) {
+      for (const [z, len] of lots(R, side > 0 ? [[-34, -29]] : [[-42, -37]])) palace(still, R, side, side > 0 ? CW + face : QX - face, z, len, side < 0 && face < 9);
+    }
+    // Quais, calle et campo.
+    still.add(K.box(3, 1.8, 77, C.sand, { x: (QX - CW) / 2, y: QY - 1.8, z: 1.5 }), K.box(3, 1.8, 18, C.sand, { x: (QX - CW) / 2, y: QY - 1.8, z: -51 }));
+    still.add(K.box(0.35, 0.12, 77, C.cream, { x: -CW - 0.17, y: QY - 0.05, z: 1.5 }));
+    still.add(K.box(9, 1.8, 40, C.sand, { x: QX - 4.4, y: QY - 1.8, z: 6 }), K.box(9, 1.8, 4, C.sand, { x: CW + 4.5, y: QY - 1.8, z: -4 }));
+    still.add(K.cyl(0.8, 0.9, 1, C.cream, { x: -12.5, y: QY, z: -7, seg: 8 }), K.tree.dead({ x: -15, y: QY, z: 0, h: 4.5, color: C.rust }), K.tree.dead({ x: -15.4, y: QY, z: -11, h: 3.8, color: C.rust, seed: 3 }));
+    for (const x of [-9.6, -13.2]) still.add(K.box(0.16, 0.02, 34, C.cream, { x, y: QY, z: 6 }));
+    for (const z of [-9, -1, 7, 15]) still.add(K.box(8.8, 0.02, 0.16, C.cream, { x: QX - 4.4, y: QY, z }));
+    // Étal de masques et mât à la bannière de Saint-Marc.
+    still.add(K.box(2.6, 1, 1.2, C.rust, { x: -12.8, y: QY, z: 6 }), K.box(0.1, 5.2, 0.1, C.ink, { x: -9.2, y: QY, z: 10 }));
+    for (let i = 0; i < 6; i++) still.add(K.box(0.32, 0.36, 0.08, [C.white, C.gold, C.wine, C.white, C.indigo, C.gold][i], { x: -13.8 + (i % 3) * 1, y: QY + 1.15 + (i > 2) * 0.5, z: 6.65 }));
+    // Pont : piles en colonnes, arche, marches, parapets.
+    for (let i = 0; i < 32; i++) {
+      const w = (2 * BX) / 32, x = -BX + (i + 0.5) * w, top = deckY(x), bot = archY(x);
+      still.add(K.box(w + 0.02, top - bot, BW, C.cream, { x, y: bot, z: BZ }));
+      if (bot > 0) still.add(K.box(w + 0.02, 0.35, 0.1, C.sand, { x, y: bot, z: BZ + BW / 2 + 0.03 }));
+      for (const s of [-1, 1]) still.add(K.box(w + 0.02, 0.55, 0.22, C.cream, { x, y: top, z: BZ + s * (BW / 2 - 0.11) }));
+      if (i % 2) still.add(K.box(2 * w - 0.1, 0.1, BW - 0.5, C.sand, { x: x - w / 2, y: top - 0.04, z: BZ }));
+    }
+    // Pali rayés devant les palais.
+    [-20, -11, 9, 15, 24].forEach((z, i) => { for (let j = 0; j < 5; j++) still.add(K.cyl(0.13, 0.13, 0.7, j % 2 ? C.white : i % 2 ? C.indigo : C.wine, { x: CW - 1.1, y: -0.6 + j * 0.7, z, seg: 6 })); });
+    k.add(K.bake(still));
+
+    // Reflet du pont sur l'eau calme : bandes posées sur l'eau (hauteur reflétée -> recul), qui ondulent.
+    const cy = CAM.target[1] + CAM.distance * Math.sin(CAM.pitch * Math.PI / 180);
+    const cz = CAM.target[2] + CAM.distance * Math.cos(CAM.pitch * Math.PI / 180) - (BZ + BW / 2);
+    const refl = [];
+    for (let r = 0; r < 20; r++) {
+      const y = (r + 0.5) * 0.2, d = (y * cz) / (cy + y), dd = (0.2 * cz) / (cy + y);
+      const span = (top) => (y > top ? 0 : BX * Math.sqrt(Math.max(0, 1 - (y - QY) / (top - QY))));
+      const xs = Math.min(CW, y < QY ? CW : span(deckY(0) + 0.55)), xa = y < 2.6 ? 4 * Math.sqrt(1 - (y / 2.6) ** 2) : 0;
+      if (xs <= xa) continue;
+      const parts = xa ? [[-xs, -xa], [xa, xs]] : [[-xs, xs]];
+      for (const [a, b] of parts) {
+        if (r % 4 === 3) continue;
+        const m = K.box(b - a, 0.02, dd + 0.02, r > 15 ? C.terra : C.ochre, { center: true, x: (a + b) / 2, y: 0.09, z: BZ + BW / 2 + d, cast: false });
+        m.userData.x = m.position.x;
+        k.add(m);
+        refl.push(m);
+      }
+    }
+    // Lanternes du pont et du quai, et leur reflet en traits d'or.
+    const lamps = [];
+    const lamp = (x, y, z, pole) => {
+      const g = K.glow(C.sand, 1.9), m = K.box(0.3, 0.42, 0.3, null, { material: g, x, y: y + pole, z, cast: false });
+      m.userData.base = g.color.clone();
+      k.add(m, K.box(0.07, pole, 0.07, C.ink, { x, y, z }), K.cone(0.28, 0.22, C.ink, { x, y: y + pole + 0.42, z, seg: 4 }));
+      lamps.push(m);
+    };
+    for (const s of [-1, 1]) lamp(s * 2.4, deckY(2.4) + 0.5, BZ + 1.35, 0.9);
+    [12, 4, -18, -24].forEach((z) => lamp(QX + 0.35, 2.9, z, 0.3));
+    for (const s of [-1, 1]) for (let j = 0; j < 3; j++) {
+      const m = K.box(0.16, 0.02, 0.5, null, { material: K.glow(C.gold, 1.4), x: s * 2.3, y: 0.1, z: BZ + BW / 2 + 7.2 + j * 0.75, cast: false });
+      m.userData.x = m.position.x;
+      k.add(m);
+      refl.push(m);
+    }
+
+    // Linge tendu d'une rive à l'autre.
+    const clothes = [];
+    for (const [z, y] of [[-16.5, 6.2], [-25, 6.8]]) {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) { const x = QX + (CW - QX) * (i / 8); pts.push([x, y - 0.6 * Math.sin(Math.PI * i / 8), z]); }
+      for (let i = 0; i < 8; i++) {
+        const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const seg = K.box(len, 0.04, 0.04, C.soot, { center: true, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z, cast: false });
+        seg.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        k.add(seg);
+        if (i > 0 && i < 7) {
+          const pin = new THREE.Group();
+          pin.position.set(a[0] + 0.4, a[1] - 0.05, z);
+          pin.add(K.box(0.75, 0.85 + R() * 0.3, 0.05, [C.white, C.wine, C.gold, C.indigo, C.aqua, C.cream][(i + (z > -20 ? 0 : 3)) % 6], { center: true, y: -0.5 }));
+          k.add(pin);
+          clothes.push(pin);
+        }
+      }
+    }
+
+    // Gondoles : l'une s'éloigne et tourne dans un rio, l'autre en sort et vient vers nous.
+    const gondolas = [gondola(0), gondola(1)];
+    gondolas[0].route = K.path([[1.8, 38], [1.8, -24], [3.4, -30], [9, -31.5], [14, -31.5], [17.5, -36]], false);
+    gondolas[1].route = K.path([[-17.5, -43], [-13, -39.5], [-8, -39.5], [-3.6, -36], [-1.8, -30], [-1.8, 38]], false);
+    gondolas[1].off = 0.21;
+    gondolas.forEach((g) => k.add(g.boat));
+
+    // Masques : un couple traverse le pont et s'y attarde, une silhouette longe le quai.
+    const couple = [masked(C.wine, C.gold), masked(C.white)];
+    const bridgeWalk = K.path([[-11, BZ], [-BX, BZ], [0, BZ], [BX, BZ], [10.5, BZ]], false);
+    const quayWalk = K.path([[QX + 1.4, 26], [QX + 1.4, 12], [-10.5, 4], [-12.5, -9]], false);
+    const awning = new THREE.Group();
+    awning.position.set(-12.8, QY + 2.2, 6.6);
+    awning.add(K.box(2.8, 0.06, 1.3, null, { material: K.mat('#ffffff', { map: K.tex.stripes({ colors: [C.wine, C.cream], count: 4 }) }), center: true, z: 0.55 }));
+    k.add(awning, K.box(0.08, 2.2, 0.08, C.ink, { x: -14.1, y: QY, z: 7.1 }), K.box(0.08, 2.2, 0.08, C.ink, { x: -11.5, y: QY, z: 7.1 }));
+    const banner = [];
+    let hinge = new THREE.Group();
+    hinge.position.set(-9.2, QY + 4.4, 10);
+    k.add(hinge);
+    for (let i = 0; i < 3; i++) {
+      hinge.add(K.box(0.6, 0.9, 0.04, C.wine, { center: true, x: 0.3 }));
+      if (i === 0) hinge.add(K.box(0.3, 0.35, 0.06, C.gold, { center: true, x: 0.32 }));
+      banner.push(hinge);
+      const next = new THREE.Group();
+      next.position.x = 0.6;
+      hinge.add(next);
+      hinge = next;
+    }
+    const dancers = [masked(C.indigo, C.gold), masked(C.gold, C.wine), masked(C.wine)];
+    k.add(...dancers.map((f) => f.group));
+    const stroller = masked(C.gold, C.wine);
+    k.add(...couple.map((f) => f.group), stroller.group);
+
+    // Pigeons : un vol au-dessus du campo, d'autres qui picorent.
+    const flock = [0, 1, 2, 3, 4].map(() => { const b = K.bird({ size: 0.55, color: C.indigo, wing: C.cream }); b.group.rotation.order = 'YXZ'; k.add(b.group); return b; });
+    const peck = [];
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group(), head = K.sphere(0.11, C.indigo, { y: 0.28, x: 0.16, seg: 6, rings: 4 });
+      g.add(K.blob(0.17, C.indigo, { squash: 0.75, y: 0.15 }), head);
+      g.position.set(-11.5 + R() * 3, QY, 0 + R() * 4);
+      g.rotation.y = R() * TAU;
+      g.userData.y0 = g.position.y;
+      k.add(g);
+      peck.push({ g, head });
+    }
+
+    k.state = { awning, banner, dancers, water, refl, lamps, clothes, gondolas, couple, bridgeWalk, quayWalk, stroller, flock, peck,
+      bridgeSteps: Math.round(bridgeWalk.length / 0.7), quaySteps: Math.round(quayWalk.length / 0.7) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, e = k.ease.inOutSine;
+    s.water.update(t);
+    s.refl.forEach((m, i) => { m.position.x = m.userData.x + 0.09 * L.sin(t, 4, i * 0.37) + 0.04 * L.sin(t, 7, i * 0.21); });
+    s.lamps.forEach((m, i) => m.material.color.copy(m.userData.base).multiplyScalar(0.8 + 0.35 * L.noise(t, i * 1.7, 9)));
+    s.awning.rotation.x = 0.12 + 0.06 * L.sin(t, 4) + 0.03 * L.sin(t, 9, 0.3);
+    s.banner.forEach((h, i) => { h.rotation.y = 0.35 * L.sin(t, 6, -i * 0.18) + (i ? 0 : 0.5 + 0.2 * L.sin(t, 2)); });
+    s.dancers.forEach((f, i) => {
+      const a = TAU * (2 * ph + i / 3);
+      f.group.position.set(-10.2 + 1.1 * Math.cos(a), QY, -3.5 + 1.1 * Math.sin(a));
+      f.group.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)) + 0.5;
+      f.pose(ph * 24, 0.5);
+      f.parts.aL.rotation.x = 1.1;
+      f.parts.aR.rotation.x = -1.1;
+    });
+    s.clothes.forEach((c, i) => { c.rotation.x = 0.2 + 0.2 * L.sin(t, 3, i * 0.13) + 0.06 * L.sin(t, 7, i * 0.29); });
+
+    s.gondolas.forEach((g, i) => {
+      const q = k.fract(ph + (g.off || 0)), v = k.clamp((q - 0.03) / 0.94);
+      g.boat.visible = q > 0.03 && q < 0.97;
+      const u = v + (0.6 * Math.sin(TAU * v)) / TAU, a = K.follow(g.boat, g.route, u);
+      g.boat.position.y = s.water.heightAt(a.p.x, a.p.z, t) - 0.32;
+      g.boat.rotation.z = 0.03 * L.sin(t, 5, i * 0.3);
+      g.boat.rotation.x = 0.04 * L.sin(t, 3, i * 0.2);
+      const st = L.sin(t, 14, i * 0.5);
+      g.oar.rotation.set(-0.75 + 0.06 * L.sin(t, 14, i * 0.5 + 0.25), 0, 0.3 * st);
+      g.man.parts.aL.rotation.z = g.man.parts.aR.rotation.z = 0.8 + 0.4 * st;
+      g.man.parts.torso.rotation.z = 0.08 * st;
+    });
+
+    // Couple : monte sur le pont, s'arrête au sommet pour regarder les gondoles, repart, revient.
+    const w = shuttle(k.fract(ph + 0.79), e, 0.35);
+    s.couple.forEach((f, i) => {
+      const a = K.follow(f.group, s.bridgeWalk, w.u, null);
+      f.group.position.z += i ? 0.45 : -0.45;
+      f.group.position.y = walkY(a.p.x, BZ);
+      f.group.rotation.y += Math.PI * w.turn + (w.turn >= 1 ? 0.9 : -0.9) * Math.sin(Math.PI * w.rest);
+      f.pose(w.u * s.bridgeSteps, w.amt);
+    });
+    const q = shuttle(k.fract(ph + 0.3), e);
+    K.follow(s.stroller.group, s.quayWalk, q.u, walkY);
+    s.stroller.group.rotation.y += Math.PI * q.turn;
+    s.stroller.pose(q.u * s.quaySteps, q.amt);
+
+    s.flock.forEach((b, i) => {
+      const a = TAU * (ph * (i % 2 ? 2 : 1) + i / 5), r = 4 + i * 0.9;
+      b.group.position.set(-1 + Math.cos(a) * r, 9 + i * 0.6 + 0.5 * L.sin(t, 3, i * 0.3), -13 + Math.sin(a) * r);
+      b.group.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
+      b.group.rotation.x = -0.3;
+      b.flap(L.wave(t, 3, i * 0.2) > 0.4 ? L.saw(t, 34, i * 0.1) : 0.25);
+    });
+    s.peck.forEach((p, i) => {
+      p.head.position.y = 0.28 - 0.16 * Math.max(0, L.sin(t, 11 + (i % 3), i * 0.27)) ** 3;
+      p.g.position.y = p.g.userData.y0 + 0.05 * Math.max(0, L.sin(t, 5, i * 0.4)) ** 8;
+    });
+  },
+});
+</script>
+</body>
+</html>

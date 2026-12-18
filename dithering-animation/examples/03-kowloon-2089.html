@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kowloon 2089 — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Îlot vertical d'une mégapole asiatique en 2089, nuit de mousson : tours empilées et ruelles
+// d'enseignes, monorail en anneau, voitures volantes, drone, passerelle, vapeur, averse.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2;
+const C = {
+  void: '#06020d', night: '#120626', plum: '#240b45', violet: '#3d0f6b', purple: '#6a148f', orchid: '#a41fb0',
+  magenta: '#ff2bd6', pink: '#ff8ae6', cyan: '#2bf5ff', teal: '#0aa8d6', ocean: '#0b5e8a', navy: '#142c57',
+  yellow: '#f9f871', orange: '#ff9d2b', red: '#ff3860', white: '#e8e8ff',
+};
+// Îlot central [x0, x1, z0, z1, hauteur, liseré de néon] puis tours basses tout autour.
+const CORE = [[-12, 12, -12, 12, 12, null], [-12, -2, -12, -2, 44, C.cyan], [2, 12, -12, -3, 52, C.magenta], [-12, -3, 2, 12, 30, C.pink], [3, 12, 1, 12, 38, C.cyan], [-2, 2, -12, -6, 24, null]];
+const RING = [[-34, -24, -30, -18, 20], [-36, -26, -12, 2, 14], [-34, -24, 6, 20, 24], [-30, -20, 26, 36, 12], [-14, -4, 26, 38, 16], [4, 14, 24, 36, 22],
+  [20, 30, 22, 34, 14], [24, 36, 4, 16, 26], [26, 36, -14, -2, 18], [22, 34, -32, -20, 22], [2, 14, -38, -26, 16], [-16, -4, -36, -26, 24]];
+const WIN = [C.yellow, C.yellow, C.orange, C.white, C.cyan, C.pink, C.orange];
+
+// Tour : fenêtres allumées par rangées entières, climatiseurs, toit clair, citerne, liseré lumineux.
+function tower(still, wins, R, [x0, x1, z0, z1, h, rim], core, i) {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  still.add(K.box(w, h, d, core ? [C.plum, C.violet, C.navy][i % 3] : [C.night, C.navy][i % 2], { x: cx, z: cz }));
+  still.add(K.box(w - 0.5, 0.25, d - 0.5, core ? C.purple : C.plum, { x: cx, y: h, z: cz }));
+  if (h > 20) still.add(K.cyl(1, 1, 1.8, C.ocean, { x: x0 + 1.5, y: h, z: z1 - 1.5, seg: 8 }), K.box(3, 1.6, 2.4, C.navy, { x: x1 - 2.2, y: h, z: z0 + 2 }));
+  if (rim) for (const s of [-1, 1]) {
+    const m = K.glow(rim, 1.4);
+    still.add(K.box(w, 0.16, 0.16, null, { material: m, center: true, x: cx, y: h + 0.1, z: cz + (s * d) / 2 }), K.box(0.16, 0.16, d, null, { material: m, center: true, x: cx + (s * w) / 2, y: h + 0.1, z: cz }));
+  }
+  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const len = nx ? d : w, n = Math.floor(len / 1.1);
+    for (let y = 1.6; y < h - 0.8; y += 1.4) for (let c = 0, run = 0, col = null; c < n; c++, run--) {
+      if (run <= 0) { run = 2 + Math.floor(R() * 5); col = R() < (core ? 0.38 : 0.16) ? WIN[Math.floor(R() * WIN.length)] : null; }
+      const s = -len / 2 + (c + 0.5) * (len / n), x = cx + (nx ? nx * (w / 2 + 0.04) : s), z = cz + (nz ? nz * (d / 2 + 0.04) : s);
+      if (col) wins.push([x, y, z, nx ? Math.PI / 2 : 0, col]);
+      else if (core && R() > 0.9) still.add(K.box(nx ? 0.7 : 0.9, 0.6, nx ? 0.9 : 0.7, C.ocean, { x: x + nx * 0.35, y: y - 0.3, z: z + nz * 0.35 }));
+    }
+  }
+}
+// Enseigne (faces ±z, ry pour la tourner) : cadre de néon et glyphes lumineux.
+function sign(o, R, mats) {
+  const g = new THREE.Group(), m = K.glow(o.color, 1.6), cols = o.w > 3.5 ? 3 : 2, rows = Math.round(o.h / 1.6);
+  m.userData = { base: m.color.clone(), blink: o.blink };
+  mats.push(m);
+  g.add(K.box(o.w, o.h, 0.25, C.void, { center: true }));
+  for (const s of [-1, 1]) {
+    g.add(K.box(o.w, 0.16, 0.3, null, { material: m, center: true, y: (s * o.h) / 2 }));
+    g.add(K.box(0.16, o.h, 0.3, null, { material: m, center: true, x: (s * o.w) / 2 }));
+  }
+  for (let gx = 0; gx < cols; gx++) for (let gy = 0; gy < rows; gy++) for (let c = 0; c < 9; c++) {
+    if (R() < 0.45) continue;
+    const x = (gx - (cols - 1) / 2) * (o.w / cols) + ((c % 3) - 1) * 0.38, y = o.h / 2 - (gy + 0.5) * (o.h / rows) + (Math.floor(c / 3) - 1) * 0.38;
+    g.add(K.box(0.32, 0.32, 0.34, null, { material: m, center: true, x, y }));
+  }
+  return K.place(g, o);
+}
+function car(body, under) {
+  const g = new THREE.Group();
+  g.add(K.box(1.9, 0.45, 0.9, body, { center: true }), K.box(0.8, 0.3, 0.7, C.navy, { center: true, x: -0.1, y: 0.35 }));
+  g.add(K.box(0.1, 0.16, 0.7, null, { material: K.glow(C.red, 1.8), center: true, x: -0.98 }));
+  g.add(K.box(0.1, 0.14, 0.6, null, { material: K.glow(C.white, 1.6), center: true, x: 0.98 }));
+  g.add(K.box(1.5, 0.06, 0.7, null, { material: K.glow(under, 1.4), center: true, y: -0.27 }));
+  g.add(K.box(3.4, 0.1, 0.32, null, { material: K.glow(under, 1.2, { opacity: 0.45 }), center: true, x: -2.7 }));
+  g.rotation.order = 'YXZ';
+  return g;
+}
+const ring = (r, y, n = 10, rz = r) => K.path(Array.from({ length: n }, (_, i) => [r * Math.cos((i / n) * TAU), y, -rz * Math.sin((i / n) * TAU)]), true);
+
+Dither.diorama({
+  title: 'Kowloon 2089',
+  palette: 'cyberpunk',
+  dither: 'blue',
+  period: P,
+  background: C.night,
+  fog: { color: C.plum, near: 90, far: 165 },
+  camera: { fov: 32, distance: 100, pitch: 55, yaw: 22, sweep: 5, target: [0, 24, 0] },
+  light: { sun: { color: '#9ab8ff', intensity: 1, dir: [0.35, 1, 0.45], area: 46 }, hemi: { sky: '#8a7ab8', ground: '#140a20', intensity: 1 } },
+  tilt: { focus: 0.45, band: 0.17, falloff: 0.25, blur: 8 },
+
+  build(k) {
+    const { THREE } = k, R = k.rng, still = new THREE.Group(), wins = [], signs = [], lights = [];
+    k.add(K.box(400, 0.2, 400, C.night, { y: -0.2 }));
+    const street = K.glow(C.navy, 1);
+    for (let v = -112; v <= 112; v += 16) still.add(K.box(240, 0.05, 0.35, null, { material: street, z: v + 8, cast: false }), K.box(0.35, 0.05, 240, null, { material: street, x: v + 8, cast: false }));
+    CORE.forEach((t, i) => tower(still, wins, R, t, true, i));
+    RING.forEach((t, i) => tower(still, wins, R, t, false, i));
+    const wm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.7, 0.06), K.glow('#ffffff', 1.2), wins.length), dummy = new THREE.Object3D(), c = new THREE.Color();
+    wins.forEach(([x, y, z, ry, col], i) => {
+      dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.updateMatrix();
+      wm.setMatrixAt(i, dummy.matrix); wm.setColorAt(i, c.set(col));
+    });
+    k.add(wm);
+    // Enseignes : en drapeau dans la ruelle, à plat sur les façades vues de la caméra.
+    [[-1.6, 20, 9, 2.8, 7, C.magenta, 0], [1.6, 24, 6.5, 2.8, 6, C.cyan, 1], [-1.6, 15.5, 4.5, 2.8, 5, C.yellow, 2], [1.6, 31, 10, 2.8, 6, C.orange, 1], [1.6, 15.5, 11, 2.8, 5, C.red, 0],
+      [-7.5, 21, 12.2, 4, 7, C.pink, 2], [7.5, 27, 12.2, 5, 7, C.cyan, 0], [7, 44, -2.85, 6, 6, C.magenta, 3], [-7.5, 33.2, 11, 6, 4.5, C.yellow, 1]]
+      .forEach(([x, y, z, w, h, color, blink]) => still.add(sign({ x, y, z, w, h, color, blink }, R, signs)));
+    [[12.2, 36, -7.5, C.magenta, 1], [12.2, 22, 6.5, C.yellow, 0]].forEach(([x, y, z, color, blink]) => still.add(sign({ x, y, z, w: 5, h: 8, color, blink, ry: Math.PI / 2 }, R, signs)));
+    // Antennes à feu rouge.
+    const beacons = [[-4, 44, -10], [10, 52, -10], [4, 52, -5], [10, 38, 10]].map(([x, h, z], i) => {
+      still.add(K.box(0.18, 6, 0.18, C.ocean, { x, y: h, z }));
+      const m = K.glow(C.red, 2);
+      m.userData.seed = i;
+      still.add(K.sphere(0.35, null, { material: m, x, y: h + 6.2, z, cast: false }));
+      return m;
+    });
+    // Monorail en anneau sur pylônes, à mi-hauteur.
+    const track = ring(19, 18, 10, 17), rail = K.glow(C.teal, 1.3);
+    for (let i = 0; i < 80; i++) {
+      const a = track.at(i / 80).p, b = track.at((i + 1) / 80).p;
+      const o = { center: true, x: (a.x + b.x) / 2, y: 17.6, z: (a.z + b.z) / 2, ry: -Math.atan2(b.z - a.z, b.x - a.x) };
+      still.add(K.box(a.distanceTo(b) + 0.1, 0.45, 0.7, C.ocean, o), K.box(a.distanceTo(b) + 0.1, 0.1, 0.78, null, Object.assign({ material: rail }, o, { y: 17.3 })));
+      if (i % 8 === 0) still.add(K.box(0.6, 17.4, 0.6, C.plum, { x: a.x, z: a.z }));
+    }
+    const train = [0, 1, 2].map(() => {
+      const g = new THREE.Group();
+      g.add(K.box(3.3, 1.1, 1.05, C.white, { center: true }), K.box(3, 0.34, 1.08, null, { material: K.glow(C.yellow, 1.5), center: true, y: 0.12 }));
+      g.add(K.box(3.4, 0.14, 0.6, null, { material: K.glow(C.cyan, 1.4), center: true, y: -0.6 }));
+      g.rotation.order = 'YXZ';
+      return k.add(g);
+    });
+    // Voitures volantes : anneau haut, traversée de la ruelle est-ouest, anneau bas.
+    const lanes = [ring(23, 30, 10), K.path([[-40, 34, -0.8], [40, 34, -0.8], [46, 36, -30], [0, 38, -46], [-46, 36, -30]], true), ring(15.5, 7, 10)];
+    const cars = [[0, 0, C.purple, C.cyan], [0, 0.36, C.navy, C.magenta], [0, 0.7, C.orchid, C.cyan], [1, 0.1, C.navy, C.yellow], [1, 0.6, C.purple, C.magenta], [2, 0.25, C.orchid, C.cyan], [2, 0.75, C.navy, C.pink]]
+      .map(([lane, off, body, under]) => ({ g: k.add(car(body, under)), lane, off, dir: lane === 2 ? -1 : 1 }));
+    // Drone devant le grand panneau de la tour B.
+    const drone = new THREE.Group(), rotors = [];
+    drone.add(K.box(0.7, 0.22, 0.7, C.navy, { center: true }));
+    for (const [x, z] of [[0.55, 0.55], [-0.55, 0.55], [0.55, -0.55], [-0.55, -0.55]]) {
+      drone.add(K.box(0.9, 0.08, 0.08, C.ocean, { center: true, x: x / 2, z: z / 2, ry: Math.atan2(z, x) }));
+      const r = K.box(0.8, 0.04, 0.12, C.teal, { center: true, x, y: 0.12, z });
+      drone.add(r);
+      rotors.push(r);
+    }
+    const droneLight = K.glow(C.cyan, 2);
+    drone.add(K.box(0.18, 0.12, 0.18, null, { material: droneLight, center: true, y: -0.18 }));
+    drone.scale.setScalar(1.6);
+    k.add(drone);
+    // Passerelle entre les tours C et D, passants à l'ombrelle lumineuse.
+    still.add(K.box(6.2, 0.3, 2.2, C.navy, { x: 0, y: 25.7, z: 3 }), K.box(6.2, 0.7, 0.08, null, { material: K.glow(C.teal, 1, { opacity: 0.5 }), x: 0, y: 26, z: 4.05 }));
+    const deck = K.path([[-2.4, 26, 2.45], [2.4, 26, 2.45], [2.75, 26, 3], [2.4, 26, 3.55], [-2.4, 26, 3.55], [-2.75, 26, 3]], true);
+    const walkers = [[C.violet, C.cyan], [C.ocean, C.magenta]].map(([body, um]) => {
+      const f = K.figure({ h: 1.5, body, skin: C.pink, legs: C.void, hair: C.void });
+      f.group.add(K.cone(0.7, 0.3, null, { material: K.glow(um, 1.2, { opacity: 0.8 }), y: 1.85, seg: 8 }));
+      k.add(f.group);
+      return f;
+    });
+    k.add(K.bake(still));
+    [[C.magenta, -1, 22, 10], [C.cyan, 1, 27, 5], [C.orange, 0, 16, 12], [C.pink, 8, 42, 1]].forEach(([col, x, y, z]) => {
+      const l = new THREE.PointLight(col, 40, 22, 2);
+      l.position.set(x, y, z);
+      lights.push(k.add(l));
+    });
+    const steam = [[-7, 45, -7, C.white], [-9, 31, 8, C.pink], [8, 39, 4, C.white], [-1.8, 13, -1, C.pink]].map(([x, y, z, color]) => {
+      const s = K.smoke({ x, y, z, period: P, cycles: 2, count: 8, rise: 6, drift: [2.2, 0.6], size: 1.1, color, opacity: 0.6 });
+      k.add(s.group);
+      return s;
+    });
+    const rain = K.particles({ kind: 'rain', count: 520, period: P, area: [48, 50, 48], x: 0, z: 0, y0: 4, cycles: 8, wind: [0.1, 0.05], colors: [C.teal, C.ocean, C.ocean, C.pink] });
+    rain.object.geometry = new THREE.BoxGeometry(0.08, 1.6, 0.08); // le kit fait des gouttes de 0,03 : invisibles à cette distance
+    rain.object.material = K.glow('#ffffff', 1, { opacity: 0.7 });
+    k.add(rain.object);
+    k.state = { signs, beacons, lights, track, train, lanes, cars, drone, rotors, droneLight, deck, walkers, steam, rain, steps: Math.round(deck.length / 0.7) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P;
+    s.steam.forEach((m) => m.update(t));
+    s.rain.update(t);
+    // néons : grésillement, clignotement en séquence, respiration
+    s.signs.forEach((m, i) => {
+      const b = m.userData.blink, n = L.noise(t, i * 3.7, 7);
+      const lvl = b === 1 ? (L.saw(t, 6, 0.1 + i * 0.13) > 0.82 ? 0.25 : 1) : b === 2 ? 0.55 + 0.45 * L.wave(t, 4, i * 0.21) : 0.95 - 0.6 * k.smoothstep(0.7, 0.95, n);
+      m.color.copy(m.userData.base).multiplyScalar(lvl);
+    });
+    s.beacons.forEach((m) => m.color.set(C.red).multiplyScalar(0.5 + 1.5 * Math.pow(L.wave(t, 8, m.userData.seed * 0.23), 6)));
+    s.lights.forEach((l, i) => K.flicker(l, t, L, 40, 0.3, i * 1.9, 11));
+    // monorail : trois voitures, un tour par période
+    s.train.forEach((g, j) => { K.follow(g, s.track, ph + 0.45 - j * (3.6 / s.track.length)); g.position.y += 0.6; });
+    // voitures volantes : cap sur la trajectoire, inclinaison dans les virages
+    s.cars.forEach((c) => {
+      const lane = s.lanes[c.lane], u = c.dir * ph + c.off, a = K.follow(c.g, lane, u), b = lane.at(u + 0.01 * c.dir);
+      if (c.dir < 0) c.g.rotation.y += Math.PI;
+      let dy = b.yaw - a.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      c.g.rotation.x = k.clamp(dy * 6 * c.dir, -0.5, 0.5);
+      c.g.position.y += 0.25 * L.sin(t, 3, c.off);
+    });
+    // drone : huit lent devant le panneau, hélices qui tournent
+    s.drone.position.set(6.5 + 2 * L.sin(t, 2), 43 + 0.5 * L.sin(t, 5), 1.2 + 1.4 * L.sin(t, 1));
+    s.drone.rotation.y = 0.5 * L.sin(t, 1, 0.25);
+    s.rotors.forEach((r, i) => { r.rotation.y = TAU * L.saw(t, 48, i * 0.25); });
+    s.droneLight.color.set(L.wave(t, 12) > 0.5 ? C.cyan : C.magenta).multiplyScalar(2);
+    // passants sur la passerelle
+    s.walkers.forEach((w, i) => {
+      const u = ph + i * 0.5;
+      K.follow(w.group, s.deck, u);
+      w.pose(u * s.steps, 1);
+    });
+  },
+});
+</script>
+</body>
+</html>

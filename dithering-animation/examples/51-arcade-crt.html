@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Borne d'arcade — scène 2D tramée</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Mode démo d'un jeu de tir spatial, sur écran cathodique : nébuleuse et étoiles qui défilent,
+// formation qui bat des ailes, piqués en boucle, tirs, explosions, score, GAME OVER, INSERT COIN.
+// Une partie scénarisée sur la période ; elle redémarre au milieu de la boucle, pas au raccord.
+const W = 256, H = 192, P = 16, T0 = P - 0.6, SHIP_Y = 170, SHOT = 300;
+const pal = { k: '#000000', n: '#1d2b53', p: '#7e2553', d: '#008751', o: '#ab5236', s: '#5f574f', g: '#c2c3c7', w: '#fff1e8', r: '#ff004d', a: '#ffa300', y: '#ffec27', G: '#00e436', b: '#29adff', l: '#83769c', i: '#ff77a8' };
+const spr = (rows) => Dither.sprite(rows, pal);
+const SHIP = spr(['.....w.....', '.....w.....', '....www....', '....wbw....', '..r.wbw.r..', '..r.www.r..', '.wwwwwwwww.', 'wwwrwwwrwww', 'ww.rwwwr.ww', 'w...www...w', '...rr.rr...']);
+const MINI = spr(['..w..', '.www.', 'wwrww', 'w.w.w']);
+const KINDS = [
+  { pts: 150, f: [
+    spr(['...y...y...', '....y.y....', '..GGGGGGG..', '.GpGGGGGpG.', 'GGddGGGddGG', 'G.GGpppGG.G', 'G..GpGpG..G', 'G...GGG...G', '.G.......G.']),
+    spr(['...y...y...', '....y.y....', '..GGGGGGG..', '.GpGGGGGpG.', 'GGddGGGddGG', '.GGGpppGGG.', '..GGpGpGG..', '...GG.GG...', '..G.....G..'])] },
+  { pts: 80, f: [
+    spr(['...b...b...', '....b.b....', 'rr..www..rr', 'rwr.wbw.rwr', 'rwwrwwwrwwr', 'rwr.www.rwr', 'rr...w...rr']),
+    spr(['...b...b...', '....b.b....', '...rwwwr...', '..rwwbwwr..', '..rwwwwwr..', '..rwwwwwr..', '...r.w.r...'])] },
+  { pts: 50, f: [
+    spr(['b.......b', 'bb.....bb', '.bb.y.bb.', '..byyyb..', '..yryry..', '...yyy...', '...yry...', '....y....']),
+    spr(['.........', '.........', 'bbb.y.bbb', 'b.byyyb.b', '..yryry..', '...yyy...', '...yry...', '....y....'])] },
+];
+// Formation : 4 chefs, 2 rangs de 8 papillons, 10 abeilles.
+const ROWS = [[4, 18, 34, 0], [8, 16, 48, 1], [8, 16, 60, 1], [10, 16, 72, 2]];
+const FOES = [];
+ROWS.forEach(([n, gap, y, kind], r) => { for (let i = 0; i < n; i++) FOES.push({ kind, r, dx: (i - (n - 1) / 2) * gap, y }); });
+// Scénario de la partie, en secondes depuis READY.
+const KILLS = [[1.9, 24], [2.5, 14], [5.2, 9], [5.8, 21], [7.3, 2], [9.5, 17], [10.1, 27], [11.2, 5]];
+const DIVES = [{ id: 6, at: 3.2, dur: 3, side: -1, kill: 4.4 }, { id: 25, at: 6.4, dur: 3.2, side: 1, fire: [0.34, 0.46] }, { id: 1, at: 10.6, dur: 3.1, side: 1, fire: [0.3] }];
+const BOMB = 110, COIN = 14.6;
+const tauOf = (t) => (((t - T0) % P) + P) % P;
+const timeOf = (tau) => (tau + T0) % P;
+
+Dither.pixels({
+  title: 'Borne d\'arcade',
+  palette: 'pico8',
+  mode: 'crt',
+  period: P,
+  size: [W, H],
+  setup(g, k) {
+    const s = k.state, R = k.rng, E = k.ease.inOutSine, L = k.L;
+    // Nébuleuse qui se raccorde verticalement (bruit mêlé à sa copie décalée d'une hauteur).
+    s.neb = new Float32Array(W * H * 3);
+    const nb = [0x1d / 255, 0x2b / 255, 0x53 / 255], np = [0x7e / 255, 0x25 / 255, 0x53 / 255];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const f = (yy) => k.fbm2(x * 0.018, yy * 0.018, 4, 7) + 0.35 * k.fbm2(x * 0.05, yy * 0.05, 2, 9);
+      const n = (f(y) * (H - y) + f(y - H) * y) / H;
+      const band = Math.exp(-(((x - 150 - 50 * Math.sin(y * 0.02)) / 80) ** 2));
+      const v = k.clamp((n - 0.7) * 3 + band * 0.4 - 0.25), q = k.clamp((n - 0.9) * 3.5);
+      const i = (y * W + x) * 3;
+      for (let c = 0; c < 3; c++) s.neb[i + c] = nb[c] * Math.min(1, v * 1.1) * (1 - q) + np[c] * q;
+    }
+    s.stars = Array.from({ length: 80 }, (_, i) => ({ x: Math.floor(R() * W), y: Math.floor(R() * H), sp: 1 + (i % 3), c: ['g', 'w', 'i', 'b', 'y', 'l'][i % 6], p: R() }));
+    // Trajectoires : position de chaque ennemi (formation, entrée, piqué) à l'instant t.
+    const slot = (f, t) => ({ x: 128 + f.dx * (1 + 0.04 * L.sin(t, 8)) + 12 * L.sin(t, 4), y: f.y + 2 * L.sin(t, 8, 0.25) });
+    const dive = (d, f, tau) => {
+      const q = (tau - d.at) / d.dur, s0 = slot(f, timeOf(d.at)), tx = 128 + d.side * 40;
+      if (q < 0.2) { const a = Math.PI * q / 0.2; return { x: s0.x + d.side * 12 * (1 - Math.cos(a)), y: s0.y - 12 * Math.sin(a) }; }
+      if (q < 0.7) { const u = (q - 0.2) / 0.5, x0 = s0.x + d.side * 24; return { x: x0 + (tx - x0) * E(u) - d.side * 26 * Math.sin(Math.PI * u), y: s0.y + (216 - s0.y) * u }; }
+      const u = E((q - 0.7) / 0.3), sl = slot(f, timeOf(tau));
+      return { x: tx + (sl.x - tx) * u, y: -14 + (sl.y + 14) * u };
+    };
+    s.pos = (i, t, tau) => {
+      const f = FOES[i], d = DIVES.find((v) => v.id === i && tau >= v.at && tau < v.at + v.dur);
+      if (d) return Object.assign(dive(d, f, tau), { diving: true });
+      const p = slot(f, t), q = k.clamp((tau - f.r * 0.15) / 0.8);
+      return { x: p.x + (f.dx < 0 ? -1 : 1) * 50 * (1 - E(q)) ** 2, y: p.y - 120 * (1 - E(q)) };
+    };
+    // Tirs du joueur : tir au but (cible touchée à l'instant prévu) et tirs perdus.
+    s.shots = KILLS.map(([hit, id]) => { const p = s.pos(id, timeOf(hit), hit); return { x: Math.round(p.x), at: hit - (SHIP_Y - p.y) / SHOT, hit, id }; });
+    const dk = DIVES[0], dp = s.pos(dk.id, timeOf(dk.kill), dk.kill);
+    s.shots.push({ x: Math.round(dp.x), at: dk.kill - (SHIP_Y - dp.y) / SHOT, hit: dk.kill, id: dk.id });
+    s.kills = s.shots.map((v) => [v.hit, v.id]);
+    s.bombs = [];
+    for (const d of DIVES) for (const q of d.fire || []) { const p = dive(d, FOES[d.id], d.at + q * d.dur); s.bombs.push({ x: p.x, y: p.y, at: d.at + q * d.dur }); }
+    const killer = s.bombs[s.bombs.length - 1];
+    s.death = killer.at + (SHIP_Y - 3 - killer.y) / BOMB;
+    // Vaisseau : glisse d'un tir à l'autre, esquive les bombes de l'abeille, puis la dernière bombe le touche.
+    s.keys = [[0, 128], ...s.shots.map((v) => [v.at, v.x]), [3.6, 150], [8.6, 176], [8.0, 96], [s.death, killer.x]].sort((a, b) => a[0] - b[0]);
+    s.shipX = (tau) => {
+      const K = s.keys;
+      for (let i = 1; i < K.length; i++) if (tau < K[i][0]) return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * E((tau - K[i - 1][0]) / (K[i][0] - K[i - 1][0]));
+      return K[K.length - 1][1];
+    };
+    s.shots.push({ x: null, at: 3.9 }, { x: null, at: 8.3 }, { x: null, at: 9.1 });
+    s.shots.forEach((v) => { if (v.x == null) v.x = Math.round(s.shipX(v.at)); });
+  },
+  draw(g, t, k) {
+    const s = k.state, ph = t / P, tau = tauOf(t), DEATH = s.death, OVER = DEATH + 0.5;
+    // Fond : nébuleuse (1 hauteur par boucle) puis trois plans d'étoiles.
+    const off = Math.floor(ph * H + 0.5) % H;
+    for (let y = 0; y < H; y++) { const sy = (y - off + H) % H; g.buf.set(s.neb.subarray(sy * W * 3, (sy + 1) * W * 3), y * W * 3); }
+    for (const st of s.stars) {
+      const y = Math.floor(st.y + ph * H * st.sp + 0.5) % H;
+      if (Math.sin(k.TAU * (ph * 6 + st.p)) > -0.3) g.px(st.x, y, pal[st.c]);
+      if (st.sp === 3) g.px(st.x, y - 1, pal.s);
+    }
+    const flap = Math.floor(ph * 16 + 0.5) % 2;
+    const dead = (id) => s.kills.some(([h, i]) => i === id && tau >= h);
+    // Formation et piqués.
+    if (tau < COIN) {
+      FOES.forEach((f, i) => {
+        if (dead(i)) return;
+        const p = s.pos(i, t, tau), K = KINDS[f.kind];
+        const fr = p.diving ? Math.floor(ph * 48 + 0.5) % 2 : flap;
+        g.sprite(K.f[fr], Math.round(p.x - K.f[0].w / 2), Math.round(p.y - 4));
+      });
+    }
+    // Bombes ennemies.
+    for (const b of s.bombs) { const y = b.y + (tau - b.at) * BOMB; if (tau >= b.at && y < SHIP_Y + 2) g.rect(b.x, y, 1, 3, pal.w).px(b.x, y + 2, pal.r); }
+    // Tirs du joueur.
+    for (const v of s.shots) {
+      if (tau < v.at || tau >= DEATH) continue;
+      const y = SHIP_Y - 6 - (tau - v.at) * SHOT;
+      if ((v.hit && tau >= v.hit) || y < -4) continue;
+      g.rect(v.x, y, 1, 4, pal.y).px(v.x, y, pal.w);
+    }
+    // Explosions : quatre images, rayons puis braises.
+    const boom = (x, y, a, big) => {
+      const f = Math.floor(a * 4), R = big ? 1.7 : 1, cols = [pal.w, pal.y, pal.a, pal.r];
+      if (f === 0) g.rect(x - 1, y - 1, 3, 3, pal.y).px(x, y, pal.w);
+      for (let i = 0; i < 8 && f > 0; i++) {
+        const an = i * Math.PI / 4 + f * 0.3, r0 = (f * 2 - 1) * R, r1 = r0 + (4 - f) * R;
+        for (let r = r0; r < r1; r += 1) g.px(x + Math.cos(an) * r, y + Math.sin(an) * r, cols[(f + i) % 4]);
+      }
+      if (f === 1) g.circle(x, y, 2 * R, pal.w);
+    };
+    for (const [h, id] of s.kills) if (tau >= h && tau < h + 0.45) { const p = s.pos(id, timeOf(h), h); boom(p.x, p.y, (tau - h) / 0.45, false); }
+    // Vaisseau du joueur, flamme du réacteur, explosion finale.
+    const sx = Math.round(s.shipX(tau));
+    if (tau >= 0.3 && tau < DEATH) {
+      g.sprite(SHIP, sx - 5, SHIP_Y - 5);
+      g.px(sx, SHIP_Y + 6, Math.floor(ph * 64 + 0.5) % 2 ? pal.a : pal.y);
+    }
+    if (tau >= DEATH && tau < DEATH + 0.8) boom(sx, SHIP_Y, (tau - DEATH) / 0.8, true);
+    // Interface : scores, vies, textes du mode démo.
+    const score = s.kills.reduce((acc, [h, id]) => acc + (tau >= h ? KINDS[FOES[id].kind].pts * (DIVES.some((d) => d.id === id) ? 2 : 1) : 0), 0);
+    if (tau >= COIN || Math.floor(ph * 8 + 0.5) % 2) g.text('1UP', 14, 3, pal.r);
+    g.text(String(tau >= COIN ? 0 : score).padStart(2, '0'), 44, 12, pal.w, { align: 'right' });
+    g.text('HI-SCORE', 128, 3, pal.r, { align: 'center' });
+    g.text('20000', 128, 12, pal.w, { align: 'center' });
+    for (let i = 0; i < (tau < DEATH ? 2 : 1); i++) g.sprite(MINI, 6 + i * 8, 184);
+    g.rect(240, 182, 1, 8, pal.g).rect(241, 182, 5, 3, pal.r).rect(241, 185, 3, 1, pal.y);
+    if (tau < 1.4) { g.text('PLAYER 1', 128, 92, pal.b, { align: 'center' }); g.text('READY', 128, 106, pal.r, { align: 'center' }); }
+    if (tau >= OVER && tau < COIN) g.text('GAME OVER', 128, 98, pal.r, { align: 'center', scale: 2 });
+    if (tau >= COIN) {
+      if (Math.floor(tau * 2.5) % 2 === 0) g.text('INSERT COIN', 128, 92, pal.y, { align: 'center' });
+      g.text('CREDIT 0', 128, 180, pal.g, { align: 'center' });
+    }
+  },
+});
+</script>
+</body>
+</html>
