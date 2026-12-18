@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use this skill in published work, please cite it as below.
+title: dithering-animation
+type: software
+authors:
+  - family-names: Bataille
+    given-names: Nicolas
+version: 1.0.0
+date-released: 2026-12-18
+license: MIT
+repository-code: https://github.com/NicolasBataille/dithering-animation-skill
+url: https://nicolasbataille.github.io/dithering-animation-skill/
+keywords:
+  - dithering
+  - pixel art
+  - tilt-shift
+  - generative art
+  - agent skill
