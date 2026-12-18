@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks that every relative link and image resolves to a file:
 //   - Markdown at the root and in the skill (README, CHANGELOG, SKILL.md, references/, CATALOG.md);
-//   - HTML of the built site (_site/), including the thumbnails and pages the gallery loads at run time.
+//   - HTML of the site in docs/, including the thumbnails and pages the gallery loads at run time.
 // Absolute URLs are only allowed in the site's <head> (canonical, Open Graph) and in Markdown.
 //
 //   node tools/build-site.mjs && node tools/check-links.mjs
@@ -10,8 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = path.join(ROOT, '_site');
-const SKIP_DIRS = new Set(['.git', '.github', 'node_modules', '_site', 'preview', 'captures', '.claude']);
+const SITE = path.join(ROOT, 'docs');
+const SKIP_DIRS = new Set(['.git', '.github', 'node_modules', 'docs', 'preview', 'captures', '.claude']);
 
 function walk(dir, keep, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -55,14 +55,14 @@ function checkSiteRuntime(problems) {
   new Function('window', fs.readFileSync(path.join(SITE, 'examples', 'catalog.js'), 'utf8'))(root);
   for (const e of root.DITHER_CATALOG) {
     for (const p of ['examples/' + e.file, 'captures/' + e.id + '.png']) {
-      if (!fs.existsSync(path.join(SITE, p))) problems.push(`_site: gallery needs ${p}`);
+      if (!fs.existsSync(path.join(SITE, p))) problems.push(`docs: gallery needs ${p}`);
     }
   }
   const index = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
   for (const tag of ['og:title', 'og:description', 'og:image', 'twitter:card', 'twitter:image']) {
-    if (!index.includes(`"${tag}"`)) problems.push(`_site/index.html: missing ${tag}`);
+    if (!index.includes(`"${tag}"`)) problems.push(`docs/index.html: missing ${tag}`);
   }
-  if (!fs.existsSync(path.join(SITE, 'social.png'))) problems.push('_site: social.png missing');
+  if (!fs.existsSync(path.join(SITE, 'social.png'))) problems.push('docs: social.png missing');
 }
 
 function main() {
@@ -75,7 +75,7 @@ function main() {
     for (const f of html) resolveAll(f, htmlLinks(fs.readFileSync(f, 'utf8')), problems);
     checkSiteRuntime(problems);
   } else {
-    problems.push('_site/ not found: run node tools/build-site.mjs first');
+    problems.push('docs/ not found: run node tools/build-site.mjs first');
   }
   for (const p of problems) process.stdout.write(p + '\n');
   process.stdout.write(`${md.length} Markdown files, ${html.length} HTML pages: ${problems.length ? problems.length + ' broken' : 'all links resolve'}\n`);

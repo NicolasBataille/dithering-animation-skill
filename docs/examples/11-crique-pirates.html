@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crique des pirates — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Crique des Caraïbes, 1720, coucher de soleil de saison sèche, humeur d'aventure : galion à l'ancre
+// dans une baie en fer à cheval, chaloupe, perroquets, crabes, vagues, torches du campement.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2;
+const C = {
+  ink: '#100a1f', night: '#2b1440', plum: '#4f1d57', berry: '#7d2861', rasp: '#b53a62', coral: '#e2585b',
+  orange: '#f88a52', amber: '#ffbf5e', sand: '#ffe8a3', cream: '#fff8e1', deep: '#1f6f8b', teal: '#2aa5b5',
+  aqua: '#6fd6c8', jungle: '#1f4d3a', leaf: '#2f7a4a', lime: '#5fb85e',
+};
+const CAM = { fov: 26, distance: 80, pitch: 25, yaw: 18, sweep: 6, push: 0, target: [0, 1.5, -5] };
+// Ciel peint sur une toile attachée à la caméra : la mer (y = 0) passe derrière à la hauteur HORIZON.
+const pitch = (CAM.pitch * Math.PI) / 180, SKY_D = 115;
+const HORIZON = (SKY_D * Math.sin(pitch) - CAM.target[1] - CAM.distance * Math.sin(pitch)) / Math.cos(pitch);
+const BAY = [0, -4];
+
+// Baie en fer à cheval ouverte vers le large, caps boisés de part et d'autre de la passe.
+function H(x, z) {
+  const r = Math.hypot(x - BAY[0], (z - BAY[1]) * 1.15);
+  let h = -2.4 + 3.4 * Dither.smoothstep(12, 20, r) + 2.6 * Dither.smoothstep(25, 34, r) - 6 * Dither.smoothstep(-13, -23, z) * Dither.smoothstep(20, 9, Math.abs(x));
+  h += 5 * K.bump(x, z, -25, -13, 11, 1.6) + 4.5 * K.bump(x, z, 26, -11, 10, 1.6);
+  return h + (Dither.fbm2(x * 0.15, z * 0.15, 3, 3) - 0.5) * 1.4;
+}
+const depthAt = (x, z) => -H(x, z) + Math.max(0, -z - 18) * 0.4;
+
+function skyCloth(k) {
+  const root = new THREE.Group(), hh = SKY_D * Math.tan((CAM.fov * Math.PI) / 360), sun = [0.12 * hh * 1.78 * 2, HORIZON];
+  const geo = new THREE.PlaneGeometry(hh * 6, hh * 1.6, 48, 24).translate(0, HORIZON + hh * 0.6, 0), pos = geo.attributes.position, col = [];
+  const ramp = [C.orange, C.amber, C.orange, C.coral, C.rasp, C.berry, C.plum].map((c) => new THREE.Color(c)), c = new THREE.Color(), glow = new THREE.Color(C.sand);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), u = Math.max(0, (y - HORIZON) / (hh - HORIZON + 4)) * 6, j = Math.min(5, Math.floor(u));
+    c.copy(ramp[j]).lerp(ramp[j + 1], Math.min(1, u - j)).lerp(glow, Math.max(0, 1 - Math.hypot((x - sun[0]) * 0.5, y - sun[1]) / 9) * 0.8);
+    col.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  root.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
+  const disc = K.mesh(new THREE.CircleGeometry(4.2, 24), K.glow(C.cream, 1.3, { fog: false }), { cast: false, receive: false });
+  disc.position.set(sun[0], sun[1] + 1.2, 0.3);
+  root.add(disc);
+  // Bancs de nuages violets qui glissent devant le soleil.
+  const bars = [[-20, 5, 26, C.berry], [8, 8, 30, C.rasp], [24, 3.4, 18, C.berry], [-38, 9.5, 30, C.plum]].map(([x, y, w, c]) => {
+    const b = K.box(w, 1.3, 0.2, null, { material: K.glow(c, 1, { fog: false }), center: true, x, y: HORIZON + y, z: 0.6, cast: false });
+    root.add(b);
+    return { b, x };
+  });
+  root.position.z = -SKY_D;
+  k.camera.add(root);
+  k.scene.add(k.camera);
+  return (t) => bars.forEach((o, i) => { o.b.position.x = o.x + 3 * k.L.sin(t, 1, i * 0.25); });
+}
+
+// Galion : coque à château arrière, sabords, trois mâts aux voiles carguées à demi, pavillon noir.
+function galleon() {
+  const g = new THREE.Group(), s = new THREE.Shape();
+  s.moveTo(-6, 3); s.lineTo(-6.3, 0.8); s.quadraticCurveTo(-5, -1.1, 0, -1.2); s.quadraticCurveTo(5, -1.1, 6.6, 1.8);
+  s.lineTo(4.4, 2); s.lineTo(-3.4, 1.7); s.lineTo(-3.6, 3); s.lineTo(-6, 3);
+  g.add(K.mesh(new THREE.ExtrudeGeometry(s, { depth: 3.4, bevelEnabled: false }).translate(0, 0, -1.7), K.mat(C.berry)));
+  g.add(K.box(12.6, 0.25, 3.46, C.amber, { center: true, y: 0.95 }), K.box(10, 0.1, 3.2, C.rasp, { x: 0.4, y: 1.6 }));
+  for (let i = 0; i < 6; i++) g.add(K.box(0.45, 0.4, 3.5, C.ink, { center: true, x: -3.6 + i * 1.4, y: 0.35, cast: false }));
+  for (const sx of [-1, 1]) g.add(K.box(0.35, 0.35, 0.1, null, { material: K.glow(C.amber, 1.8), center: true, x: -6.15, y: 2.6, z: sx * 1.1, cast: false }));
+  g.add(K.cyl(0.09, 0.12, 4.2, C.ink, { center: true, x: 7.8, y: 2.9, rz: -1.15, seg: 5 }));
+  for (const [x, h, w] of [[3.4, 8.5, 4.2], [0, 10.5, 5], [-3.6, 8, 3.6]]) {
+    g.add(K.cyl(0.11, 0.16, h, C.ink, { x, y: 1.6, seg: 6 }));
+    const rig = K.group(   // vergues brassées : les voiles se présentent de trois quarts
+      K.box(0.28, h * 0.3, w, C.cream, { center: true, x: 0.15, y: h * 0.48, rz: -0.06 }),
+      K.box(0.24, h * 0.22, w * 0.78, C.sand, { center: true, x: 0.1, y: h * 0.78 }),
+      K.cyl(0.05, 0.05, w + 0.4, C.ink, { center: true, y: h * 0.64, rx: Math.PI / 2, seg: 4 }));
+    rig.position.set(x, 1.6, 0);
+    rig.rotation.y = 0.85;
+    g.add(rig);
+  }
+  const flag = new THREE.Group();
+  flag.position.set(0, 12.1, 0);
+  flag.add(K.box(1.6, 1, 0.06, C.ink, { center: true, x: -0.8, cast: false }), K.box(0.4, 0.4, 0.08, C.cream, { center: true, x: -0.8, cast: false }));
+  g.add(flag);
+  return { group: g, flag };
+}
+// Crabe : carapace, pinces, pattes ; il court de côté.
+function crab() {
+  const g = new THREE.Group();
+  g.add(K.box(0.7, 0.24, 0.55, C.coral, { center: true, y: 0.22 }));
+  for (const s of [-1, 1]) {
+    g.add(K.box(0.3, 0.16, 0.2, C.orange, { center: true, x: 0.45, y: 0.3, z: s * 0.3 }));
+    for (let i = 0; i < 3; i++) g.add(K.box(0.07, 0.07, 0.42, C.rasp, { center: true, x: -0.2 + i * 0.2, y: 0.14, z: s * 0.4, rx: s * 0.5 }));
+  }
+  return g;
+}
+
+Dither.diorama({
+  title: 'Crique des pirates',
+  palette: 'tropique',
+  period: P,
+  still: 7,
+  background: C.plum,
+  fog: { color: C.orange, near: 92, far: SKY_D },
+  camera: CAM,
+  light: { sun: { color: '#ffe8b0', intensity: 2.7, dir: [-0.9, 0.38, 0.2], area: 46 }, hemi: { sky: '#fff3dc', ground: C.plum, intensity: 1.3 } },
+  tilt: { focus: 0.45, band: 0.18, falloff: 0.26, blur: 9 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    const sky = skyCloth(k);
+    k.add(K.terrain({
+      size: [120, 76], seg: [120, 76], z: -6, height: H,
+      color(x, y, z, sl) {
+        const n = Dither.fbm2(x * 0.2, z * 0.2, 2, 5);
+        if (y < 0.2) return C.amber;
+        if (y < 1.5) return n > 0.62 ? C.amber : C.sand;
+        if (sl > 0.5) return n > 0.5 ? C.berry : C.plum;
+        return n > 0.58 ? C.lime : n < 0.3 ? C.jungle : C.leaf;
+      },
+    }));
+    const sea = K.water({
+      size: [220, 150], seg: [150, 100], z: -30, depthAt, period: P,
+      deep: C.berry, mid: C.deep, shallow: C.teal, spray: C.aqua, foam: C.cream,
+      waves: [{ dir: [0.3, 1], amp: 0.12, len: 8, cycles: 4 }, { dir: [-0.6, 0.8], amp: 0.07, len: 4.5, cycles: 7 }], foamDepth: 1.3, swashCycles: 3,
+    });
+    k.add(sea.mesh);
+    // Reflets du soleil couchant sur la passe : éclats qui scintillent.
+    const glints = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.05, 0.22), K.glow(C.sand, 1.6), 46);
+    const gl = [];
+    for (let i = 0; i < 46; i++) { const d = 86 + R() * 22; gl.push([22.4 - 0.215 * d + (R() - 0.5) * 5, 64 - 0.977 * d, 0.5 + R() * 1.2, R()]); }
+    glints.frustumCulled = false;
+    k.add(glints);
+
+    // Palmiers de la plage et des caps (couronnes qui ondulent).
+    const palms = [];
+    const palmAt = [[-12, 9], [-7, 12.5], [9, 10.5], [14, 6], [-17, 3], [18, -1], [-21, -6], [21, -8], [3, 13.5], [-2, 14.5]];
+    palmAt.forEach(([x, z], i) => {
+      const p = K.tree.palm({ x, y: H(x, z) - 0.1, z, h: 4.5 + R() * 2, lean: 0.15 + R() * 0.3, seed: i, trunk: C.berry, colors: [C.leaf, C.lime], ry: R() * TAU, s: 1.35 });
+      k.add(p);
+      palms.push(p.userData.crown);
+    });
+    for (let i = 0; i < 40; i++) {
+      const a = R() * TAU, x = (i % 2 ? -27 : 27) + Math.cos(a) * 9 * R(), z = -12 + Math.sin(a) * 8 * R();
+      if (H(x, z) > 1.5) still.add(K.tree.round({ x, y: H(x, z) - 0.2, z, h: 2.4 + R() * 1.6, r: 1.3, seed: i, trunk: C.plum, colors: [C.jungle, C.leaf] }));
+    }
+    k.add(K.tufts({ count: 260, area: [70, 34], z: 12, where: (x, z) => H(x, z) > 0.5 && H(x, z) < 1.6, heightAt: H, colors: [C.leaf, C.lime, C.amber], r: 0.16, h: 0.6, seed: 5 }));
+    for (let i = 0; i < 14; i++) { const a = 0.3 + R() * 2.5, x = Math.cos(a) * 17, z = -4 + Math.sin(a) * 14.6; still.add(K.blob(0.5 + R() * 0.8, i % 2 ? C.berry : C.plum, { jitter: 0.5, seed: i, squash: 0.6, x, y: H(x, z) - 0.2, z })); }
+    // Campement : coffre ouvert, tonneaux, feu de camp et torches.
+    still.add(K.box(1.3, 0.7, 0.8, C.berry, { x: 1.5, y: H(1.5, 14), z: 14, ry: 0.3 }), K.box(1.2, 0.2, 0.7, null, { material: K.glow(C.amber, 1.5), x: 1.5, y: H(1.5, 14) + 0.62, z: 14, ry: 0.3, cast: false }));
+    for (const [x, z] of [[3.4, 15], [4.1, 14.3], [-4.5, 14.8]]) still.add(K.cyl(0.38, 0.42, 0.9, C.plum, { x, y: H(x, z), z, seg: 8 }));
+    const fires = [[-1.5, 14.5, 1.1, 0], [-5.5, 13, 0.55, 2.4], [5.2, 13, 0.55, 2.4], [-9.5, 11.5, 0.55, 2.4]].map(([x, z, s, pole], i) => {
+      if (pole) still.add(K.cyl(0.07, 0.09, pole, C.plum, { x, y: H(x, z), z, seg: 5 }));
+      const f = K.fire({ x, y: H(x, z) + pole, z, size: s, seed: i * 3 + 1, intensity: pole ? 3 : 7, distance: pole ? 5 : 10, cycles: 6, outer: C.coral, mid: C.orange, core: C.sand, lightColor: C.orange });
+      k.add(f.group);
+      return f;
+    });
+    k.add(K.bake(still));
+
+    const ship = galleon();
+    ship.group.rotation.order = 'YXZ';
+    k.add(ship.group);
+    // Chaloupe : deux rameurs, de la coupée du galion à la plage, aller et retour.
+    const boat = K.boat({ len: 3.2, width: 1.3, hull: C.berry, deck: C.rasp, stripe: C.amber, sail: false });
+    boat.rotation.order = 'YXZ';
+    const oars = [];
+    for (const dx of [-0.5, 0.6]) {
+      const rower = K.figure({ h: 1.1, body: dx < 0 ? C.coral : C.cream, legs: C.plum, skin: C.orange, hat: C.ink });
+      rower.group.position.set(dx, 0.35, 0);
+      rower.group.rotation.y = Math.PI;
+      boat.add(rower.group);
+      for (const s of [-1, 1]) { const o = new THREE.Group(); o.position.set(dx - 0.2, 0.8, s * 0.6); o.add(K.box(0.08, 0.08, 1.8, C.plum, { center: true, z: s * 0.8 })); boat.add(o); oars.push([o, s]); }
+    }
+    k.add(boat);
+    const row = K.path([[-0.5, -2.6], [0.5, 2.5], [1.6, 9.2]], false);
+    const crabs = [[-3, 11.5, 0.2], [6.5, 11, -0.5], [-11, 8, 0.9], [11, 8.5, -0.9]].map(([x, z, ry], i) => {
+      const c = crab();
+      c.userData.home = [x, z, ry, i];
+      k.add(c);
+      return c;
+    });
+    const parrots = [0, 1, 2].map(() => { const b = K.bird({ size: 1.2, color: C.coral, wing: C.teal }); b.group.rotation.order = 'YXZ'; k.add(b.group); return b; });
+
+    k.state = { d: new THREE.Object3D(), sky, sea, glints, gl, palms, fires, ship, boat, oars, row, crabs, parrots, strokes: 7 };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, ss = k.smoothstep, ease = k.ease.inOutSine;
+    s.sky(t);
+    s.sea.update(t);
+    s.fires.forEach((f) => f.update(t, L));
+    s.palms.forEach((c, i) => { c.rotation.z = 0.06 * L.sin(t, 2, i * 0.17); c.rotation.x = 0.05 * L.sin(t, 3, i * 0.29); });
+    const d = s.d;
+    s.gl.forEach(([x, z, w, o], i) => {
+      d.position.set(x, 0.12, z);
+      d.scale.set(w * Math.max(0, L.sin(t, 3 + (i % 4), o)) ** 2, 1, 1);
+      d.updateMatrix();
+      s.glints.setMatrixAt(i, d.matrix);
+    });
+    s.glints.instanceMatrix.needsUpdate = true;
+
+    // galion à l'ancre : tangue, roule et évite lentement autour de son ancre
+    const g = s.ship.group;
+    g.position.set(-1, s.sea.heightAt(-1, -5, t) - 0.25 + 0.1 * L.sin(t, 2), -5);
+    g.rotation.set(0.045 * L.sin(t, 3), 0.25 + 0.08 * L.sin(t, 1), 0.035 * L.sin(t, 2, 0.3));
+    s.ship.flag.rotation.y = 0.35 * L.sin(t, 7) + 0.15 * L.sin(t, 11);
+
+    // chaloupe : part du galion (10-40 %), s'échoue (40-60 %), revient (60-90 %)
+    const u = ease(ss(0.1, 0.4, ph) - ss(0.6, 0.9, ph));
+    const a = K.follow(s.boat, s.row, u);
+    s.boat.position.y = s.sea.heightAt(a.p.x, a.p.z, t) - 0.15;
+    s.boat.rotation.y += Math.PI * (ss(0.43, 0.57, ph) - ss(0.91, 0.99, ph));
+    s.boat.rotation.x = 0.06 * L.sin(t, 5);
+    const rowing = (ph > 0.1 && ph < 0.4) || (ph > 0.6 && ph < 0.9) ? 1 : 0.15;
+    s.oars.forEach(([o, sd]) => { o.rotation.y = sd * 0.5 * L.sin(t, 24) * rowing; o.rotation.x = sd * (0.25 + 0.15 * L.cos(t, 24)) * rowing; });
+
+    // crabes : courent de côté, s'arrêtent, repartent
+    s.crabs.forEach((c) => {
+      const [x, z, ry, i] = c.userData.home, run = L.pingpong(t, 2, i * 0.21), hop = Math.abs(L.sin(t, 40, i * 0.1));
+      c.position.set(x + Math.sin(ry) * 2.4 * run, H(x, z) + 0.05 * hop, z + Math.cos(ry) * 2.4 * run);
+      c.rotation.set(0, ry, 0.05 * hop);
+    });
+    // perroquets : boucles autour des palmiers, battements rapides et vols planés
+    s.parrots.forEach((b, i) => {
+      const dir = i === 1 ? -1 : 1, ang = TAU * (ph * dir * (i === 1 ? 2 : 1) + i / 3), r = 5 + i * 1.2, c = [[-12, 8], [12, 7], [-4, 11]][i];
+      b.group.position.set(c[0] + Math.cos(ang) * r, 8 + i + 0.8 * L.sin(t, 3, i * 0.3), c[1] + Math.sin(ang) * r * 0.6);
+      b.group.rotation.set(0, Math.atan2(-0.6 * Math.cos(ang) * dir, -Math.sin(ang) * dir), -dir * 0.3);
+      b.flap(L.wave(t, 2, i * 0.3) > 0.3 ? L.saw(t, 60, i * 0.1) : 0.3);
+    });
+  },
+});
+</script>
+</body>
+</html>

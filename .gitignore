@@ -1,6 +1,3 @@
-# built site (node tools/build-site.mjs)
-_site/
-
 # tool output inside the skill
 dithering-animation/preview/
 dithering-animation/captures/

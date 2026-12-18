@@ -1,7 +1,7 @@
 // Tests for the repository tools (site build, link check, media sizes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rewriteHead, SITE_URL } from './build-site.mjs';
+import { rewriteHead, SITE_URL, check } from './build-site.mjs';
 import { markdownLinks, htmlLinks } from './check-links.mjs';
 import { thumbSize, loopSize } from './readme-media.mjs';
 
@@ -43,4 +43,8 @@ test('loopSize picks the smallest whole multiple at least 400 px wide', () => {
   assert.deepEqual(loopSize(480, 270), { w: 480, h: 270 });
   assert.deepEqual(loopSize(320, 180), { w: 640, h: 360 });
   assert.deepEqual(loopSize(160, 144), { w: 480, h: 432 });
+});
+
+test('docs/ matches a fresh build of the site and has every thumbnail', () => {
+  assert.deepEqual(check(), []);
 });

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moiré — fond tramé abstrait en 1 bit</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Moiré en 1 bit : deux réseaux d'anneaux concentriques, dont les centres dérivent lentement l'un
+// autour de l'autre, se multiplient ; leur battement dessine de grandes franges hyperboliques qui
+// glissent pendant que les anneaux s'écoulent vers l'extérieur (trois anneaux par boucle : raccord
+// exact). Anneaux nets (créneaux adoucis sur un pixel), contraste qui s'adoucit vers les bords.
+// Le pointeur saisit le second centre. 24 s.
+const P = 24;
+
+Dither.pixels({
+  title: 'Moiré',
+  palette: 'macintosh',
+  period: P,
+  still: 8,
+  pixelSize: 4,
+  fps: 30,
+  setup(g, k) { k.state = { ink: Dither.parseColor(k.pal(0)), paper: Dither.parseColor(k.pal(1)) }; },
+  draw(g, t, k) {
+    const { w: W, h: H, TAU, L } = k, s = k.state, B = g.buf, ph = t / P;
+    const lam = Math.max(8, H / 11), f = TAU / lam, sharp = lam / 3;
+    const ax = W * 0.5 + W * 0.13 * L.sin(t, 1), ay = H * 0.5 + H * 0.1 * L.sin(t, 2, 0.1);
+    let bx = W * 0.5 - W * 0.13 * L.sin(t, 1, 0.08), by = H * 0.5 - H * 0.1 * L.cos(t, 1);
+    if (k.pointer.active) { bx = k.pointer.x * W; by = k.pointer.y * H; }
+    const flow = TAU * 3 * ph, ink = s.ink, paper = s.paper;
+    // Créneau adouci sur un pixel : anneaux nets, sans crénelage ni gris tramé au milieu des bandes.
+    const sq = (a) => Math.max(-1, Math.min(1, Math.cos(a) * sharp));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const r1 = Math.hypot(x - ax, y - ay), r2 = Math.hypot(x - bx, y - by);
+      // OU exclusif des deux réseaux : le battement trace les franges.
+      let v = 0.5 + 0.5 * sq(r1 * f - flow) * sq(r2 * f - flow);
+      // Bords : le contraste baisse doucement (fond calme derrière un texte en marge).
+      const e = 1 - 0.3 * k.smoothstep(0.25, 0.95, Math.hypot((x / W - 0.5) * W / H, y / H - 0.5) / (0.5 * W / H + 0.25));
+      v = 0.5 + (v - 0.5) * e;
+      const o = (y * W + x) * 3;
+      B[o] = ink[0] + (paper[0] - ink[0]) * v; B[o + 1] = ink[1] + (paper[1] - ink[1]) * v; B[o + 2] = ink[2] + (paper[2] - ink[2]) * v;
+    }
+  },
+});
+</script>
+</body>
+</html>

@@ -76,10 +76,11 @@ async function main() {
   try {
     const sizes = await gridSizes();
     preview([], path.join(tmp, 'posters'));
-    fs.mkdirSync(path.join(ASSETS, 'thumbs'), { recursive: true });
+    const THUMBS = path.join(ROOT, 'docs', 'captures');
+    fs.mkdirSync(THUMBS, { recursive: true });
     for (const [slug, g] of sizes) {
       const t = thumbSize(g.w, g.h, g.k);
-      ffmpeg(path.join(tmp, 'posters', slug + '.png'), `scale=${t.w}:${t.h}:flags=${t.filter},${PALETTE}`, path.join(ASSETS, 'thumbs', slug + '.png'));
+      ffmpeg(path.join(tmp, 'posters', slug + '.png'), `scale=${t.w}:${t.h}:flags=${t.filter},${PALETTE}`, path.join(THUMBS, slug + '.png'));
     }
     if (thumbsOnly) return;
 

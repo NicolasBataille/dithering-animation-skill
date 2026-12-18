@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mine naine — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Une montagne de fantasy tranchée net : galerie des wagonnets, salle aux cristaux qui pulsent,
+// forge du forgeron nain, puits et son ascenseur, et tout en bas la rivière de lave.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2, D = 8;
+const C = {
+  void: '#050406', ink: '#120e10', soot: '#221b1c', rock: '#382d2a', stone: '#54443a', clay: '#76604c',
+  tan: '#9c8263', sand: '#c9ab80', bone: '#f0dcb0', lava: '#ff6a1a', amber: '#ffae3d', gold: '#ffe38a',
+  cyan: '#2bd4e0', teal: '#1b7f9e', violet: '#7a3fbf', moss: '#3b5c3a',
+};
+const ridge = (x) => 17 - 0.45 * Math.abs(x - 1) + 1.2 * Math.sin(x * 0.35) + 0.8 * Math.sin(x * 0.9);
+// Cavités, en cellules d'un mètre sur le plan de coupe.
+function cavity(x, y) {
+  return (y >= 7 && y < 10 && x >= -21 && x < 11) || (x >= 8 && x < 11 && y >= -6 && y < 10)
+    || (y >= -6 && y < -1 && x >= 8 && x < 25) || (y >= -1 && y < 4 && x >= -24 && x < -3) || (y === 4 && x >= -19 && x < -8)
+    || (y >= -11 && y < -8) || (x === 20 && y >= -8 && y < -6) || (x >= 16 && x < 19 && y >= 4 && y < 6);
+}
+function rockColor(x, y) {
+  if (y + 2 > ridge(x + 0.5)) return y > 12 ? C.bone : C.moss;
+  const v = y + 2.4 * (Dither.fbm2(x * 0.12, y * 0.1, 2, 3) - 0.5);
+  return [C.rock, C.stone, C.soot, C.clay][Math.floor((v + 40) / 3.2) % 4];
+}
+
+function dwarf(tunic, beard, tool) {
+  const f = K.figure({ h: 1.15, body: tunic, legs: C.soot, skin: C.sand, hair: beard, hat: C.tan, arms: tunic });
+  f.group.add(K.box(0.14, 0.32, 0.28, beard, { x: 0.1, y: 0.76 }));
+  if (tool) {
+    const g = new THREE.Group();
+    g.position.y = -0.32;
+    g.add(K.box(tool === 'pick' ? 0.9 : 0.55, 0.06, 0.06, C.clay, { center: true, x: 0.3 }), K.box(0.1, tool === 'pick' ? 0.55 : 0.2, 0.14, C.bone, { center: true, x: tool === 'pick' ? 0.72 : 0.55 }));
+    f.parts.aR.add(g);
+  }
+  f.group.rotation.order = 'YXZ';
+  return f;
+}
+// Coup d'outil : lent à lever, rapide à frapper (n coups par période).
+const swing = (ph, n, off, e) => { const c = Dither.fract(n * ph + off); return c < 0.72 ? 0.8 + 2 * e(c / 0.72) : 2.8 - 2 * e((c - 0.72) / 0.28); };
+
+function cart(ore) {
+  const g = new THREE.Group(), wheels = [];
+  g.add(K.box(1.5, 0.75, 1, C.clay, { y: 0.3 }), K.box(1.6, 0.1, 1.1, C.stone, { y: 1 }), K.blob(0.55, ore, { squash: 0.6, y: 1.05, detail: 0, jitter: 0.4 }));
+  for (const x of [-0.45, 0.45]) for (const z of [-0.45, 0.45]) { const w = K.cyl(0.22, 0.22, 0.1, C.soot, { center: true, rx: Math.PI / 2, x, y: 0.22, z, seg: 6 }); g.add(w); wheels.push(w); }
+  return { g, wheels };
+}
+
+Dither.diorama({
+  title: 'Mine naine',
+  palette: 'mine',
+  period: P,
+  still: P * 0.3,
+  background: C.ink,
+  camera: { fov: 24, distance: 86, pitch: 16, yaw: 0, sweep: 5, target: [0, 1, -2] },
+  light: { sun: { color: '#ffd8a8', intensity: 2.1, dir: [0.25, 0.45, 1], area: 40 }, hemi: { sky: '#c0a890', ground: '#3a2a20', intensity: 1.15 } },
+  tilt: { focus: 0.5, band: 0.2, falloff: 0.26, blur: 7 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    // Tranche de montagne : une boîte par suite de cellules de même nature sur chaque rangée.
+    for (let y = -15; y < 20; y++) {
+      let run = null;
+      const flush = () => {
+        if (!run) return;
+        const len = run.x1 - run.x0, cx = (run.x0 + run.x1) / 2;
+        if (run.kind === 'cav') still.add(K.box(len, 1, D - 3.5, (y + 40) % 3 ? C.clay : C.tan, { x: cx, y, z: -D + (D - 3.5) / 2 - 0.0 - (D - 3.5) / 2 + (D - 3.5) / 2 }));
+        else still.add(K.box(len, 1, D, run.kind, { x: cx, y, z: -D / 2 }));
+        run = null;
+      };
+      for (let x = -34; x < 34; x++) {
+        const kind = y + 1 > ridge(x + 0.5) ? null : cavity(x, y) ? 'cav' : rockColor(x, y);
+        if (run && run.kind === kind) { run.x1 = x + 1; continue; }
+        flush();
+        if (kind) run = { kind, x0: x, x1: x + 1 };
+      }
+      flush();
+    }
+    still.children.forEach((m) => { if (m.geometry.parameters.depth === D - 3.5) m.position.z = -D + (D - 3.5) / 2; });
+    // Filons d'or et de cristal sur la tranche, socle de présentation.
+    for (let i = 0; i < 40; i++) {
+      const x = Math.floor(-33 + R() * 66), y = Math.floor(-14 + R() * 30);
+      if (y + 2 < ridge(x + 0.5) && !cavity(x, y) && !cavity(x + 1, y) && !cavity(x - 1, y)) still.add(K.box(0.7, 0.5, 0.12, i % 3 ? C.amber : C.teal, { center: true, x: x + 0.5, y: y + 0.5, z: 0.04 }));
+    }
+    still.add(K.box(72, 2.4, 11, C.void, { y: -17.4, z: -4 }), K.box(72.2, 0.2, 11.2, C.tan, { y: -15.2, z: -4 }));
+    // Galerie haute : rails, traverses, boisages ; salle aux cristaux et forge : boisages, mobilier.
+    for (const z of [-1.3, -2.3]) still.add(K.box(30, 0.08, 0.1, C.tan, { x: -5, y: 7.04, z }));
+    for (let x = -19.5; x < 10; x += 0.9) still.add(K.box(0.25, 0.05, 1.6, C.clay, { x, y: 7, z: -1.8 }));
+    for (const x of [-16, -9, -2, 5, -21, -14, -7]) {
+      const y0 = x < -10 && x > -22 && x !== -16 && x !== -9 ? -1 : 7, top = y0 === 7 ? 10 : 4;
+      for (const z of [-0.4, -3.1]) still.add(K.box(0.25, top - y0, 0.25, C.clay, { x, y: y0, z }));
+      still.add(K.box(0.3, 0.3, 3.2, C.tan, { x, y: top - 0.3, z: -1.75 }));
+    }
+    const fx = 22.5;
+    still.add(K.box(2.4, 3.2, 2.6, C.stone, { x: fx, y: -6, z: -2 }), K.box(1.2, 1, 0.1, null, { material: K.glow(C.amber, 1.6), x: fx, y: -5.4, z: -0.68 }), K.box(0.7, 3.5, 0.7, C.soot, { x: fx, y: -2.8, z: -2.4 }));
+    still.add(K.box(1, 0.5, 0.6, C.soot, { x: 17, y: -5.3, z: -1.6 }), K.box(0.5, 0.7, 0.4, C.soot, { x: 17, y: -6, z: -1.6 }), K.cone(0.2, 0.5, C.soot, { x: 17.65, y: -5, z: -1.6, rz: -Math.PI / 2, seg: 5 }));
+    still.add(K.box(1.4, 0.7, 0.9, C.clay, { x: 13, y: -6, z: -1.2 }), K.box(1.2, 0.08, 0.7, null, { material: K.glow(C.teal, 1), x: 13, y: -5.33, z: -1.2 }));
+    still.add(K.box(0.9, 2, 0.6, null, { material: K.glow(C.lava, 1.5), x: 20.5, y: -8, z: -1.8 }), K.box(2.2, 0.25, 0.9, null, { material: K.glow(C.amber, 1.4), x: 21.2, y: -6, z: -0.6 }));
+    k.add(K.bake(still));
+
+    // Rivière de lave : eau animée du kit, rendue sans éclairage, qui coule vers la droite.
+    const lava = K.water({
+      size: [68, 3.4], seg: [136, 6], z: -1.9, level: -10.2, depthAt: () => 5, period: P, foamDepth: 0, crest: 0.35, crestGrain: 0.55,
+      deep: C.lava, mid: C.lava, shallow: C.amber, spray: C.amber, foam: C.gold,
+      waves: [{ dir: [1, 0], amp: 0.14, len: 3.4, cycles: 4 }, { dir: [0.8, 0.6], amp: 0.07, len: 1.6, cycles: 7 }],
+    });
+    lava.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    k.add(lava.mesh);
+    const lights = [-22, 0, 22].map((x) => { const l = new THREE.PointLight('#ff7a2a', 16, 18, 2); l.position.set(x, -8.4, -1); k.add(l); return l; });
+
+    // Cristaux : grappes cyan et améthyste, chacune son pouls.
+    const crystals = [];
+    const cluster = (x, y, z, down, c, n = 4) => {
+      const g = new THREE.Group(), m = K.glow(c, 1.3);
+      for (let i = 0; i < n; i++) {
+        const h = 0.9 + R() * 1.1, cr = K.cone(0.22 + R() * 0.12, h, null, { material: m, seg: 5, cast: false });
+        cr.rotation.set((R() - 0.5) * 0.9, 0, (R() - 0.5) * 0.9 + (down ? Math.PI : 0));
+        cr.position.set((R() - 0.5) * 0.8, 0, (R() - 0.5) * 0.6);
+        g.add(cr);
+      }
+      g.position.set(x, y, z);
+      k.add(g);
+      crystals.push({ m, base: m.color.clone(), seed: crystals.length });
+    };
+    cluster(-22, -1, -2, false, C.cyan, 5); cluster(-12.5, -1, -2.6, false, C.cyan); cluster(-5.2, -1, -1.6, false, C.teal, 3);
+    cluster(-15, 5, -2, true, C.cyan); cluster(-9.5, 4, -2.6, true, C.violet, 3); cluster(17.5, 4, -2, false, C.violet, 5); cluster(17, 6, -2.2, true, C.cyan, 3);
+    const glowLights = [[-15, 1.5], [17.5, 5]].map(([x, y]) => { const l = new THREE.PointLight(C.cyan, 9, 13, 2); l.position.set(x, y, -1.2); k.add(l); return l; });
+    const lamps = [[-5, 9.3], [-13, 3.6], [-17, 9.3], [6, 9.3], [-22, 3.6], [14, -1.4]].map(([x, y]) => {
+      const m = K.glow(C.amber, 1.8), l = new THREE.PointLight('#ffae3d', 9, 13, 2);
+      k.add(K.box(0.05, 0.6, 0.05, C.soot, { x, y, z: -1.8 }), K.box(0.32, 0.4, 0.32, null, { material: m, x, y: y - 0.4, z: -1.8, cast: false }));
+      l.position.set(x, y - 0.6, -1.2);
+      k.add(l);
+      return { m, base: m.color.clone(), l };
+    });
+    const fire = K.fire({ x: fx, y: -6, z: -1.2, size: 0.8, seed: 3, intensity: 10, distance: 12, cycles: 8 });
+    k.add(fire.group);
+
+    // Mineurs, forgeron, wagonnets, ascenseur.
+    const miners = [dwarf(C.teal, C.lava, 'pick'), dwarf(C.violet, C.bone, 'pick')];
+    miners[0].group.position.set(-20.2, -1, -1.9); miners[0].group.rotation.y = Math.PI;
+    miners[1].group.position.set(-7.2, -1, -1.4); miners[1].group.rotation.y = 0.2;
+    const smith = dwarf(C.clay, C.amber, 'hammer');
+    smith.group.position.set(15.9, -6, -1.4);
+    const carter = dwarf(C.moss, C.sand);
+    k.add(...miners.map((m) => m.group), smith.group, carter.group);
+    const carts = [cart(C.amber), cart(C.cyan)];
+    carts.forEach((c) => k.add(c.g));
+    const cage = new THREE.Group();
+    for (const x of [-1.1, 1.1]) for (const z of [-0.2, -2.6]) cage.add(K.box(0.12, 2.3, 0.12, C.tan, { x, z }));
+    cage.add(K.box(2.5, 0.15, 2.7, C.clay, { z: -1.4 }), K.box(2.5, 0.15, 2.7, C.tan, { y: 2.3, z: -1.4 }), K.box(2.4, 0.08, 0.08, C.tan, { y: 1.1, z: -0.2 }));
+    const rider = dwarf(C.lava, C.bone);
+    rider.group.position.set(0, 0.15, -1.6);
+    rider.group.rotation.y = -Math.PI / 2;
+    cage.add(rider.group);
+    const wheel = new THREE.Group();
+    wheel.position.set(9.5, 9.3, -1.6);
+    wheel.add(K.cyl(0.6, 0.6, 0.2, C.clay, { center: true, rx: Math.PI / 2, seg: 8 }), K.box(1.1, 0.12, 0.24, C.tan, { center: true }), K.box(0.12, 1.1, 0.24, C.tan, { center: true }));
+    const rope = K.box(0.06, 1, 0.06, C.sand, { x: 9.5, z: -1.6 });
+    const weight = K.box(0.7, 1, 0.6, C.stone, { x: 10.4, z: -3 });
+    k.add(cage, wheel, rope, weight);
+
+    // Étincelles de l'enclume et braises de la lave : phases régulières, invisibles hors de leur vol.
+    const NS = 14, NE = 26, dot = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    const sparks = new THREE.InstancedMesh(dot, K.glow('#ffffff', 1.6), NS), embers = new THREE.InstancedMesh(dot, K.glow('#ffffff', 1.4), NE);
+    const sparkSeeds = [], emberSeeds = [];
+    for (let i = 0; i < NS; i++) { const a = R() * TAU; sparkSeeds.push({ vx: Math.cos(a) * (1 + R() * 2), vz: Math.sin(a) * 1.2, vy: 2.5 + R() * 3 }); sparks.setColorAt(i, new THREE.Color(i % 2 ? C.gold : C.amber)); }
+    for (let i = 0; i < NE; i++) { emberSeeds.push({ x: -32 + R() * 64, z: -3 + R() * 2.6, p: (i + 0.5) / NE, q: R() }); embers.setColorAt(i, new THREE.Color(i % 3 ? C.amber : C.gold)); }
+    sparks.frustumCulled = embers.frustumCulled = false;
+    k.add(sparks, embers);
+    // Étoiles au-dessus de la montagne.
+    const NT = 36, stars = new THREE.InstancedMesh(dot, K.glow(C.bone, 1.2), NT), starSeeds = [];
+    for (let i = 0; i < NT; i++) { const x = -40 + R() * 80; starSeeds.push({ x, y: Math.max(ridge(x) + 3, 8) + R() * 14, q: R(), c: 1 + Math.floor(R() * 3) }); }
+    k.add(stars);
+
+    k.state = { lava, lights, crystals, glowLights, lamps, fire, miners, smith, carter, carts, cage, wheel, rope, weight, sparks, sparkSeeds, embers, emberSeeds, stars, starSeeds, dummy: new THREE.Object3D() };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, e = k.ease.inOutSine, d = s.dummy;
+    s.lava.update(t);
+    s.fire.update(t, L);
+    s.lights.forEach((l, i) => K.flicker(l, t, L, 16, 0.35, i * 2.3, 5));
+    s.crystals.forEach((c, i) => c.m.color.copy(c.base).multiplyScalar(1 + 0.45 * L.sin(t, 2 + (i % 3), i * 0.23) + 0.15 * L.sin(t, 7, i * 0.4)));
+    s.glowLights.forEach((l, i) => { l.intensity = 9 * (1 + 0.4 * L.sin(t, 2 + i, i * 0.23)); });
+    s.lamps.forEach((p, i) => { const f = 0.85 + 0.3 * L.noise(t, i * 3.1, 9); p.m.color.copy(p.base).multiplyScalar(f); p.l.intensity = 9 * f; });
+
+    // Mineurs : coups de pioche décalés ; forgeron : huit coups de marteau.
+    s.miners.forEach((m, i) => { const a = swing(ph, 6 + i, i * 0.37, e); m.parts.aR.rotation.z = m.parts.aL.rotation.z = a; m.parts.torso.rotation.z = -0.12 * (a - 1.8); });
+    const ha = swing(ph, 8, 0.5, e);
+    s.smith.parts.aR.rotation.z = ha;
+    s.smith.parts.aL.rotation.z = 0.5;
+    const age = k.fract(8 * ph + 0.5) * (P / 8);
+    s.sparkSeeds.forEach((q, i) => {
+      const a = age * 1.6;
+      d.position.set(17.2 + q.vx * a, -5.15 + q.vy * a - 4.9 * a * a, -1.6 + q.vz * a);
+      d.rotation.set(0, 0, 0);
+      d.scale.setScalar(Math.max(0, 1 - a / 0.9) * (a > 0.02 ? 1 : 0));
+      d.updateMatrix();
+      s.sparks.setMatrixAt(i, d.matrix);
+    });
+    s.sparks.instanceMatrix.needsUpdate = true;
+    s.emberSeeds.forEach((q, i) => {
+      const u = k.fract(3 * ph + q.p);
+      d.position.set(q.x + 0.5 * Math.sin(TAU * (2 * ph + q.q)), -10 + u * 3.2, q.z);
+      d.scale.setScalar(Math.min(1, u * 10, (1 - u) * 3));
+      d.updateMatrix();
+      s.embers.setMatrixAt(i, d.matrix);
+    });
+    s.embers.instanceMatrix.needsUpdate = true;
+    s.starSeeds.forEach((q, i) => {
+      d.position.set(q.x, q.y, -14);
+      d.scale.setScalar(0.6 + 0.6 * Math.max(0, L.sin(t, q.c, q.q)) ** 2);
+      d.updateMatrix();
+      s.stars.setMatrixAt(i, d.matrix);
+    });
+    s.stars.instanceMatrix.needsUpdate = true;
+
+    // Wagonnets : chargés au puits, poussés jusqu'à l'entrée, vidés, ramenés (le nain tire au retour).
+    let x, turn;
+    if (ph < 0.12) { x = 6.4; turn = 0; } else if (ph < 0.47) { x = 6.4 - 23 * e((ph - 0.12) / 0.35); turn = 0; }
+    else if (ph < 0.62) { x = -16.6; turn = e((ph - 0.47) / 0.15); } else if (ph < 0.97) { x = -16.6 + 23 * e((ph - 0.62) / 0.35); turn = 1; } else { x = 6.4; turn = 1 - e((ph - 0.97) / 0.03); }
+    s.carts.forEach((c, i) => {
+      c.g.position.set(x - 1.8 * i, 7.05, -1.8);
+      c.wheels.forEach((w) => { w.rotation.z = -(x - 6.4) / 0.22; });
+    });
+    const moving = (ph > 0.12 && ph < 0.47) || (ph > 0.62 && ph < 0.97);
+    s.carter.group.position.set(x + 1.3, 7.05, -1.4);
+    s.carter.group.rotation.y = Math.PI * (1 - turn);
+    s.carter.pose(x / 0.6, moving ? 1 : 0);
+    s.carter.parts.aL.rotation.z = s.carter.parts.aR.rotation.z = 1.1 * (1 - turn);
+
+    // Ascenseur : attend en bas, monte à la galerie, attend, redescend ; poulie et contrepoids suivent.
+    let y;
+    if (ph < 0.2) y = -6; else if (ph < 0.45) y = -6 + 13 * e((ph - 0.2) / 0.25); else if (ph < 0.7) y = 7; else if (ph < 0.95) y = 7 - 13 * e((ph - 0.7) / 0.25); else y = -6;
+    s.cage.position.set(9.5, y, 0);
+    s.wheel.rotation.z = -y / 0.6;
+    s.rope.position.y = y + 2.4;
+    s.rope.scale.y = Math.max(0.05, 9.3 - y - 2.4);
+    s.weight.position.y = 1 - y * 0.9;
+  },
+});
+</script>
+</body>
+</html>

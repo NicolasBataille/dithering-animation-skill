@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanterne — scène 2D tramée interactive</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Grotte d'une mine naine éclairée par une lanterne : elle suit le pointeur, sinon elle explore
+// seule (arrêts, balancement). Galerie étayée, cristaux qui pulsent, chauves-souris, gouttes qui
+// tombent dans la mare et la font onduler, reflets de la flamme, poussières dans la lumière.
+const W = 240, H = 135, P = 16, WATER = 112;
+const hex = (h) => Dither.parseColor(h), mix = Dither.mixColor;
+const RAMP = ['#050406', '#120e10', '#221b1c', '#382d2a', '#54443a', '#76604c', '#9c8263', '#c9ab80', '#f0dcb0'].map(hex);
+const CYAN = [hex('#1b7f9e'), hex('#2bd4e0')], VIOLET = hex('#7a3fbf'), MOSS = hex('#3b5c3a');
+const LANTERN = Dither.sprite(['...nnn...', '..n...n..', '...nnn...', '..mmmmm..', '.mnnnnnm.', '.m.ooo.m.', '.m.oyo.m.', '.m.oyo.m.', '.m.ryr.m.', '.m..r..m.', '.mnnnnnm.', '..mmmmm..'],
+  { m: '#382d2a', n: '#9c8263', o: '#ffae3d', y: '#ffe38a', r: '#ff6a1a' });
+// Tournée de la lanterne sans pointeur : [x, y, arrêt en s] ; la boucle se referme au milieu du premier arrêt.
+const TOUR = [[46, 70, 1.2], [96, 44, 0], [150, 40, 1.2], [204, 70, 1.0], [176, 92, 0], [133, 92, 1.6], [72, 98, 0.6]];
+function tour(t) {
+  const segs = TOUR.map((a, i) => { const b = TOUR[(i + 1) % TOUR.length]; return { a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
+  const rest = TOUR.reduce((s, q) => s + q[2], 0), v = segs.reduce((s, q) => s + q.len, 0) / (P - rest);
+  let u = (t + TOUR[0][2] / 2) % P;
+  for (const q of segs) {
+    if (u < q.a[2]) return [q.a[0], q.a[1]];
+    u -= q.a[2];
+    const d = q.len / v;
+    if (u < d) { const e = 0.5 - 0.5 * Math.cos(Math.PI * u / d); return [q.a[0] + (q.b[0] - q.a[0]) * e, q.a[1] + (q.b[1] - q.a[1]) * e]; }
+    u -= d;
+  }
+  return [TOUR[0][0], TOUR[0][1]];
+}
+const ramp = (v) => { const p = 1 + Math.max(0, Math.min(1, v)) * 7, i = Math.floor(p); return mix(RAMP[i], RAMP[Math.min(8, i + 1)], p - i); };
+
+Dither.pixels({
+  title: 'Lanterne',
+  palette: 'mine',
+  period: P,
+  still: 11,
+  size: [W, H],
+  setup(g, k) {
+    const s = k.state, R = k.rng, f = k.fbm2;
+    const ceil = (x) => 13 + 9 * f(x * 0.03, 1, 3, 2);
+    const floor = (x) => 112 - 9 * f(x * 0.025, 5, 3, 4) + 17 * Math.exp(-(((x - 133) / 28) ** 2));
+    const spikes = [];
+    for (let i = 0; i < 24; i++) spikes.push({ x: R() * W, w: 2 + R() * 4, h: 4 + R() * 15, up: R() < 0.35 });
+    s.tips = [114, 139, 160].map((x) => { spikes.push({ x, w: 4, h: 18, up: false }); return { x, y: Math.round(ceil(x) + 17) }; });
+    const M = new Uint8Array(W * H), A = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, fl = floor(x);
+      let m = y < ceil(x) || y > fl ? 1 : 0;
+      for (const sp of spikes) {
+        const dx = Math.abs(x - sp.x) / sp.w, base = sp.up ? floor(sp.x) : ceil(sp.x);
+        if (dx < 1 && (sp.up ? y > base - sp.h * (1 - dx) : y < base + sp.h * (1 - dx))) m = 1;
+      }
+      if (Math.abs(x - 26 - 3 * Math.sin(y * 0.09)) < 7 + 2 * Math.sin(y * 0.21)) m = 1;
+      const crack = f(x * 0.25, y * 0.6, 2, 5) > 0.64;
+      let a = (m ? 0.6 : 0.42) + 0.3 * f(x * 0.12, y * 0.12, 3, 8) - (crack ? 0.22 : 0);
+      if (m === 0 && ((x - 82) / 11) ** 2 + ((y - 76) / 23) ** 2 < 1 + 0.2 * f(x * 0.2, y * 0.2, 2, 3)) m = 7;
+      const post = (x >= 66 && x < 70) || (x >= 94 && x < 98), beam = y >= 47 && y < 52 && x >= 62 && x < 102;
+      if ((post && y >= 50 && y < fl) || beam) { m = 5; a = (beam ? 0.7 : 0.62) + 0.12 * f(x * 0.9, y * 0.06, 1, 6) - ((beam ? x : y) % 9 === 0 ? 0.25 : 0); }
+      if (y >= WATER && x > 100 && x < 166 && y <= fl) m = 4;
+      M[i] = m; A[i] = a;
+    }
+    // Contours : arête sombre sous la roche, rebord clair (parfois moussu) sur le sol.
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      if (M[i] !== 1) continue;
+      if (M[i - W] === 0 || M[i - W] === 7) { M[i] = f(x * 0.1, 0, 2, 11) > 0.52 ? 6 : 9; A[i] = 1; }
+      else if (M[i + W] === 0 || M[i - 1] === 0 || M[i + 1] === 0) M[i] = 8;
+    }
+    // Cristaux : éclats en éventail, face claire et face sombre, halo précalculé.
+    s.glow = [new Float32Array(W * H), new Float32Array(W * H)];
+    s.spark = [];
+    for (const [cx, up, kind, n] of [[210, 1, 0, 7], [56, 0, 0, 5], [105, 1, 0, 4], [16, 1, 1, 5], [190, 0, 1, 5]]) {
+      const cy = up ? floor(cx) + 2 : ceil(cx) - 1, dir = up ? -1 : 1;
+      for (let j = 0; j < n; j++) {
+        const an = (j - (n - 1) / 2) * 0.34 + (R() - 0.5) * 0.15, len = 7 + R() * 10 * (1 - Math.abs(j - (n - 1) / 2) / n), wd = 1.6 + R();
+        for (let q = 0; q <= len; q++) for (let w = -wd; w <= wd; w += 0.5) {
+          const ww = w * Math.pow(1 - q / len, 0.6), x = Math.round(cx + Math.sin(an) * q + Math.cos(an) * ww), y = Math.round(cy + dir * (Math.cos(an) * q - Math.sin(an) * ww * dir));
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          M[y * W + x] = 2 + kind; A[y * W + x] = w > 0 ? 1 : 0.55;
+        }
+        s.spark.push({ x: Math.round(cx + Math.sin(an) * len), y: Math.round(cy + dir * Math.cos(an) * len), p: R() });
+      }
+      const G = s.glow[kind];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) G[y * W + x] += Math.max(0, 1 - Math.hypot(x - cx, (y - cy) * 1.2) / 26) ** 2;
+    }
+    s.mat = M; s.alb = A;
+    s.hang = { x: 176, y: Math.round(ceil(176)) };
+    s.bats = [{ cx: 150, cy: 44, ax: 44, ay: 12, n: 2, m: 3, p: 0.1 }, { cx: 104, cy: 34, ax: 30, ay: 10, n: 1, m: 2, p: 0.6 }];
+    s.motes = Array.from({ length: 40 }, () => ({ x: R() * W, y: 20 + R() * 90, p: R(), q: R() }));
+  },
+  draw(g, t, k) {
+    const s = k.state, L = k.L, TAU = k.TAU, ph = t / P, B = g.buf, ptr = k.pointer;
+    // Lanterne : au pointeur s'il est là, sinon en tournée ; balancement selon la vitesse.
+    const a = tour(t), b = tour((t + 0.15) % P);
+    const lx = ptr.active ? ptr.x * W : a[0], ly = ptr.active ? ptr.y * H : a[1];
+    const sway = (ptr.active ? 0 : k.clamp((a[0] - b[0]) * 0.12, -2.5, 2.5)) + 0.6 * L.sin(t, 5);
+    const flick = 0.92 + 0.1 * L.noise(t, 3, 24) + 0.04 * L.sin(t, 37);
+    const pulse = [0.6 + 0.4 * L.wave(t, 3), 0.55 + 0.45 * L.wave(t, 2, 0.4)];
+    // Gouttes : gonflent au bout des stalactites, tombent, font des ronds.
+    const drops = s.tips.map((tp, j) => {
+      const u = k.fract(ph * (3 + j) + j * 0.37), fall = k.clamp((u - 0.55) / 0.12);
+      return { x: tp.x, y: tp.y + fall * fall * (WATER - tp.y), on: u < 0.67, ring: u >= 0.67 ? (u - 0.67) / 0.33 : -1, swell: u < 0.55 ? u / 0.55 : 1 };
+    });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, m = s.mat[i], o = i * 3, al = s.alb[i];
+      const d = Math.hypot(x - lx, (y - ly) * 1.15), lit = d < 100 ? flick * (1 - d / 100) ** 1.8 * 1.3 : 0;
+      let c;
+      if (m === 4) {
+        let ox = Math.sin(y * 1.3 + TAU * ph * 4) * (y - WATER) * 0.15;
+        for (const dr of drops) if (dr.ring >= 0) { const rr = dr.ring * 26, dd = Math.hypot(x - dr.x, (y - WATER) * 3); ox += Math.sin((dd - rr) * 1.4) * 2.5 * (1 - dr.ring) * Math.max(0, 1 - Math.abs(dd - rr) / 6); }
+        const j = ((2 * WATER - y - 1) * W + Math.max(0, Math.min(W - 1, Math.round(x + ox)))) * 3, r = 0.7 - (y - WATER) * 0.025;
+        B[o] = B[j] * r; B[o + 1] = B[j + 1] * r; B[o + 2] = B[j + 2] * r;
+        continue;
+      }
+      if (m === 7) c = mix(RAMP[0], RAMP[2], lit * 0.6);
+      else if (m === 8) c = lit > 0.6 ? RAMP[2] : RAMP[0];
+      else if (m === 2) { const v = al * (pulse[0] * 0.75 + lit); c = v < 0.5 ? mix(RAMP[1], CYAN[0], v * 2) : mix(CYAN[0], CYAN[1], Math.min(1, (v - 0.5) * 1.8)); }
+      else if (m === 3) c = mix(RAMP[1], VIOLET, Math.min(1, al * (pulse[1] + lit) * 1.2));
+      else if (m === 6 && lit > 0.12) c = mix(RAMP[2], MOSS, Math.min(1, lit * 1.8));
+      else {
+        const amb = m === 0 ? 0.1 : m === 5 ? 0.3 : m === 9 || m === 6 ? 0.42 : 0.24, v = al * (amb + lit);
+        const gc = s.glow[0][i] * pulse[0], gv = s.glow[1][i] * pulse[1];
+        if (gc > 0.12 && gc * 0.45 > v) c = mix(RAMP[1], CYAN[0], Math.min(0.8, gc * 0.75));
+        else if (gv > 0.12 && gv * 0.45 > v) c = mix(RAMP[1], VIOLET, Math.min(0.7, gv * 0.65));
+        else c = ramp(v);
+      }
+      B[o] = c[0]; B[o + 1] = c[1]; B[o + 2] = c[2];
+    }
+    // Surface de la mare : ligne claire et reflet tremblant de la flamme.
+    for (let x = 101; x < 166; x++) if (s.mat[WATER * W + x] === 4) g.px(x, WATER, ramp(0.3 + 0.12 * Math.sin(x * 0.7 + TAU * ph * 3) + 0.8 * Math.max(0, 1 - Math.abs(x - lx) / 50)));
+    if (lx > 96 && lx < 170 && ly < WATER) for (let y = WATER + 1; y < WATER + 14; y += 2) { const w = 1 + (y - WATER) * 0.25, ox = Math.sin(TAU * ph * 5 + y) * 1.5; g.hline(lx - w + ox, lx + w + ox, y, '#ffae3d', 0.75 - (y - WATER) * 0.04); }
+    // Étincelles des cristaux.
+    for (const sp of s.spark) if (L.wave(t, 3 + Math.floor(sp.p * 3), sp.p) > 0.88) g.px(sp.x, sp.y, '#f0dcb0');
+    // Gouttes et éclaboussures.
+    for (const dr of drops) {
+      if (dr.on) g.rect(dr.x, dr.y, 1, dr.swell > 0.6 ? 2 : 1, '#2bd4e0');
+      if (dr.ring >= 0 && dr.ring < 0.2) { const h = Math.sin(Math.PI * dr.ring / 0.2) * 4; g.px(dr.x - 2, WATER - h, '#2bd4e0').px(dr.x + 2, WATER - h, '#2bd4e0').px(dr.x, WATER - h * 1.5, '#f0dcb0'); }
+    }
+    // Poussières dans la lumière.
+    for (const mo of s.motes) {
+      const x = mo.x + 6 * Math.sin(TAU * (ph + mo.p)), y = mo.y + 4 * Math.sin(TAU * (ph * 2 + mo.q)), d = Math.hypot(x - lx, y - ly);
+      if (d < 46 && L.wave(t, 3, mo.q) > 0.3) g.px(x, y, d < 22 ? '#ffe38a' : '#c9ab80', 1 - d / 46);
+    }
+    // Chauves-souris : vol en boucle, ailes qui battent, silhouette noire, yeux qui brillent.
+    for (const bt of s.bats) {
+      const x = bt.cx + bt.ax * Math.sin(TAU * (ph * bt.n + bt.p)), y = bt.cy + bt.ay * Math.sin(TAU * (ph * bt.m + bt.p * 2));
+      const tip = Math.sin(TAU * (ph * 36 + bt.p)) * 5, col = Math.hypot(x - lx, y - ly) < 40 ? '#221b1c' : '#050406';
+      g.tri(x - 1, y - 1, x - 11, y - 1 - tip, x - 5, y + 3, col).tri(x + 1, y - 1, x + 11, y - 1 - tip, x + 5, y + 3, col);
+      g.rect(x - 2, y - 2, 4, 4, col).px(x - 2, y - 3, col).px(x + 1, y - 3, col).px(x - 1, y - 1, '#ff6a1a').px(x, y - 1, '#ff6a1a');
+    }
+    // Chauve-souris endormie, tête en bas : elle s'étire une fois par boucle.
+    const hx = s.hang.x, hy = s.hang.y, st = L.wave(t, 1, 0.55) ** 4 * 5;
+    g.rect(hx, hy, 4, 7, '#050406').px(hx + 1, hy + 7, '#050406').px(hx + 2, hy + 7, '#050406');
+    if (st > 0.6) g.tri(hx, hy + 1, hx - 5 - st, hy + 4 + st, hx, hy + 6, '#050406').tri(hx + 4, hy + 1, hx + 9 + st, hy + 4 + st, hx + 4, hy + 6, '#050406');
+    // La lanterne et son halo.
+    g.blend('add').glow(lx, ly, 22 * flick, '#ff6a1a', 0.35).glow(lx, ly, 9, '#ffae3d', 0.5).blend('normal');
+    const bx = Math.round(lx + sway);
+    g.line(lx, ly - 12, bx, ly - 7, '#54443a');
+    g.sprite(LANTERN, bx - 4, ly - 7);
+    if (Math.floor(ph * 42 + 0.5) % 3 === 0) g.px(bx, ly - 2, '#ffae3d');
+  },
+});
+</script>
+</body>
+</html>

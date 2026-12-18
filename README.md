@@ -105,10 +105,10 @@ The other 61 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 **Site backgrounds.** Twelve abstract loops meant to sit behind text: flow field, polyhedra, dot torus, metaballs, Truchet tiles, reaction–diffusion, a cyclic automaton, moiré, wireframe ridges, a Lorenz attractor, a harmonograph and a mesh gradient. Most of them react to scroll or the pointer. They run at 30 fps and take an intensity setting so the text in front stays readable. Simulations are computed once and replayed by phase, so they loop too.
 
 <p>
-<img src="assets/thumbs/60-truchet.png" width="240" alt="Truchet tiles in brown on cream">
-<img src="assets/thumbs/61-reaction-diffusion.png" width="240" alt="Turquoise reaction–diffusion pattern on navy">
-<img src="assets/thumbs/59-metaballes.png" width="240" alt="Orange metaballs with contour lines on purple">
-<img src="assets/thumbs/64-cretes-filaires.png" width="240" alt="White wireframe ridges under a moon">
+<img src="docs/captures/60-truchet.png" width="240" alt="Truchet tiles in brown on cream">
+<img src="docs/captures/61-reaction-diffusion.png" width="240" alt="Turquoise reaction–diffusion pattern on navy">
+<img src="docs/captures/59-metaballes.png" width="240" alt="Orange metaballs with contour lines on purple">
+<img src="docs/captures/64-cretes-filaires.png" width="240" alt="White wireframe ridges under a moon">
 </p>
 
 **Accessibility.** `prefers-reduced-motion` freezes the page on a chosen frame and adds a play button. Text drawn in the pixel font is mirrored for screen readers.
@@ -139,7 +139,8 @@ dithering-animation/     the skill: copy this folder
   index.html             the gallery
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites
-assets/                  images for this README and the site thumbnails
+docs/                    the demo site served by GitHub Pages (generated, plus the gallery thumbnails)
+assets/                  images for this README and the social card
 tools/                   site build, link check, README media, their tests
 ```
 

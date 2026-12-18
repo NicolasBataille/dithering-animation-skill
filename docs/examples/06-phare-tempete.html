@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phare dans la tempête — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Phare breton des années 1920 sur son rocher, nuit d'orage en hiver : mer démontée, faisceau
+// qui balaie, éclairs, pluie oblique, chalutier qui tangue, gardien qui passe à la fenêtre.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2;
+const C = {
+  black: '#030507', night: '#0b1117', coal: '#151f29', slate: '#22303d', storm: '#334555', steel: '#4a5e70', grey: '#67798a',
+  mist: '#8b9aa8', silver: '#b8c3cc', white: '#e6ecf0', flash: '#fff6b0', gold: '#ffe14a', deep: '#1d3b3a', sea: '#2f5c58',
+  red: '#a33a2a', amber: '#d9822b',
+};
+const ROCK = [2, -2];
+const STRIKES = [[0.47, -34, -58], [0.8, 30, -70]]; // instant (phase), position de l'éclair
+const flashAt = (ph, s) => { const d = (ph - s) * P; return Math.exp(-((d / 0.07) ** 2)) + 0.65 * Math.exp(-(((d - 0.2) / 0.06) ** 2)); };
+
+function lighthouse(g) {
+  g.add(K.cyl(2.6, 3, 1.4, C.grey, { seg: 12 }));
+  g.add(K.cyl(1.35, 1.85, 13, C.white, { y: 1.4, seg: 14 }));
+  for (const y of [5.4, 10.2]) { const r = 1.88 - ((y - 1.4) / 13) * 0.5; g.add(K.cyl(r - 0.02, r, 0.6, C.red, { y, seg: 14 })); }
+  g.add(K.cyl(1.9, 1.9, 0.35, C.coal, { y: 14.4, seg: 14 }));
+  for (let i = 0; i < 12; i++) g.add(K.box(0.06, 0.6, 0.06, C.coal, { x: Math.cos((i / 12) * TAU) * 1.8, y: 14.75, z: Math.sin((i / 12) * TAU) * 1.8 }));
+  g.add(K.cyl(1.05, 1.05, 1.5, null, { material: K.glow(C.flash, 1.8), y: 14.75, seg: 10 }));
+  g.add(K.cone(1.3, 1.1, C.red, { y: 16.25, seg: 10 }), K.sphere(0.18, C.coal, { y: 17.4 }));
+  g.add(K.house({ w: 3.2, d: 2.6, h: 2.2, x: -3.4, z: 1.2, wall: C.silver, roofColor: C.slate, roof: 'gable', windows: 1, lit: C.gold, doorColor: C.coal }));
+}
+function trawler() {
+  const b = K.boat({ len: 4.6, width: 1.6, hull: C.red, deck: C.steel, stripe: C.white, sail: false });
+  b.add(K.box(1.3, 1.1, 1.1, C.silver, { x: 0.4, y: 0.7 }), K.box(1.36, 0.3, 1.16, null, { material: K.glow(C.gold, 1.4), x: 0.4, y: 1.35 }));
+  b.add(K.cyl(0.05, 0.06, 2.6, C.coal, { x: 1.1, y: 0.7, seg: 4 }), K.sphere(0.14, null, { material: K.glow(C.white, 2), x: 1.1, y: 3.35 }));
+  for (const s of [-1, 1]) b.add(K.box(0.1, 1.8, 0.1, C.coal, { x: -1.9, y: 0.7, z: s * 0.6 }));
+  b.add(K.box(0.1, 0.1, 1.3, C.coal, { center: true, x: -1.9, y: 2.5 }));
+  b.rotation.order = 'YXZ';
+  return b;
+}
+function bolt(R, x, z) {
+  const g = new THREE.Group(), m = K.glow(C.flash, 2.2, { opacity: 1 });
+  let px = x, py = 26;
+  for (let i = 0; i < 9; i++) {
+    const nx = px + (R() - 0.5) * 4, ny = py - 2.9 - R() * 0.5, len = Math.hypot(nx - px, ny - py);
+    g.add(K.box(0.28, len, 0.28, null, { material: m, center: true, x: (px + nx) / 2, y: (py + ny) / 2, z, rz: Math.atan2(px - nx, py - ny), cast: false }));
+    if (i === 3) g.add(K.box(0.16, 4, 0.16, null, { material: m, center: true, x: nx + 1.4, y: ny - 1.6, z, rz: 0.6, cast: false }));
+    px = nx; py = ny;
+  }
+  g.userData.mat = m;
+  return g;
+}
+
+Dither.diorama({
+  title: 'Phare dans la tempête',
+  palette: 'orage',
+  dither: 'bayer4',
+  period: P,
+  sky: { top: C.night, horizon: C.storm, bottom: C.slate, curve: 0.8 },
+  fog: { color: C.storm, near: 70, far: 250 },
+  camera: { fov: 28, distance: 62, pitch: 7, yaw: 25, sweep: 5, target: [0, 7, 0] },
+  light: { sun: { color: C.silver, intensity: 1.1, dir: [-0.8, 0.7, -0.5], area: 40 }, hemi: { sky: '#c4ccd4', ground: C.coal, intensity: 1 } },
+  tilt: { focus: 0.45, band: 0.18, falloff: 0.25, blur: 8 },
+
+  build(k) {
+    const { THREE } = k, R = k.rng, still = new THREE.Group();
+    const depthAt = (x, z) => Math.min(4, Math.max(0.05, (Math.hypot(x - ROCK[0], z - ROCK[1]) - 4.2) * 0.55));
+    const sea = K.water({
+      size: [210, 210], seg: [140, 140], x: 0, z: -40, period: P, depthAt,
+      deep: C.coal, mid: C.deep, shallow: C.sea, spray: C.mist, foam: C.white, foamDepth: 3.2, swashCycles: 3, crest: 0.42, crestGrain: 0.45,
+      waves: [{ dir: [1, 0.35], amp: 0.65, len: 15, cycles: 3 }, { dir: [0.6, 1], amp: 0.35, len: 7, cycles: 5 }, { dir: [-0.3, 1], amp: 0.18, len: 3.4, cycles: 9 }],
+    });
+    k.add(sea.mesh);
+    k.add(K.box(1200, 0.1, 1200, C.coal, { y: -1.3, z: -400, cast: false }));
+    // Rocher et phare.
+    [[0, 0, 3.6, C.slate], [3.5, -1.5, 3.2, C.storm], [-1.5, -3.5, 2.6, C.slate], [4.5, 2, 2.2, C.steel], [-3.5, 1.5, 2.4, C.storm]].forEach(([x, z, r, c], i) => still.add(K.blob(r, c, { jitter: 0.35, seed: i + 2, squash: 0.75, detail: 1, x: ROCK[0] + x, y: 0.2, z: ROCK[1] + z })));
+    for (let i = 0; i < 9; i++) { const a = R() * TAU, r = 6 + R() * 3; still.add(K.blob(0.5 + R() * 0.9, C.slate, { jitter: 0.5, seed: 20 + i, x: ROCK[0] + Math.cos(a) * r, y: -0.2, z: ROCK[1] + Math.sin(a) * r })); }
+    const tower = new THREE.Group();
+    tower.position.set(ROCK[0], 2.6, ROCK[1]);
+    lighthouse(tower);
+    still.add(tower);
+    // Fenêtre du gardien, tournée vers la caméra.
+    const face = (25 * Math.PI) / 180, win = new THREE.Group();
+    win.position.set(ROCK[0] + Math.sin(face) * 1.62, 2.6 + 8.2, ROCK[1] + Math.cos(face) * 1.62);
+    win.rotation.y = face;
+    win.add(K.box(0.9, 1.3, 0.1, null, { material: K.glow(C.gold, 1.5), center: true }));
+    k.add(K.bake(still));
+    const keeper = new THREE.Group();
+    keeper.add(K.box(0.36, 0.62, 0.05, C.black, { center: true, y: -0.33 }), K.sphere(0.15, C.black, { y: 0.1, s: [1, 1, 0.3] }));
+    keeper.position.z = 0.08;
+    win.add(keeper);
+    k.add(win);
+    // Faisceau : deux cônes opposés, et la lumière qui glisse sur la mer.
+    // Lumière additive qui s'éteint le long du cône : un rai de lumière, pas un voile gris.
+    const beam = new THREE.Group(), cone = new THREE.ConeGeometry(2.6, 38, 16, 8, true).translate(0, -19, 0).rotateZ(Math.PI / 2);
+    const cp = cone.attributes.position, cc = new Float32Array(cp.count * 3), lc = new THREE.Color(C.flash);
+    for (let i = 0; i < cp.count; i++) {
+      const f = 0.75 * Math.pow(Math.max(0, 1 - cp.getX(i) / 38), 1.8);
+      cc[i * 3] = lc.r * f; cc[i * 3 + 1] = lc.g * f; cc[i * 3 + 2] = lc.b * f;
+    }
+    cone.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+    const beamMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    beam.position.set(ROCK[0], 2.6 + 14.75, ROCK[1]);
+    for (const s of [0, Math.PI]) beam.add(K.mesh(cone, beamMat, { ry: s, rz: -0.05, cast: false, receive: false }));
+    k.add(beam);
+    const lamp = new THREE.PointLight(C.flash, 50, 16, 2), sweep = new THREE.PointLight(C.flash, 60, 26, 2);
+    lamp.position.copy(beam.position);
+    k.add(lamp, sweep);
+    const trawl = k.add(trawler()), route = K.path([[-19, -12], [-13, -9], [-9, -13], [-14, -16]], true);
+    const clouds = K.clouds({ count: 12, period: P, span: 240, cycles: 1, size: 7, colors: [C.slate, C.storm], y: 22, yRange: 6, z: -48, depth: 50, seed: 7 });
+    k.add(clouds.group);
+    const bolts = STRIKES.map(([, x, z]) => k.add(bolt(R, x, z)));
+    const sky = k.scene.children.find((o) => o.renderOrder === -10);
+    const rain = K.particles({ kind: 'rain', count: 700, period: P, area: [70, 30, 60], x: -4, z: -6, y0: -1, cycles: 12, wind: [0.9, 0.25], colors: [C.grey, C.mist, C.silver] });
+    rain.object.geometry = new THREE.BoxGeometry(0.07, 1.2, 0.07); // le kit fait des gouttes de 0,03 : invisibles à 2 px de trame
+    rain.object.material = K.glow('#ffffff', 1, { opacity: 0.6 });
+    k.add(rain.object);
+    // Paquets de mer qui éclatent sur le rocher, au rythme de la grande houle.
+    const spray = Array.from({ length: 12 }, (_, i) => {
+      const a = Math.PI * (0.75 + R() * 0.7), r = 4.8, m = K.mat(C.white, { opacity: 0.8, unique: true });
+      const o = k.add(K.blob(0.55, null, { material: m, detail: 0, cast: false, receive: false }));
+      return { o, m, x: ROCK[0] + Math.cos(a) * r, z: ROCK[1] + Math.sin(a) * r, v: [(R() - 0.5) * 2, 5 + R() * 4, (R() - 0.5) * 2], off: 0.12 + (i % 4) * 0.02 + R() * 0.03 };
+    });
+    k.state = { sea, beam, lamp, sweep, trawl, route, clouds, bolts, sky, rain, spray, keeper, hemi: k.hemi };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P;
+    s.sea.update(t); s.clouds.update(t); s.rain.update(t);
+    // faisceau : deux tours par période, la tache de lumière court sur l'eau
+    const a = TAU * L.saw(t, 2);
+    s.beam.rotation.y = a;
+    s.sweep.position.set(ROCK[0] + Math.cos(a) * 18, 1.5, ROCK[1] - Math.sin(a) * 18);
+    K.flicker(s.lamp, t, L, 50, 0.1, 3, 13);
+    // éclairs : double pulsation adoucie, deux fois par boucle, ciel et mer s'éclairent
+    let f = 0;
+    s.bolts.forEach((b, i) => {
+      const fi = flashAt(ph, STRIKES[i][0]);
+      f += fi;
+      b.visible = fi > 0.02;
+      b.userData.mat.opacity = Math.min(1, fi * 1.3);
+    });
+    s.hemi.intensity = 1 + 2.2 * f;
+    s.sky.material.color.setScalar(1 + 1.4 * f);
+    // chalutier : un tour lent, tangage et roulis lus sur la houle
+    const b = K.follow(s.trawl, s.route, ph), fx = Math.cos(b.yaw), fz = -Math.sin(b.yaw), x = b.p.x, z = b.p.z, h = (dx, dz) => s.sea.heightAt(x + dx, z + dz, t);
+    s.trawl.position.y = h(0, 0) - 0.25;
+    s.trawl.rotation.z = Math.atan2(h(fx * 2, fz * 2) - h(-fx * 2, -fz * 2), 4) * 1.4;
+    s.trawl.rotation.x = Math.atan2(h(-fz, fx) - h(fz, -fx), 1.6) * 1.2;
+    // gardien : passe devant la fenêtre, s'arrête pour regarder la mer
+    s.keeper.position.x = 0.32 * (2 * L.pingpong(t, 2, 0.1) - 1);
+    // paquets de mer
+    s.spray.forEach((p) => {
+      const q = L.saw(t, 3, p.off), tau = q * (P / 3), on = q < 0.22;
+      p.o.position.set(p.x + p.v[0] * tau, 0.6 + p.v[1] * tau - 4.9 * tau * tau, p.z + p.v[2] * tau);
+      p.o.scale.setScalar(0.6 + tau * 1.4);
+      p.m.opacity = on ? 0.85 * Math.sin((Math.PI * q) / 0.22) : 0;
+    });
+  },
+});
+</script>
+</body>
+</html>
