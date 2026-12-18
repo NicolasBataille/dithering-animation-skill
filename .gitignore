@@ -1,0 +1,7 @@
+# tool output inside the skill
+dithering-animation/preview/
+dithering-animation/captures/
+
+node_modules/
+.DS_Store
+.claude/

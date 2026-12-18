@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planète en braille — diorama en points braille</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Une planète et sa lune en points braille : continents, glaces et villes qui tournent,
+// nuages qui dérivent plus vite, lune en orbite inclinée, satellite, étoiles qui scintillent,
+// étoile filante. Un tour de planète par boucle.
+const K = Dither.kit, P = 24, RP = 10;
+const n3 = (x, y, z, f, seed) => (Dither.fbm2(x * f, y * f, 4, seed) + Dither.fbm2(y * f + 5.2, z * f, 4, seed + 1) + Dither.fbm2(z * f + 9.7, x * f, 4, seed + 2)) / 3;
+
+Dither.diorama({
+  title: 'Planète en braille',
+  palette: 'macintosh',
+  mode: 'braille',
+  period: P,
+  camera: { fov: 24, distance: 58, pitch: 8, yaw: 0, sweep: 2, push: 0, target: [0, 0, 0] },
+  light: { sun: { intensity: 3.1, dir: [-0.6, 0.3, 1], area: 26 }, hemi: { sky: '#ffffff', ground: '#ffffff', intensity: 0.22 } },
+  tilt: false,
+  build(k) {
+    const R = k.rng, TAU = k.TAU;
+    const axis = new THREE.Group(), spin = new THREE.Group(), sky = new THREE.Group();
+    axis.rotation.z = 0.38;
+    axis.add(spin, sky);
+    k.add(axis);
+    // Globe : océans gris, continents clairs, reliefs, calottes de glace (bruit sur la position 3D).
+    const geo = new THREE.SphereGeometry(RP, 96, 64), p = geo.attributes.position, cols = [], c = new THREE.Color(), land = [];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) / RP, y = p.getY(i) / RP, z = p.getZ(i) / RP, n = n3(x, y, z, 1.6, 3), m = n3(x, y, z, 5, 11);
+      const ice = Math.abs(y) > 0.86 - 0.08 * m, isLand = n > 0.53;
+      c.set(ice ? '#ffffff' : isLand ? (m > 0.58 ? '#d2d2d2' : '#f2f2f2') : (n > 0.5 ? '#b8b8b8' : '#a2a2a2'));
+      cols.push(c.r, c.g, c.b);
+      if (isLand && !ice && m > 0.45 && R() < 0.05) land.push([x, y, z]);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    spin.add(K.mesh(geo, K.mat('#ffffff', { vertexColors: true, flat: false })));
+    axis.add(K.mesh(new THREE.SphereGeometry(RP * 1.06, 64, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, side: THREE.BackSide }), { cast: false, receive: false }));
+    // Villes : points lumineux qui passent du jour à la nuit.
+    const city = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), K.glow('#f4f1e8', 1.4), land.length), d = new THREE.Object3D();
+    land.forEach(([x, y, z], i) => { d.position.set(x * RP * 1.004, y * RP * 1.004, z * RP * 1.004); d.updateMatrix(); city.setMatrixAt(i, d.matrix); });
+    spin.add(city);
+    // Nuages : amas aplatis sur une coquille qui tourne plus vite.
+    for (let i = 0; i < 46; i++) {
+      const u = (R() * 2 - 1) * 0.8, a = R() * TAU, r = Math.sqrt(1 - u * u), cl = new THREE.Group();
+      for (let j = 0; j < 3; j++) cl.add(K.blob(0.75 + R() * 0.8, '#ffffff', { detail: 1, squash: 0.25, x: (j - 1) * 0.9, z: (R() - 0.5) * 0.8, cast: false }));
+      cl.position.set(Math.cos(a) * r, u, Math.sin(a) * r).multiplyScalar(RP * 1.035);
+      cl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cl.position.clone().normalize());
+      sky.add(cl);
+    }
+    // Lune cratérisée et satellite.
+    const mg = new THREE.SphereGeometry(2.4, 32, 24), mp = mg.attributes.position, mc = [];
+    for (let i = 0; i < mp.count; i++) { const v = n3(mp.getX(i), mp.getY(i), mp.getZ(i), 0.9, 21); c.set(v > 0.56 ? '#8c8c8c' : v < 0.42 ? '#f0f0f0' : '#cfcfcf'); mc.push(c.r, c.g, c.b); }
+    mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
+    const moon = K.mesh(mg, K.mat('#ffffff', { vertexColors: true, flat: false }));
+    k.add(moon);
+    const sat = K.group(K.box(0.5, 0.5, 0.7, '#ffffff', { center: true }), K.box(2.6, 0.06, 0.6, '#d0d0d0', { center: true }));
+    k.add(sat);
+    // Étoiles : trois familles qui scintillent à des rythmes différents.
+    const stars = [0, 1, 2].map((g) => {
+      const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 70);
+      for (let i = 0; i < 70; i++) {
+        let x, y; do { x = (R() - 0.5) * 190; y = (R() - 0.5) * 100; } while (Math.hypot(x, y) < 52);
+        d.position.set(x, y, -150 - R() * 20); d.rotation.set(R(), R(), 0); d.scale.setScalar(g === 2 ? 1.5 : 1); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+      }
+      k.add(m);
+      return m;
+    });
+    const meteor = K.mesh(new THREE.BoxGeometry(9, 0.35, 0.35), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 }), { cast: false, receive: false });
+    k.add(meteor);
+    k.state = { spin, sky, moon, sat, stars, meteor };
+  },
+  update(k, t) {
+    const s = k.state, L = k.L, TAU = k.TAU, ph = t / P;
+    s.spin.rotation.y = TAU * ph;
+    s.sky.rotation.y = TAU * ph * 2;
+    // Lune : orbite inclinée, face tournée vers la planète.
+    const a = TAU * ph - 1.6, inc = 0.32, x = 17 * Math.cos(a), zr = 17 * Math.sin(a);
+    s.moon.position.set(x, -zr * Math.sin(inc), zr * Math.cos(inc));
+    s.moon.rotation.y = -a;
+    // Satellite : trois tours rapides, panneaux qui pivotent.
+    const b = TAU * ph * 3 + 0.8, zs = 13.2 * Math.sin(b);
+    s.sat.position.set(13.2 * Math.cos(b) * 0.9, 13.2 * Math.cos(b) * 0.42 + zs * 0.1, zs);
+    s.sat.rotation.set(0.3, -b, TAU * ph * 2);
+    [5, 7, 4].forEach((n, i) => { const v = 0.35 + 0.65 * L.wave(t, n, i * 0.31); s.stars[i].material.color.setRGB(v, v, v); });
+    // Étoile filante, une fois par boucle.
+    const u = k.clamp((ph - 0.52) / 0.07);
+    s.meteor.position.set(-70 + u * 95, 38 - u * 26, -120);
+    s.meteor.rotation.z = -0.27;
+    s.meteor.material.opacity = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
+  },
+});
+</script>
+</body>
+</html>

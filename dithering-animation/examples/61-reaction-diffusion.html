@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réaction-diffusion — fond tramé abstrait</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Réaction-diffusion de Gray-Scott (régime « corail ») calculée une fois au chargement sur une
+// grille torique de 160 × 160, puis animée comme fonction pure du temps : le seuil qui dessine les
+// labyrinthes respire en vague lente (les branches s'épaississent puis s'affinent), une lumière
+// rasante fait le tour du relief et le motif glisse d'exactement une tuile par boucle. 30 s.
+const P = 30, N = 160, F = 0.0545, KILL = 0.062, STEPS = 3500;
+
+/** Gray-Scott sur un tore (laplacien à 9 points) : renvoie la concentration V, lissée. */
+function grayScott(rng) {
+  let U = new Float32Array(N * N).fill(1), V = new Float32Array(N * N), U2 = new Float32Array(N * N), V2 = new Float32Array(N * N);
+  for (let n = 0; n < 30; n++) {
+    const cx = Math.floor(rng() * N), cy = Math.floor(rng() * N);
+    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
+      const i = ((cy + y + N) % N) * N + ((cx + x + N) % N);
+      U[i] = 0.5; V[i] = 0.25 + rng() * 0.05;
+    }
+  }
+  for (let st = 0; st < STEPS; st++) {
+    for (let y = 0; y < N; y++) {
+      const ym = ((y - 1 + N) % N) * N, y0 = y * N, yp = ((y + 1) % N) * N;
+      for (let x = 0; x < N; x++) {
+        const xm = (x - 1 + N) % N, xp = (x + 1) % N, i = y0 + x;
+        const lu = 0.2 * (U[ym + x] + U[yp + x] + U[y0 + xm] + U[y0 + xp]) + 0.05 * (U[ym + xm] + U[ym + xp] + U[yp + xm] + U[yp + xp]) - U[i];
+        const lv = 0.2 * (V[ym + x] + V[yp + x] + V[y0 + xm] + V[y0 + xp]) + 0.05 * (V[ym + xm] + V[ym + xp] + V[yp + xm] + V[yp + xp]) - V[i];
+        const u = U[i], v = V[i], uvv = u * v * v;
+        U2[i] = u + lu - uvv + F * (1 - u);
+        V2[i] = v + 0.5 * lv + uvv - (F + KILL) * v;
+      }
+    }
+    [U, U2] = [U2, U]; [V, V2] = [V2, V];
+  }
+  return V;
+}
+
+Dither.pixels({
+  title: 'Réaction-diffusion',
+  palette: 'abysses',
+  period: P,
+  still: 9,
+  pixelSize: 4,
+  fps: 30,
+  setup(g, k) {
+    const c = (i) => Dither.parseColor(k.pal(i));
+    k.state = { V: grayScott(k.rng), deep: [c(0), c(1), c(2)], body: [3, 4, 5, 6, 7, 8, 9].map(c), coral: c(10) };
+  },
+  draw(g, t, k) {
+    const { w: W, h: H, TAU } = k, s = k.state, V = s.V, B = g.buf, ph = t / P;
+    const scale = Math.max(1.2, H / 150), tile = N * scale;
+    // Glisse d'une tuile (sur le tore) par boucle ; la trame suit le motif au pixel près.
+    const panX = ph * tile, panY = ph * tile * 0;
+    k.ditherOffsetX = -Math.round(panX);
+    const la = TAU * ph, lx = Math.cos(la), ly = Math.sin(la), body = s.body, nb = body.length - 1;
+    const sample = (u, v) => {
+      const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+      const xa = ((x0 % N) + N) % N, ya = ((y0 % N) + N) % N, xb = (xa + 1) % N, yb = (ya + 1) % N;
+      return (V[ya * N + xa] * (1 - fx) + V[ya * N + xb] * fx) * (1 - fy) + (V[yb * N + xa] * (1 - fx) + V[yb * N + xb] * fx) * fy;
+    };
+    for (let y = 0; y < H; y++) {
+      const vy = (y + panY) / scale, fy = y / H;
+      for (let x = 0; x < W; x++) {
+        const vx = (x + panX) / scale, v = sample(vx, vy);
+        // Seuil qui respire : une vague lente traverse l'image en diagonale.
+        const lvl = 0.2 + 0.055 * Math.sin(TAU * ph * 2 - (x + y) / W * 3.2);
+        const m = k.smoothstep(lvl - 0.035, lvl + 0.035, v);
+        const o = (y * W + x) * 3, d0 = s.deep[0], d1 = fy < 0.5 ? s.deep[1] : s.deep[2], u = fy < 0.5 ? fy * 2 : (fy - 0.5) * 2, dA = fy < 0.5 ? d0 : s.deep[1];
+        let r = dA[0] + (d1[0] - dA[0]) * u, gg = dA[1] + (d1[1] - dA[1]) * u, b = dA[2] + (d1[2] - dA[2]) * u;
+        if (m > 0) {
+          const gx = sample(vx + 0.7, vy) - sample(vx - 0.7, vy), gy = sample(vx, vy + 0.7) - sample(vx, vy - 0.7);
+          const lit = k.clamp(0.45 + (v - lvl) * 2.2 - (gx * lx + gy * ly) * 5), j = Math.min(0.999, lit) * nb, i0 = Math.floor(j), f = j - i0;
+          let c0 = body[i0][0] + (body[i0 + 1][0] - body[i0][0]) * f, c1 = body[i0][1] + (body[i0 + 1][1] - body[i0][1]) * f, c2 = body[i0][2] + (body[i0 + 1][2] - body[i0][2]) * f;
+          // Les cœurs les plus denses rosissent (polypes de corail).
+          const hot = k.smoothstep(0.385, 0.415, v) * 0.8;
+          c0 += (s.coral[0] - c0) * hot; c1 += (s.coral[1] - c1) * hot; c2 += (s.coral[2] - c2) * hot;
+          r += (c0 - r) * m; gg += (c1 - gg) * m; b += (c2 - b) * m;
+        }
+        B[o] = r; B[o + 1] = gg; B[o + 2] = b;
+      }
+    }
+  },
+});
+</script>
+</body>
+</html>

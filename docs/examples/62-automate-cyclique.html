@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automate cyclique — fond tramé abstrait</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Automate cellulaire cyclique (Griffeath, règle « spirales cycliques ») : 8 états, une cellule
+// passe à l'état suivant si au moins 5 voisines dans un rayon de 3 l'ont déjà. Depuis le chaos
+// s'organisent des fronts d'onde qui s'enroulent ; une fois le régime établi, chaque cellule avance
+// d'un état par pas : l'état n'est plus qu'une phase. On la calcule une fois au chargement (tore de
+// 128 × 128) et on la fait tourner en continu, lissée entre cellules : des fronts fins comme dans la
+// réaction de Belooussov-Jabotinski. Deux tours de phase par boucle. 28 s.
+const P = 28, N = 128, NS = 8, RANGE = 3, THRESH = 5, TURNS = 2, SMOOTH = 2;
+
+/** Simule jusqu'au régime périodique ; renvoie la phase (0..1) de chaque cellule. */
+function cyclicPhase(rng) {
+  let A = new Uint8Array(N * N), B = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) A[i] = Math.floor(rng() * NS);
+  // Voisinage de Moore de rayon RANGE (décalages précalculés), seuil THRESH.
+  const off = [];
+  for (let dy = -RANGE; dy <= RANGE; dy++) for (let dx = -RANGE; dx <= RANGE; dx++) if (dx || dy) off.push([dx, dy]);
+  let step = 0, calm = 0;
+  while (step < 1500 && calm < 40) {
+    let moved = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, nx = (A[i] + 1) % NS;
+      let c = 0;
+      for (let q = 0; q < off.length && c < THRESH; q++) if (A[((y + off[q][1] + N) % N) * N + ((x + off[q][0] + N) % N)] === nx) c++;
+      B[i] = c >= THRESH ? nx : A[i];
+      if (c >= THRESH) moved++;
+    }
+    [A, B] = [B, A];
+    step++;
+    calm = moved === N * N ? calm + 1 : 0;
+  }
+  const ph = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) ph[i] = (((A[i] - step) % NS) + NS) % NS / NS;
+  return ph;
+}
+
+/** Flou 3 × 3 (1-2-1) sur le tore, en place. */
+function blur(F) {
+  const T = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) T[y * N + x] = (F[y * N + (x + N - 1) % N] + 2 * F[y * N + x] + F[y * N + (x + 1) % N]) / 4;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) F[y * N + x] = (T[((y + N - 1) % N) * N + x] + 2 * T[y * N + x] + T[((y + 1) % N) * N + x]) / 4;
+}
+
+Dither.pixels({
+  title: 'Automate cyclique',
+  palette: 'fjord',
+  period: P,
+  still: 10,
+  pixelSize: 4,
+  fps: 30,
+  setup(g, k) {
+    const ph = cyclicPhase(k.rng), C = new Float32Array(N * N), S = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) { C[i] = Math.cos(k.TAU * ph[i]); S[i] = Math.sin(k.TAU * ph[i]); }
+    // Lissage du champ de phase (vecteurs unitaires moyennés puis renormalisés) : les fronts en
+    // losange du voisinage de von Neumann s'arrondissent en vraies spirales.
+    for (let pass = 0; pass < SMOOTH; pass++) for (const F of [C, S]) blur(F);
+    for (let i = 0; i < N * N; i++) { const m = Math.hypot(C[i], S[i]), r = m > 0.25 ? 1 / m : 4; C[i] *= r; S[i] *= r; }
+    const c = (i) => Dither.parseColor(k.pal(i));
+    k.state = { C, S, ramp: [0, 1, 2, 3, 11, 10, 9, 8].map(c), glow: c(7) };
+  },
+  draw(g, t, k) {
+    const { w: W, h: H, TAU } = k, s = k.state, B = g.buf, ramp = s.ramp, nr = ramp.length - 1;
+    const scale = Math.max(2, H / 70), adv = TAU * TURNS * t / P, ca = Math.cos(adv), sa = Math.sin(adv);
+    const ox = Math.floor((W - N * scale) / 2), oy = Math.floor((H - N * scale) / 2);
+    const px = k.pointer.x * W, py = k.pointer.y * H, near = k.pointer.active;
+    for (let y = 0; y < H; y++) {
+      const v = (y - oy) / scale - 0.5, y0 = Math.floor(v), fy = v - y0, ya = ((y0 % N) + N) % N, yb = (ya + 1) % N;
+      for (let x = 0; x < W; x++) {
+        const u = (x - ox) / scale - 0.5, x0 = Math.floor(u), fx = u - x0, xa = ((x0 % N) + N) % N, xb = (xa + 1) % N;
+        const a = ya * N + xa, b = ya * N + xb, c = yb * N + xa, d = yb * N + xb;
+        const cc = (s.C[a] * (1 - fx) + s.C[b] * fx) * (1 - fy) + (s.C[c] * (1 - fx) + s.C[d] * fx) * fy;
+        const ss = (s.S[a] * (1 - fx) + s.S[b] * fx) * (1 - fy) + (s.S[c] * (1 - fx) + s.S[d] * fx) * fy;
+        // Phase tournée de adv (rotation du vecteur), puis front fin : crête étroite, traîne douce.
+        const re = cc * ca + ss * sa, mag = Math.min(1, Math.hypot(cc, ss)), q = Math.max(0, 0.5 + 0.5 * re);
+        let e = q ** 9 * (0.35 + 0.65 * mag);
+        const im = -cc * sa + ss * ca;
+        if (im > 0) e += 0.18 * q * im;
+        if (near) e *= 1 + 0.8 * Math.exp(-((x - px) ** 2 + (y - py) ** 2) / (0.05 * H * H));
+        const j = Math.min(0.999, e) * nr, i0 = Math.floor(j), f = j - i0, o = (y * W + x) * 3;
+        B[o] = ramp[i0][0] + (ramp[i0 + 1][0] - ramp[i0][0]) * f;
+        B[o + 1] = ramp[i0][1] + (ramp[i0 + 1][1] - ramp[i0][1]) * f;
+        B[o + 2] = ramp[i0][2] + (ramp[i0 + 1][2] - ramp[i0][2]) * f;
+      }
+    }
+  },
+});
+</script>
+</body>
+</html>

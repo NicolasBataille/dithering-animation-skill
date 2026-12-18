@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tore de points — fond tramé abstrait</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Un tore fait de points tourne lentement sur lui-même ; une onde en spirale gonfle et creuse sa
+// surface (trois bosses autour, deux dans l'épaisseur). Les points proches sont plus gros et plus
+// clairs, les crêtes de l'onde s'allument de violet. Tours et ondes entiers par boucle. 20 s.
+const P = 20, NU = 104, NV = 24;
+
+Dither.pixels({
+  title: 'Tore de points',
+  palette: 'aurore',
+  period: P,
+  still: 6,
+  pixelSize: 3,
+  fps: 30,
+  setup(g, k) {
+    const R = k.rng, c = (i) => Dither.parseColor(k.pal(i));
+    k.state = {
+      stars: Array.from({ length: 140 }, () => [R(), R(), R()]),
+      depth: [3, 4, 5, 6, 7, 8, 9].map(c), crest: c(10), crest2: c(12), sky: [c(0), c(1), c(2)],
+      pts: new Float32Array(NU * NV * 5),
+    };
+  },
+  draw(g, t, k) {
+    const { w: W, h: H, TAU, L } = k, s = k.state, ph = t / P;
+    g.vgrad([[0, s.sky[0]], [0.7, s.sky[1]], [1, s.sky[2]]]);
+    for (const [x, y, p] of s.stars) if (Math.sin(TAU * (ph * 2 + p)) > 0.55) g.px(x * W, y * H, k.pal(14), 0.7);
+    const cx = W * 0.5 + (k.pointer.active ? (k.pointer.x - 0.5) * W * 0.06 : 0), cy = H * 0.5, S = Math.min(W * 0.23, H * 0.32);
+    const tilt = 1.05 + 0.12 * L.sin(t, 1) + (k.pointer.active ? (k.pointer.y - 0.5) * 0.5 : 0), spin = TAU * ph;
+    const ct = Math.cos(tilt), st = Math.sin(tilt), cs = Math.cos(spin), ss = Math.sin(spin);
+    const A = s.pts;
+    let n = 0;
+    for (let i = 0; i < NU; i++) {
+      // Les points glissent d'un cran par boucle le long du grand cercle : flux continu, boucle exacte.
+      const u = TAU * (i + ph) / NU;
+      for (let j = 0; j < NV; j++) {
+        const v = TAU * j / NV, wave = Math.sin(3 * u + 2 * v - TAU * 2 * ph);
+        const r = 0.36 + 0.07 * wave, Rr = 1 + 0.05 * Math.sin(2 * u - TAU * ph);
+        let x = (Rr + r * Math.cos(v)) * Math.cos(u), z = (Rr + r * Math.cos(v)) * Math.sin(u), y = r * Math.sin(v);
+        [x, z] = [x * cs + z * ss, -x * ss + z * cs];
+        [y, z] = [y * ct - z * st, y * st + z * ct];
+        const f = 3.6 / (z + 3.6);
+        A[n] = cx + x * f * S; A[n + 1] = cy + y * f * S; A[n + 2] = z; A[n + 3] = wave; A[n + 4] = Math.cos(v);
+        n += 5;
+      }
+    }
+    const order = Array.from({ length: NU * NV }, (_, i) => i).sort((a, b) => A[b * 5 + 2] - A[a * 5 + 2]);
+    for (const i of order) {
+      const o = i * 5, z = A[o + 2], near = Math.min(0.999, Math.max(0, (1.5 - z) / 3)), j = near * (s.depth.length - 1), q = Math.floor(j);
+      let col = Dither.mixColor(s.depth[q], s.depth[q + 1], j - q);
+      const crest = Math.max(0, A[o + 3] - 0.45) / 0.55 * Math.max(0, A[o + 4]);
+      if (crest > 0) col = Dither.mixColor(col, near > 0.55 ? s.crest2 : s.crest, Math.min(1, crest * 1.2));
+      const size = near > 0.62 ? 2 : 1;
+      g.rect(Math.round(A[o]) - (size >> 1), Math.round(A[o + 1]) - (size >> 1), size, size, col);
+    }
+  },
+});
+</script>
+</body>
+</html>

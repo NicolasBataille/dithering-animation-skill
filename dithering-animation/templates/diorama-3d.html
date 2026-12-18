@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon diorama — gabarit 3D</title>
+</head>
+<body>
+<!-- Gabarit : diorama 3D tramé. Copier ce fichier, garder les trois scripts dans cet ordre,
+     puis remplacer le contenu de build() et update(). Chemins relatifs au dossier templates/. -->
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+const K = Dither.kit;
+const P = 16; // période de la boucle en secondes : tout mouvement revient à son point de départ
+
+// 1. Le relief est une fonction pure : le terrain, les objets posés et les marcheurs la partagent.
+function H(x, z) {
+  return 3.2 * K.bump(x, z, 0, 0, 16, 1.6) - 0.8 + (Dither.fbm2(x * 0.2, z * 0.2, 3, 2) - 0.5) * 0.6;
+}
+
+Dither.diorama({
+  title: 'Mon diorama',          // affiché en police pixel, en haut à gauche
+  palette: 'printemps',          // voir references/palettes.md
+  period: P,
+  background: '#c7e2f0',         // couleur de fond (ou sky: { top, horizon })
+  fog: { color: '#c7e2f0', near: 60, far: 130 },
+  camera: { fov: 24, distance: 58, pitch: 38, yaw: 30, sweep: 8, target: [0, 1, 0] },
+  tilt: { focus: 0.5, band: 0.14, falloff: 0.24, blur: 9 },   // flou de maquette ; tilt: false pour l'enlever
+
+  build(k) {
+    const { THREE } = k, R = k.rng;
+    // Sol : couleurs prises dans la palette, variées par le bruit et la pente.
+    k.add(K.terrain({
+      size: [44, 44], seg: [70, 70], height: H,
+      color: (x, y, z, slope) => (y < 0.3 ? '#d4e59b' : slope > 0.3 ? '#8f6f52' : Dither.fbm2(x * 0.3, z * 0.3, 2, 5) > 0.55 ? '#5f8a4a' : '#97bd6a'),
+    }));
+    // Eau animée (facultatif) : depthAt donne la profondeur pour l'écume du rivage.
+    // La profondeur croît avec la distance au rivage : bleu franc au large, clair près du bord.
+    const depthAt = (x, z) => -H(x, z) + Math.max(0, Math.hypot(x, z) - 15) * 0.35;
+    const pond = K.water({ size: [90, 90], seg: [100, 100], depthAt, period: P, deep: '#6fa3c7', mid: '#6fa3c7', shallow: '#c7e2f0', spray: '#c7e2f0', foam: '#fffaf7', foamDepth: 0.9 });
+    k.add(pond.mesh);
+
+    // Décor statique regroupé puis fusionné : moins d'appels de dessin.
+    const still = new THREE.Group();
+    still.add(K.house({ x: -2, y: H(-2, -2), z: -2, w: 3.4, d: 2.8, h: 2.2, wall: '#fffaf7', roofColor: '#c49bb5', chimney: true, door: true }));
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * k.TAU + R(), r = 6 + R() * 5, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (H(x, z) > 0.3) still.add(K.tree.round({ x, y: H(x, z), z, seed: i, colors: ['#5f8a4a', '#97bd6a'] }));
+    }
+    k.add(K.bake(still));
+
+    // Petites vies : ce qu'on anime dans update().
+    const walker = K.figure({ h: 1.4, body: '#b8467c', legs: '#5b4636', hair: '#5b4636' });
+    k.add(walker.group);
+    const loop = K.path([[3, 2], [6, 5], [2, 7], [-1, 4]], true);           // circuit fermé
+    const smoke = K.smoke({ x: -1.15, y: H(-2, -2) + 3.4, z: -2.4, period: P, cycles: 2, color: '#fffaf7' });
+    k.add(smoke.group);
+
+    k.state = { pond, walker, loop, smoke, steps: Math.round(loop.length / 0.8) };
+  },
+
+  // update(k, t) : fonction pure de t. Utiliser k.L (sin, cos, saw, wave, noise…) avec des
+  // nombres de cycles ENTIERS par période : la boucle reste parfaite.
+  update(k, t) {
+    const s = k.state, u = k.L.saw(t, 1);           // un tour du circuit par période
+    s.pond.update(t);
+    s.smoke.update(t);
+    K.follow(s.walker.group, s.loop, u, H);          // pose le marcheur sur le relief, tourné vers l'avant
+    s.walker.pose(u * s.steps);                       // pas entiers par tour : pas de glissade au raccord
+  },
+});
+</script>
+</body>
+</html>

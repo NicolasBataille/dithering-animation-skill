@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Port dans la brume — diorama tramé</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// Port de pêche de Nouvelle-Angleterre, aube de printemps 1950, au ras de l'eau : quai de bois,
+// cabanes rouges, chalutiers, grue qui décharge, pêcheur en ciré jaune, bouées, goélands, phare.
+const K = Dither.kit, P = 30, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
+const C = { ink: '#121820', coal: '#232d38', slate: '#38444f', lead: '#4f5c66', gull: '#6b7880', fog: '#8b979c', haze: '#adb7b8', mist: '#cfd6d3', pale: '#eef0ea',
+  peach: '#f4d9c6', salmon: '#e8b49a', brick: '#c46a4f', red: '#9e3b2e', yellow: '#f2c94c', navy: '#2f4a5c', teal: '#5b7f8f' };
+const DECK = 1.3, LIGHT = [-1, -63];
+
+// Côte rocheuse à gauche et au premier plan, îlot du phare au loin.
+function H(x, z) {
+  const w = 2.5 * Math.sin(z * 0.13) + 2 * Math.sin(x * 0.1);
+  const land = Math.max(S(-11, -18, x + w), S(27, 34, z + w));
+  return -2.6 + 5.2 * land + (Dither.fbm2(x * 0.25, z * 0.25, 3, 2) - 0.5) * 1.6 * land + 5 * K.bump(x, z, LIGHT[0], LIGHT[1], 7, 1.4);
+}
+
+function trawler(hull, stripe) {
+  const g = new THREE.Group(), lamp = K.glow(C.yellow, 1.8);
+  g.add(K.boat({ len: 6, width: 2, hull, deck: C.lead, stripe, sail: false }));
+  g.add(K.box(1.6, 1.4, 1.5, C.pale, { x: -1.4, y: 0.72 }));
+  g.add(K.box(1.8, 0.14, 1.7, C.slate, { x: -1.4, y: 2.12 }));
+  g.add(K.box(0.08, 0.35, 1.1, null, { material: lamp, x: -0.58, y: 1.6, cast: false }));
+  g.add(K.cyl(0.18, 0.18, 0.9, C.coal, { x: -2, y: 2.2, seg: 6 }));
+  g.add(K.cyl(0.07, 0.08, 4.4, C.coal, { x: 1.3, y: 0.7, seg: 5 }));
+  g.add(K.box(3, 0.08, 0.08, C.coal, { x: 0.2, y: 3.9, rz: -0.5, center: true }));
+  g.add(K.sphere(0.13, null, { material: lamp, x: 1.3, y: 5.15, cast: false }));
+  g.rotation.order = 'YXZ';
+  return g;
+}
+function shack(x, z, w, lit) {
+  const d = 3.4, g = K.house({ w, d, h: 2.3, roofH: 1.5, wall: C.red, roofColor: C.slate, doorColor: C.coal, windows: 1, windowColor: C.pale, lit: lit ? C.yellow : null, chimney: true, chimneyColor: C.coal });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(K.box(0.14, 2.3, 0.14, C.pale, { x: sx * w / 2, z: sz * d / 2 }));
+  [C.yellow, C.pale, C.red, C.yellow, C.pale].forEach((c, i) => g.add(K.box(0.1, 0.34, 0.22, c, { x: -w / 2 - 0.06, y: 0.9 + (i % 2) * 0.5, z: -1.1 + i * 0.5 })));
+  g.position.set(x, DECK, z);
+  g.rotation.y = Math.PI / 2;
+  return g;
+}
+function buoy(big, c1, c2) {
+  const g = new THREE.Group();
+  if (big) { g.add(K.cyl(0.45, 0.6, 1.1, C.red, { y: -0.3 })); g.add(K.cone(0.32, 0.8, C.red, { y: 0.8 })); g.add(K.box(0.5, 0.06, 0.5, C.pale, { y: 0.55 })); }
+  else { g.add(K.cyl(0.17, 0.17, 0.45, c1, { y: -0.15 })); g.add(K.cone(0.17, 0.3, c2, { y: 0.3 })); g.add(K.box(0.04, 0.6, 0.04, C.coal, { y: 0.5 })); }
+  return g;
+}
+
+Dither.diorama({
+  title: 'Port dans la brume',
+  palette: 'brume',
+  period: P,
+  still: 13.5,
+  background: C.mist,
+  sky: { top: C.haze, horizon: C.peach, bottom: C.mist, curve: 0.28 },
+  fog: { color: C.mist, near: 60, far: 124 },
+  camera: { fov: 26, distance: 50, pitch: 11, yaw: 25, sweep: 5, target: [-3, 2.2, 0] },
+  light: { sun: { color: '#ffeedd', intensity: 2.1, dir: [-0.55, 0.45, 0.75], area: 40 }, hemi: { sky: '#e4e8e6', ground: '#5b4a3a', intensity: 1.25 } },
+  tilt: { focus: 0.53, band: 0.17, falloff: 0.26, blur: 8 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    k.add(K.terrain({ size: [70, 60], seg: [80, 70], x: -22, z: 22, height: H,
+      color: (x, y, z, sl) => (y < 0.3 ? C.lead : sl > 0.35 ? C.slate : Dither.fbm2(x * 0.3, z * 0.3, 2, 3) > 0.55 ? C.gull : C.fog) }));
+    k.add(K.terrain({ size: [20, 20], seg: [24, 24], x: LIGHT[0], z: LIGHT[1], height: H, color: (x, y) => (y < 0.4 ? C.lead : C.slate) }));
+    const sea = K.water({ size: [210, 220], seg: [110, 110], x: 10, z: -40, depthAt: (x, z) => -H(x, z), period: P,
+      deep: C.navy, mid: C.teal, shallow: C.gull, spray: C.haze, foam: C.pale, foamDepth: 1.1, swashCycles: 3,
+      waves: [{ dir: [0.6, 0.8], amp: 0.09, len: 8, cycles: 4 }, { dir: [-0.7, 0.5], amp: 0.05, len: 4, cycles: 7 }] });
+    k.add(sea.mesh);
+
+    // Quai de bois sur pilotis, jetée qui file dans la brume, cabanes, casiers, tas de caisses.
+    const planks = K.tex.planks({ colors: [C.gull, C.lead], plank: 8, repeat: [6, 1] });
+    still.add(K.box(11, 0.3, 26, null, { material: K.mat('#ffffff', { map: planks }), x: -7, y: DECK - 0.3, z: 4 }));
+    still.add(K.box(3.6, 0.3, 40, null, { material: K.mat('#ffffff', { map: planks }), x: -3.3, y: DECK - 0.3, z: -28 }));
+    for (let z = 16; z > -48; z -= 3) for (const x of z > -9 ? [-12.4, -7, -1.6] : [-5, -1.6]) still.add(K.cyl(0.16, 0.16, 4, C.coal, { x, y: DECK - 4, z, seg: 5 }));
+    [[-9.6, 11, 4.2, false], [-9.6, 4, 3.6, true], [-9.6, -3, 4.4, false]].forEach(([x, z, w, l]) => still.add(shack(x, z, w, l)));
+    for (let i = 0; i < 9; i++) still.add(K.box(0.9, 0.5, 0.6, i % 4 ? C.fog : C.gull, { x: -6.4 + (i % 3) * 0.95, y: DECK + Math.floor(i / 3) * 0.5, z: 7.6 + (i % 2) * 0.2 }));
+    for (let i = 0; i < 5; i++) still.add(K.box(0.7, 0.5, 0.7, C.salmon, { x: -5.6 + (i % 3) * 0.75, y: DECK + (i > 2 ? 0.5 : 0), z: -8.2 }));
+    still.add(K.cyl(0.3, 0.3, 0.8, C.coal, { x: -2.4, y: DECK, z: 1, seg: 8 }));
+    still.add(K.cyl(0.3, 0.3, 0.8, C.red, { x: -2.9, y: DECK, z: 1.7, seg: 8 }));
+    for (let i = 0; i < 14; i++) {
+      const x = -14 - R() * 10, z = 20 + R() * 10;
+      if (H(x, z) > 0.8) still.add(K.tree.pine({ x, y: H(x, z) - 0.2, z, h: 3 + R() * 2.5, r: 1.1, colors: [C.navy, C.slate], trunk: C.coal }));
+    }
+    for (let i = 0; i < 18; i++) { const x = -12 - R() * 4, z = 10 + R() * 22; still.add(K.blob(0.5 + R() * 0.8, R() > 0.5 ? C.lead : C.slate, { jitter: 0.5, squash: 0.7, seed: i, x, y: H(x, z) - 0.2, z })); }
+    still.add(K.cyl(0.9, 1.25, 7, C.pale, { x: LIGHT[0], y: 3.6, z: LIGHT[1], seg: 10 }));
+    still.add(K.cone(1.1, 1, C.red, { x: LIGHT[0], y: 11.4, z: LIGHT[1], seg: 10 }));
+    k.add(K.bake(still));
+    const lamp = K.sphere(0.7, null, { material: K.glow(C.yellow, 2.2, { fog: false }), x: LIGHT[0], y: 11, z: LIGHT[1], cast: false });
+    const beam = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(3, 34, 12, 1, true).rotateZ(Math.PI / 2).translate(17, 0, 0), K.glow(C.peach, 1.1, { opacity: 0.16, fog: false, side: THREE.DoubleSide }));
+    beam.position.set(LIGHT[0], 11, LIGHT[1]);
+    beam.add(cone);
+    k.add(lamp, beam);
+
+    // Chalutiers, barque, bouées, grue, pêcheur en ciré, goélands, bancs de brume, fumée.
+    const moored = trawler(C.navy, C.red), runner = trawler(C.slate, C.yellow);
+    moored.position.set(0.4, 0, -12); moored.rotation.y = Math.PI / 2;
+    const dory = K.boat({ len: 2.6, width: 1, hull: C.pale, deck: C.lead, stripe: C.red, sail: false });
+    dory.rotation.order = 'YXZ';
+    k.add(moored, runner, dory);
+    const route = K.path([[22, -64], [12, -34], [6, -14], [5, 2], [11, 8], [17, -6], [30, -44]], true);
+    const buoys = [[8, 14, 0], [12, 3, 1], [5, -15, 2], [17, -6, 3], [11, 22, 4], [21, 13, 5], [26, -2, 6]].map(([x, z, i]) => {
+      const b = buoy(i === 3, [C.yellow, C.red, C.pale][i % 3], [C.red, C.pale, C.yellow][i % 3]);
+      b.position.set(x, 0, z);
+      k.add(b);
+      return b;
+    });
+    const crane = new THREE.Group(), boom = new THREE.Group(), hook = new THREE.Group();
+    crane.position.set(-3, DECK, -11);
+    crane.add(K.box(0.3, 5.4, 0.3, C.coal), K.box(1.2, 0.5, 1.2, C.lead));
+    boom.position.y = 0.8;
+    boom.add(K.box(4.6, 0.18, 0.18, C.salmon, { x: 1.9, y: 1.3, rz: 0.55, center: true }));
+    hook.position.set(3.75, 2.62, 0);
+    const rope = K.box(0.04, 1, 0.04, C.coal, { center: true });
+    const crate = K.box(0.7, 0.5, 0.7, C.salmon, { center: true });
+    hook.add(rope, crate);
+    boom.add(hook);
+    crane.add(boom);
+    k.add(crane);
+    const man = K.figure({ h: 1.65, body: C.yellow, legs: C.yellow, arms: C.yellow, hat: C.yellow, skin: C.peach });
+    man.group.rotation.order = 'YXZ';
+    k.add(man.group);
+    const gulls = [0, 1, 2].map(() => { const b = K.bird({ size: 0.9, color: C.pale, wing: C.mist }); b.group.rotation.order = 'YXZ'; k.add(b.group); return b; });
+    const banks = [[-6, 0.9], [-22, 1.6], [4, 1.2], [-40, 2]].map(([z, y], i) => {
+      const m = K.blob(1, C.pale, { detail: 1, jitter: 0.3, seed: i, material: K.mat(C.pale, { opacity: 0.3, unique: true }), cast: false, receive: false });
+      m.scale.set(15, 1.3, 4); m.rotation.y = 0.44; m.userData = { z, y };
+      k.add(m);
+      return m;
+    });
+    const smoke = K.smoke({ x: -10.5, y: DECK + 4.2, z: 4.2, period: P, cycles: 2, count: 6, rise: 3.5, drift: [1.6, -0.4], size: 0.28, color: C.haze, opacity: 0.5 });
+    k.add(smoke.group);
+
+    k.state = { sea, lamp, beam, moored, runner, dory, route, buoys, boom, hook, rope, crate, man, gulls, banks, smoke };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, W = s.sea.heightAt;
+    s.sea.update(t); s.smoke.update(t);
+    const bob = (o, x, z, i, base) => { o.position.y = W(x, z, t) + base; o.rotation.x = 0.06 * L.sin(t, 3 + i, i * 0.31); o.rotation.z = 0.05 * L.sin(t, 4 + i, i * 0.17); };
+    bob(s.moored, 0.4, -12, 1, -0.3);
+    s.dory.position.set(0.9 + 0.2 * L.sin(t, 2), 0, 9); s.dory.rotation.y = 1.4 + 0.1 * L.sin(t, 2, 0.3); bob(s.dory, 0.9, 9, 2, -0.2);
+    s.buoys.forEach((b, i) => { bob(b, b.position.x, b.position.z, i, 0.05); b.rotation.x *= 3; b.rotation.z *= 3; });
+
+    // Chalutier : sort de la brume, ralentit devant le port, repart vers le large.
+    const u = ph - 0.85 * Math.sin(TAU * (ph - 0.45)) / TAU;
+    const a = K.follow(s.runner, s.route, u);
+    s.runner.position.y = W(a.p.x, a.p.z, t) - 0.3;
+    s.runner.rotation.x = 0.05 * L.sin(t, 5); s.runner.rotation.z = 0.04 * L.sin(t, 3, 0.2);
+
+    // Phare : faisceau qui tourne, éclat quand il balaie vers nous.
+    s.beam.rotation.y = TAU * 3 * ph;
+    s.lamp.scale.setScalar(0.6 + 0.9 * Math.pow(Math.max(0, Math.cos(TAU * 3 * ph - 2.1)), 6));
+
+    // Grue : soulève une caisse de la cale, pivote, la pose sur le quai, revient à vide.
+    const f = k.fract(2 * ph + 0.37), yawB = 0.35, yawP = -2.2, low = 3.9, high = 0.9, onPier = 2.9;
+    let yaw = yawB, drop = low;
+    if (f < 0.12) drop = low;
+    else if (f < 0.28) drop = low + (high - low) * E((f - 0.12) / 0.16);
+    else if (f < 0.5) { drop = high; yaw = yawB + (yawP - yawB) * E((f - 0.28) / 0.22); }
+    else if (f < 0.75) { yaw = yawP; drop = f < 0.62 ? high + (onPier - high) * E((f - 0.5) / 0.12) : f < 0.68 ? onPier : onPier + (high - onPier) * E((f - 0.68) / 0.07); }
+    else if (f < 0.95) { drop = high; yaw = yawP + (yawB - yawP) * E((f - 0.75) / 0.2); }
+    else drop = high + (low - high) * E((f - 0.95) / 0.05);
+    s.boom.rotation.y = yaw;
+    s.rope.scale.y = drop; s.rope.position.y = -drop / 2;
+    s.crate.position.y = -drop - 0.25;
+    s.crate.visible = f < 0.64;
+
+    // Pêcheur : du hangar à la grue, halte, demi-tour, retour.
+    const g = k.fract(ph + 0.6), A = [-6.2, 10], B = [-4.2, -6.5], yawAB = Math.atan2(-(B[1] - A[1]), B[0] - A[0]);
+    const q = g < 0.35 ? E(g / 0.35) : g < 0.5 ? 1 : g < 0.85 ? 1 - E((g - 0.5) / 0.35) : 0;
+    s.man.group.position.set(A[0] + (B[0] - A[0]) * q, DECK, A[1] + (B[1] - A[1]) * q);
+    s.man.group.rotation.y = yawAB + Math.PI * (S(0.38, 0.47, g) + S(0.88, 0.97, g));
+    const walk = g < 0.35 ? g / 0.35 : g >= 0.5 && g < 0.85 ? (g - 0.5) / 0.35 : 0;
+    s.man.pose(q * 22, walk ? S(0, 0.1, walk) * S(1, 0.9, walk) : 0);
+
+    // Goélands en cercles, bancs de brume qui glissent sur l'eau.
+    s.gulls.forEach((b, i) => {
+      const c = [[6, -2], [14, -16], [-1, 8]][i], r = 6 + i * 1.5, an = TAU * (ph * (i === 1 ? 2 : 1) + i / 3);
+      b.group.position.set(c[0] + Math.cos(an) * r, 8.5 + i * 1.6 + 0.6 * L.sin(t, 3, i * 0.3), c[1] + Math.sin(an) * r);
+      b.group.rotation.set(-0.35, Math.atan2(-Math.cos(an), -Math.sin(an)), 0);
+      b.flap(L.wave(t, 4, i * 0.2) > 0.4 ? L.saw(t, 36, i * 0.1) : 0.25);
+    });
+    s.banks.forEach((m, i) => {
+      const v = k.fract(ph + i * 0.27), d = (v - 0.5) * 110;
+      m.position.set(-3 + 0.906 * d, m.userData.y, m.userData.z - 0.423 * d);
+      m.material.opacity = 0.32 * Math.sin(Math.PI * v);
+    });
+  },
+});
+</script>
+</body>
+</html>

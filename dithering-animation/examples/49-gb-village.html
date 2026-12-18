@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Village Game Boy — scène 2D tramée</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Village de jeu de rôle vu de dessus, 160×144 en quatre verts : tuiles, maisons qui fument,
+// étang animé, pêcheur, parterre de fleurs, deux habitants qui marchent, oiseau et son ombre.
+const W = 160, H = 144, P = 12;
+const C = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'];
+const spr = (rows) => Dither.sprite(rows, { k: C[0], d: C[1], l: C[2], w: C[3] });
+
+const GRASS = spr(['wwwwwwww', 'wwwwwwww', 'wwlwwwww', 'wlwlwwww', 'wwwwwwww', 'wwwwwwlw', 'wwwwwlwl', 'wwwwwwww']);
+const PATH = spr(['llllllll', 'llwlllll', 'llllllll', 'lllllldl', 'llllwlll', 'ldllllll', 'llllllll', 'lllwllll']);
+const TREE = spr([
+  '.....kkkkkk.....', '...kkddddddkk...', '..kddllddddddk..', '.kddllldddddddk.',
+  '.kdllldddddlddk.', 'kddllddddddllddk', 'kddldddddddddddk', 'kdddddddkddddddk',
+  'kddddddkdddddkdk', 'kdddkddddddkdddk', '.kddddddkdddddk.', '.kkddddddddddkk.',
+  '...kkkddddkkk...', '......kddk......', '......kddk......', '.....kkkkkk.....']);
+
+// Habitants : têtes (face, dos, profil) et corps (debout, pas) assemblés en poses.
+const KID = {
+  d: ['..kkkkkk..', '.kddddddk.', 'kddwwddddk', 'kkkkkkkkkk', 'kwwwwwwwwk', 'kwkwwwwkwk', '.kwwwwwwk.', '..kkkkkk..'],
+  u: ['..kkkkkk..', '.kddddddk.', 'kddddddddk', 'kddddddddk', 'kkddddddkk', 'kllkkkkllk', '.kllllllk.', '..kkkkkk..'],
+  s: ['..kkkkk...', '.kdddddk..', 'kddddwddk.', 'kkkkkkkkkk', '.kllwwwwk.', '.klwwwkwk.', '..kwwwwk..', '...kkkk...'],
+  f0: ['.kkddddkk.', 'kwkddddkwk', 'kwkddddkwk', '.kkllllkk.', '..kl..lk..', '..kk..kk..'],
+  f1: ['.kkddddkk.', 'kwkddddkwk', '.kkddddkwk', '..kllllkk.', '..kl..kk..', '..kk......'],
+  s0: ['..kddddk..', '..kdddwk..', '..kdddwk..', '..kllllk..', '..kl.lk...', '..kk.kk...'],
+  s1: ['..kddddk..', '.kwddddk..', '..kddddwk.', '..kllllk..', '.kl...lk..', '.kk....kk.'],
+};
+const GIRL = {
+  d: ['..kkkkkk..', '.kddddddk.', 'kddddddddk', 'kdwwwwwwdk', 'kdwkwwkwdk', 'kdwwwwwwdk', 'kddkwwkddk', '.kdkkkkdk.'],
+  u: ['..kkkkkk..', '.kddddddk.', 'kddddddddk', 'kddddddddk', 'kddddddddk', 'kddddddddk', '.kddddddk.', '..kddddk..'],
+  s: ['..kkkkk...', '.kdddddk..', 'kdddddwwk.', 'kddddwkwk.', 'kddddwwwk.', 'kddddwwk..', '.kdddkk...', '..kdk.....'],
+  f0: ['..kllllk..', '.kwllllwk.', '.kllllllk.', 'kllllllllk', '.kkkkkkkk.', '..kk..kk..'],
+  f1: ['..kllllk..', '.kwllllwk.', '.kllllllk.', 'kllllllllk', '.kkkkkkkk.', '..kk......'],
+  s0: ['..kllllk..', '..klllwk..', '..kllllk..', '.kllllllk.', '.kkkkkkkk.', '...kk.kk..'],
+  s1: ['..kllllk..', '.kwllllk..', '..kllllk..', '.kllllllk.', '.kkkkkkkk.', '..kk...kk.'],
+};
+const poses = (c) => ({ d0: spr(c.d.concat(c.f0)), d1: spr(c.d.concat(c.f1)), u0: spr(c.u.concat(c.f0)), u1: spr(c.u.concat(c.f1)), s0: spr(c.s.concat(c.s0)), s1: spr(c.s.concat(c.s1)) });
+const FISHER = spr(['...kkkk...', '..kllllk..', 'kkllllllkk', 'kllllllllk', '.kkwwwwkk.', '..kwwkwk..', '..kwwwwk..', '.kdddddk..', 'kddddddwk.', 'kdddddkk..', 'kddddddk..', 'kkkkkkdk..', '...kdk.k..', '...kk.....']);
+const BIRD = [
+  spr(['...kk....', '...kdk...', '..kddk...', 'kkdddddwk', '..kddk...', '...kdk...', '...kk....']),
+  spr(['.........', '.kk......', '..kdk....', 'kkdddddwk', '..kdk....', '.kk......', '.........']),
+];
+const FLY = [spr(['k.k', '.d.', 'k.k']), spr(['...', 'kdk', '...'])];
+const FLOWER = [spr(['.www.', 'wwkww', '.www.', '..l..', '.lll.']), spr(['w.w.w', '.wkw.', 'w.w.w', '..l..', '.lll.'])];
+
+// Parcours fermé en lignes droites, avec arrêts [x, y, pause, regard] ; la boucle se referme
+// au milieu du premier arrêt. Renvoie position, direction et image de marche (un pas tous les 4 px).
+function walker(pts) {
+  const segs = pts.map((a, i) => {
+    const b = pts[(i + 1) % pts.length];
+    const dir = b[0] > a[0] ? 'r' : b[0] < a[0] ? 'l' : b[1] > a[1] ? 'd' : 'u';
+    return { a, b, dir, len: Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) };
+  });
+  const walk = segs.reduce((s, q) => s + q.len, 0), rest = pts.reduce((s, q) => s + (q[2] || 0), 0);
+  const v = walk / (P - rest), t0 = (pts[0][2] || 0) / 2;
+  return (t) => {
+    let u = (t + t0) % P, d = 0, last = segs[segs.length - 1].dir;
+    for (const q of segs) {
+      const p = q.a[2] || 0;
+      if (u < p) return { x: q.a[0], y: q.a[1], dir: q.a[3] || last, frame: 0 };
+      u -= p;
+      const dur = q.len / v;
+      if (u < dur) {
+        const f = u / dur;
+        return { x: Math.round(q.a[0] + (q.b[0] - q.a[0]) * f), y: Math.round(q.a[1] + (q.b[1] - q.a[1]) * f), dir: q.dir, frame: Math.floor((d + f * q.len) / 4) % 4 };
+      }
+      u -= dur; d += q.len; last = q.dir;
+    }
+    return { x: pts[0][0], y: pts[0][1], dir: last, frame: 0 };
+  };
+}
+function drawWalker(g, set, st) {
+  const step = st.frame % 2 === 1;
+  const side = st.dir === 'l' || st.dir === 'r';
+  const s = side ? set['s' + (step ? 1 : 0)] : set[st.dir + (step ? 1 : 0)];
+  g.sprite(s, st.x - 5, st.y - 13 - (step ? 1 : 0), { flipX: side ? st.dir === 'l' : st.frame === 3 });
+}
+
+function house(g, x, y, w, roofH, wallH, door, wins, chim) {
+  g.rect(chim, y - 6, 7, 10, C[0]).rect(chim + 1, y - 5, 5, 9, C[1]).hline(chim + 1, chim + 5, y - 5, C[2]);
+  g.rect(x - 3, y, w + 6, roofH, C[0]);
+  for (let r = 1; r < roofH - 2; r++) g.hline(x - 2, x + w + 1, y + r, r % 3 === 0 ? C[0] : r === 1 ? C[2] : C[1]);
+  g.hline(x - 3, x + w + 2, y + roofH - 2, C[2]);
+  const wy = y + roofH;
+  g.rect(x, wy, w, wallH, C[0]).rect(x + 1, wy, w - 2, wallH - 1, C[3]).hline(x + 1, x + w - 2, wy, C[2]);
+  for (const wx of wins) g.rect(wx, wy + 4, 10, 8, C[0]).rect(wx + 1, wy + 5, 8, 6, C[2]).rect(wx + 1, wy + 5, 3, 2, C[3]).hline(wx + 1, wx + 8, wy + 8, C[0]).rect(wx + 4, wy + 5, 1, 6, C[0]);
+  g.rect(door, wy + wallH - 13, 10, 13, C[0]).rect(door + 1, wy + wallH - 12, 8, 12, C[1]).px(door + 7, wy + wallH - 6, C[3]);
+  g.rect(door - 1, wy + wallH, 12, 3, C[2]);
+}
+
+Dither.pixels({
+  title: 'Village Game Boy',
+  palette: 'gameboy',
+  period: P,
+  size: [W, H],
+  setup(g, k) {
+    const s = k.state, R = k.rng;
+    for (let y = 0; y < H; y += 8) for (let x = 0; x < W; x += 8) g.sprite(GRASS, x, y);
+    const path = (x, y, w, h) => { for (let yy = y; yy < y + h; yy += 8) for (let xx = x; xx < x + w; xx += 8) g.sprite(PATH, xx, yy); };
+    path(0, 56, W, 16); path(40, 48, 8, 8); path(112, 48, 8, 8); path(72, 72, 16, 72);
+    g.hline(0, W, 55, C[2]).hline(0, 71, 72, C[2]).hline(88, W, 72, C[2]);
+    for (let x = -4; x < W; x += 16) g.sprite(TREE, x, -7);
+    house(g, 14, 16, 40, 18, 18, 38, [18], 20);
+    house(g, 100, 14, 48, 20, 20, 110, [123, 135], 136);
+    // Étang : masque, berge foncée, ponton.
+    const inPond = (x, y) => ((x - 32) / 27) ** 2 + ((y - 106) / 17) ** 2 < 1 || ((x - 46) / 18) ** 2 + ((y - 119) / 11) ** 2 < 1;
+    s.water = []; s.foam = [];
+    for (let y = 80; y < 136; y++) for (let x = 0; x < 72; x++) {
+      if (!inPond(x, y)) continue;
+      const edge = !inPond(x - 1, y) || !inPond(x + 1, y) || !inPond(x, y - 1) || !inPond(x, y + 1);
+      const near = !inPond(x - 2, y) || !inPond(x + 2, y) || !inPond(x, y - 2) || !inPond(x, y + 2);
+      if (edge) g.px(x, y, C[0]); else (near ? s.foam : s.water).push(x, y);
+    }
+    g.rect(24, 80, 12, 21, C[0]);
+    for (let y = 81; y < 100; y += 3) g.rect(25, y, 10, 2, C[2]).hline(25, 34, y + 2, C[1]);
+    g.rect(24, 100, 2, 4, C[0]).rect(34, 100, 2, 4, C[0]);
+    // Parterre clôturé.
+    g.rect(98, 84, 50, 28, C[1]);
+    for (let i = 0; i < 40; i++) g.px(99 + R() * 48, 85 + R() * 26, C[0]);
+    for (const fy of [80, 112]) {
+      g.rect(96, fy + 1, 54, 1, C[0]).rect(96, fy + 3, 54, 1, C[0]);
+      for (let x = 96; x < 150; x += 6) g.rect(x, fy - 1, 3, 6, C[0]).rect(x + 1, fy, 1, 4, C[3]);
+    }
+    s.flowers = [];
+    for (let r = 0; r < 3; r++) for (let x = 101; x < 143; x += 7) s.flowers.push({ x: x + (r % 2) * 3, y: 87 + r * 8, p: R() });
+    // Panneau et arbres du bas.
+    g.rect(61, 76, 2, 8, C[0]).rect(56, 70, 12, 8, C[0]).rect(57, 71, 10, 6, C[2]).hline(58, 65, 73, C[1]).hline(58, 63, 75, C[1]);
+    for (const [x, y] of [[100, 120], [116, 126], [132, 118], [148, 128], [-6, 132], [88, 134]]) g.sprite(TREE, x, y);
+    s.bg = g.buf.slice();
+    s.kid = walker([[22, 67, 1.2, 'd'], [140, 67, 0.8, 'u']]);
+    s.girl = walker([[116, 56, 1.4, 'd'], [116, 63], [80, 63], [80, 98, 2.2, 'r'], [80, 63], [116, 63]]);
+    s.sets = { kid: poses(KID), girl: poses(GIRL) };
+  },
+  draw(g, t, k) {
+    const s = k.state, L = k.L, TAU = k.TAU, ph = t / P;
+    g.buf.set(s.bg);
+    // Eau : crêtes qui glissent d'un pixel à la fois, écume du bord qui respire.
+    const off = Math.floor(ph * 48 + 0.5), foamOn = Math.floor(ph * 12 + 0.5) % 2;
+    const bite = L.wave(t, 2, 0.3) ** 6, bx = 52, by = 108 + Math.round(bite * 2);
+    const rings = [0, 1].map((r) => { const u = k.fract(ph * 2 + 0.2 + r * 0.25); return u < 0.8 ? 2 + u * 9 : -9; });
+    for (let i = 0; i < s.water.length; i += 2) {
+      const x = s.water[i], y = s.water[i + 1], row = Math.floor(y / 5);
+      const crest = y % 5 === 0 && (x + off * (row % 2 ? 1 : -1) + row * 5 + 960) % 12 < 4;
+      const d = Math.hypot(x - bx - 1, (y - 109) / 0.55), ring = rings.some((r) => Math.abs(d - r) < 0.75);
+      g.px(x, y, ring ? C[3] : crest ? C[2] : C[1]);
+    }
+    for (let i = 0; i < s.foam.length; i += 2) g.px(s.foam[i], s.foam[i + 1], (s.foam[i] + s.foam[i + 1] + foamOn) % 2 ? C[3] : C[2]);
+    // Pêcheur : la canne frémit, le bouchon plonge deux fois par boucle et fait des ronds.
+    g.sprite(FISHER, 26, 87);
+    const tipY = 80 + Math.round(L.sin(t, 3) * 1 + bite * 3);
+    g.line(34, 96, 46, tipY, C[0]).line(46, tipY, bx + 1, by, C[1]);
+    g.rect(bx, by, 3, 3, C[0]).px(bx + 1, by, C[3]);
+    // Fleurs du parterre : les pétales tournent au vent, par vagues.
+    for (const f of s.flowers) g.sprite(FLOWER[Math.floor(ph * 6 - f.x / 40 + f.p * 0.6 + 0.5 + 60) % 2], f.x, f.y);
+    // Papillon au-dessus des fleurs.
+    const bfx = 122 + 16 * Math.sin(TAU * ph * 2), bfy = 94 + 8 * Math.sin(TAU * ph * 3 + 1);
+    g.sprite(FLY[Math.floor(ph * 40 + 0.5) % 2], bfx, bfy);
+    // Habitants, triés par profondeur.
+    const people = [[s.sets.kid, s.kid(t)], [s.sets.girl, s.girl(t)]].sort((a, b) => a[1].y - b[1].y);
+    for (const [set, st] of people) drawWalker(g, set, st);
+    // Fumée des cheminées.
+    for (const [cx, cy, o] of [[23, 8, 0], [139, 6, 0.4]]) {
+      for (let i = 0; i < 4; i++) {
+        const u = k.fract(ph * 2 + o + i / 4), r = 1.5 + 3.5 * Math.sin(Math.PI * Math.min(1, u * 1.15));
+        if (u > 0.9) continue;
+        const x = cx + u * 14 + Math.sin(TAU * (u + i * 0.3)) * 1.5, y = cy - u * 16;
+        g.circle(x, y, r + 1, C[0]).circle(x, y, r, C[3]).circle(x + r * 0.35, y + r * 0.35, r * 0.5, C[2]);
+      }
+    }
+    // Oiseau : traverse le ciel du village, son ombre glisse sur le sol.
+    const u = k.fract(ph + 0.35), ox = -12 + u * 184, oy = 26 + u * 26 + Math.sin(TAU * u * 2) * 4;
+    g.ellipse(ox + 2, oy + 30, 4, 1.5, C[1]);
+    g.sprite(BIRD[Math.floor(ph * 30 + 0.5) % 2], ox - 4, oy - 3);
+  },
+});
+</script>
+</body>
+</html>

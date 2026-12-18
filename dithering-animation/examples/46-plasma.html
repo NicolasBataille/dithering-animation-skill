@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plasma — scène 2D tramée</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Plasma de démo des années 1990 : quatre ondes sinus (dont une circulaire qui erre), couleurs
+// qui tournent sur une rampe fermée de la palette, tramées en Bayer 8 ; texte défilant en sinus. 10 s.
+const W = 320, H = 180, P = 10, MSG = '★ SALUT LES CODEURS ★ 1993 ';
+// Rampe fermée de teintes voisines : violet, magenta, rouge, orange, jaune, blanc, cyan, bleus.
+const RAMP = [2, 4, 5, 6, 14, 13, 12, 15, 8, 9, 10, 11];
+
+Dither.pixels({
+  title: 'Plasma',
+  palette: 'cyberpunk',
+  period: P,
+  still: 1.4,
+  size: [W, H],
+  setup(g, k) {
+    const cols = RAMP.map((i) => Dither.parseColor(k.pal(i))), n = cols.length, lut = new Float32Array(512 * 3);
+    for (let i = 0; i < 512; i++) {
+      const u = (i / 512) * n, a = cols[Math.floor(u) % n], b = cols[(Math.floor(u) + 1) % n], f = k.ease.inOutSine(u % 1);
+      for (let j = 0; j < 3; j++) lut[i * 3 + j] = a[j] + (b[j] - a[j]) * f;
+    }
+    k.state = { lut, msgW: Dither.font.measure(MSG, 2) + 12, white: k.pal(15), dark: k.pal(0) };
+  },
+  draw(g, t, k) {
+    const s = k.state, B = g.buf, lut = s.lut, TAU = k.TAU, ph = t / P;
+    const a = TAU * ph, cx = 160 + 100 * Math.sin(a), cy = 90 + 55 * Math.sin(2 * a + 1);
+    const shift = ph * 2 * 512;
+    for (let y = 0; y < H; y++) {
+      const vy = Math.sin(y * 0.061 - 2 * a);
+      for (let x = 0; x < W; x++) {
+        const v = Math.sin(x * 0.043 + a) + vy + Math.sin(x * 0.027 + y * 0.048 + 3 * a + Math.sin(y * 0.02 + a))
+          + Math.sin(Math.hypot(x - cx, y - cy) * 0.072 - 2 * a);
+        const i = ((Math.floor((v + 4) * 96 + shift) % 512) + 512) % 512 * 3, o = (y * W + x) * 3;
+        B[o] = lut[i]; B[o + 1] = lut[i + 1]; B[o + 2] = lut[i + 2];
+      }
+    }
+    // Texte de démo : défile de deux largeurs par boucle, chaque lettre sur la vague.
+    const off = Math.round(ph * 2 * s.msgW) % s.msgW, chars = [...MSG];
+    for (let rep = 0; rep < 3; rep++) chars.forEach((ch, i) => {
+      const x = 8 + rep * s.msgW + i * 12 - off;
+      if (x < -12 || x > W) return;
+      const y = 140 + Math.round(10 * Math.sin(TAU * (x / 240 + ph * 3)));
+      g.text(ch, x, y, s.white, { scale: 2, outline: s.dark });
+    });
+  },
+});
+</script>
+</body>
+</html>

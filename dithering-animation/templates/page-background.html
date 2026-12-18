@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page avec fond animé — gabarit</title>
+<style>
+  /* Le fond tramé est fixé derrière la page (backdrop: true). Le contenu reste du HTML normal.
+     Titres et boutons en police pixel (Dither.pixelText) : jamais de police fine sur du pixel art. */
+  body { margin: 0; color: #fff0e8; font: 700 16px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  main { max-width: 760px; margin: 0 auto; padding: 12vh 24px 20vh; }
+  .card { background: rgba(5, 3, 11, 0.78); padding: 20px 22px; margin: 0 0 28px; outline: 3px solid #3a2470; }
+  h1, h2 { margin: 0 0 14px; line-height: 0; }
+  p { margin: 0; max-width: 56ch; }
+  .btn { all: unset; cursor: pointer; display: inline-block; margin-top: 16px; padding: 8px 10px; background: #ffe066; line-height: 0; }
+  .btn:focus-visible { outline: 3px solid #5fb7ff; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1 data-scale="5" data-color="#ffe066" data-shadow="#24154a">Nuit de kermesse</h1>
+    <p>Le fond est une scène 2D tramée qui boucle toutes les douze secondes. Elle se met en pause hors de l'écran et respecte la réduction des animations.</p>
+    <button class="btn" type="button" data-pixel="Entrer" data-scale="3" data-color="#130b26">Entrer</button>
+  </section>
+  <section class="card">
+    <h2 data-scale="3" data-color="#5fb7ff">Trois lignes, pas plus</h2>
+    <p>Un fond animé doit rester calme derrière le texte : contraste bas, mouvement lent, rien qui clignote.</p>
+  </section>
+</main>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+Dither.pixelText('h1, h2, .btn');
+
+const P = 12;
+Dither.pixels({
+  backdrop: true,            // fixé derrière la page, sans interface, sans capture du pointeur
+  palette: 'kermesse',
+  period: P,
+  pixelSize: 4,              // gros pixels : le fond reste discret et peu coûteux
+  fps: 30,                   // un fond n'a pas besoin de 60 images/s
+  setup(g, k) {
+    const R = k.rng;
+    k.state.lamps = Array.from({ length: 24 }, (_, i) => ({ i, p: R() }));
+    k.state.stars = Array.from({ length: 60 }, () => ({ x: R(), y: R() * 0.5, p: R() }));
+  },
+  draw(g, t, k) {
+    const { w, h, L, state: s } = k, ph = t / P;
+    g.vgrad([[0, '#05030b'], [0.65, '#24154a'], [1, '#3a2470']]);
+    s.stars.forEach((st) => { if (Math.sin(k.TAU * (ph * 2 + st.p)) > 0.2) g.px(st.x * w, st.y * h, '#c6ecff'); });
+    // Grande roue : un sixième de tour par période (12 rayons, 2 couleurs alternées : raccord invisible).
+    const cx = w * 0.72, cy = h * 0.55, r = h * 0.3, rot = ph * (k.TAU / 6);
+    g.ring(cx, cy, r, 1.5, '#583a8f');
+    for (let i = 0; i < 12; i++) {
+      const a = rot + (i / 12) * k.TAU, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      g.line(cx, cy, x, y, '#3a2470');
+      g.rect(x - 2, y, 4, 3, i % 2 ? '#ffa23a' : '#e0245e');
+    }
+    g.line(cx, cy, cx - r * 0.6, h, '#24154a', 1, 2).line(cx, cy, cx + r * 0.6, h, '#24154a', 1, 2);
+    // Guirlande de lampions qui se balance doucement.
+    for (const l of s.lamps) {
+      const u = l.i / (s.lamps.length - 1), x = u * w, y = h * 0.2 + Math.sin(u * Math.PI) * h * 0.12 + L.sin(t, 1, u) * 1.5;
+      const on = 0.5 + 0.5 * L.sin(t, 3, l.p);
+      g.blend('add').glow(x, y + 2, 5, '#ffe066', 0.25 + 0.3 * on).blend('normal');
+      g.rect(x - 1, y, 3, 3, on > 0.5 ? '#ffe066' : '#ffa23a');
+    }
+    g.rect(0, h - 6, w, 6, '#05030b');
+  },
+});
+</script>
+</body>
+</html>
