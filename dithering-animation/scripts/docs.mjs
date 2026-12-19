@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Régénère la documentation tirée du code : table et nuancier des palettes
-// (references/palettes.md, references/palettes.png) et catalogue des exemples (CATALOG.md).
+// Regenerates the documentation drawn from the code: the palette table and swatch sheet
+// (references/palettes.md, references/palettes.png) and the example catalog (CATALOG.md).
 //   node scripts/docs.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,59 +12,59 @@ import { drawText } from './lib/sheet.mjs';
 const require = createRequire(import.meta.url);
 const rel = (p) => path.join(SKILL_DIR, p);
 
-/** Usage conseillé de chaque palette (une ligne). */
+/** Suggested use of each palette (one line). */
 const USES = {
-  mediterranee: 'mer Égée, marbre, oliviers ; été, midi',
-  gameboy: 'quatre verts de console portable ; 160×144, scènes 2D rétro',
-  pico8: 'console imaginaire PICO-8 ; arcade, couleurs vives',
-  nuit: 'bleus nocturnes, lune, fenêtres chaudes',
-  desert: 'sable, ocres, ciel chaud ; souks, dunes',
-  neige: 'blancs bleutés, sapins, lumières chaudes ; hiver',
-  ff: 'bleus profonds, or et magenta de cristal ; aventure façon JRPG',
-  cyberpunk: 'magenta, cyan, violet ; néons, nuit pluvieuse',
-  automne: 'roux, ocres, verts passés ; fermes, forêts',
-  printemps: 'verts tendres, roses, ciel pâle ; pastels',
-  abysses: 'bleus profonds, cyan, corail ; sous-marin',
-  volcan: 'noirs, rouges, orangés ; lave',
-  aurore: 'nuit polaire, verts et violets d\'aurore',
-  foret: 'verts profonds, champignons lumineux ; féerie',
-  orage: 'gris bleus, éclairs jaunes ; tempête',
-  braise: 'noirs chauds, orangés, rouges ; feu, forge',
-  cga: 'quatre couleurs CGA ; PC des années 1980',
-  macintosh: 'noir et blanc ; tout passe par les motifs de trame',
-  vapeur: 'sépia ; XIXe siècle, gravure, halftone',
-  phosphore: 'verts de phosphore ; terminal, CRT',
-  tropique: 'turquoise, sable, couchant ; Caraïbes',
-  jungle: 'verts saturés, pierre moussue, aras',
-  lune: 'gris lunaires, noir, Terre bleue ; espace',
-  riziere: 'verts d\'eau, terre, ciel humide',
-  kermesse: 'nuit violette, ampoules, néons ; fête foraine',
-  himalaya: 'neiges, ocres, rouge de monastère, ciel cobalt',
-  acier: 'gris acier, laiton, ciel art déco',
-  marais: 'verts olive, brume, lucioles ; bayou',
-  nil: 'sable, turquoise, or ; Égypte antique',
-  tulipes: 'rouges, jaunes, verts francs ; champs, pétales',
-  pluie: 'gris bleus, lanternes chaudes ; averse',
-  banquise: 'bleus glacés, orange de base polaire',
-  brume: 'gris doux, rouge des cabanes ; port à l\'aube',
-  venise: 'ocres, rouges, eau verte ; canaux',
-  mine: 'noirs, lave orange, cristaux cyan ; souterrain',
-  fjord: 'soleil de minuit rose et or, bleus froids',
-  serre: 'verts de serre, verre, rose ; botanique',
+  mediterranean: 'Aegean sea, marble, olive trees; summer, noon',
+  gameboy: 'the four greens of a handheld console; 160×144, retro 2D scenes',
+  pico8: 'the PICO-8 fantasy console; arcade, bright colours',
+  night: 'night blues, moon, warm windows',
+  desert: 'sand, ochres, warm sky; souks, dunes',
+  snow: 'bluish whites, fir trees, warm lights; winter',
+  ff: 'deep blues, crystal gold and magenta; JRPG-style adventure',
+  cyberpunk: 'magenta, cyan, violet; neon, rainy night',
+  autumn: 'russets, ochres, faded greens; farms, forests',
+  spring: 'soft greens, pinks, pale sky; pastels',
+  abyss: 'deep blues, cyan, coral; underwater',
+  volcano: 'blacks, reds, oranges; lava',
+  aurora: 'polar night, aurora greens and violets',
+  forest: 'deep greens, glowing mushrooms; fairy tale',
+  storm: 'blue greys, yellow lightning; storm',
+  embers: 'warm blacks, oranges, reds; fire, forge',
+  cga: 'four CGA colours; 1980s PC',
+  macintosh: 'black and white; everything goes through the dither patterns',
+  steam: 'sepia; 19th century, engraving, halftone',
+  phosphor: 'phosphor greens; terminal, CRT',
+  tropics: 'turquoise, sand, sunset; Caribbean',
+  jungle: 'saturated greens, mossy stone, macaws',
+  moon: 'lunar greys, black, blue Earth; space',
+  paddy: 'water greens, earth, humid sky',
+  funfair: 'violet night, bulbs, neon; funfair',
+  himalaya: 'snows, ochres, monastery red, cobalt sky',
+  steel: 'steel grey, brass, art deco sky',
+  swamp: 'olive greens, mist, fireflies; bayou',
+  nile: 'sand, turquoise, gold; ancient Egypt',
+  tulips: 'clean reds, yellows and greens; fields, petals',
+  rain: 'blue greys, warm lanterns; downpour',
+  ice: 'icy blues, polar-station orange',
+  mist: 'soft greys, red sheds; harbour at dawn',
+  venice: 'ochres, reds, green water; canals',
+  mine: 'blacks, orange lava, cyan crystals; underground',
+  fjord: 'pink and gold midnight sun, cold blues',
+  greenhouse: 'glasshouse greens, glass, pink; botanical',
 };
 
 function replaceBetween(text, start, end, body) {
   const a = text.indexOf(start), b = text.indexOf(end);
-  if (a < 0 || b < a) throw new Error('marqueurs introuvables : ' + start);
+  if (a < 0 || b < a) throw new Error('markers not found: ' + start);
   return text.slice(0, a + start.length) + '\n' + body + '\n' + text.slice(b);
 }
 
 function palettesDoc(D) {
   const rows = Object.entries(D.PALETTES).map(([name, p]) =>
-    `| \`${name}\` | ${p.label} | ${p.colors.length} : ${p.colors.map((c) => '`' + c + '`').join(' ')} | ${USES[name] || ''} |`);
+    `| \`${name}\` | ${p.label} | ${p.colors.length}: ${p.colors.map((c) => '`' + c + '`').join(' ')} | ${USES[name] || ''} |`);
   const file = rel('references/palettes.md');
   const md = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, replaceBetween(md, '<!-- palettes:début (généré par scripts/docs.mjs) -->', '<!-- palettes:fin -->', rows.join('\n')));
+  fs.writeFileSync(file, replaceBetween(md, '<!-- palettes:start (generated by scripts/docs.mjs) -->', '<!-- palettes:end -->', rows.join('\n')));
   return rows.length;
 }
 
@@ -96,21 +96,21 @@ function catalogDoc() {
   const dio = C.filter((e) => e.category === 'diorama'), rest = C.filter((e) => e.category !== 'diorama');
   const esc = (s) => String(s == null ? '' : s).replace(/\|/g, '\\|');
   const out = [
-    '# Catalogue des exemples',
+    '# Example catalog',
     '',
-    `${C.length} pages autonomes dans \`examples/\` : ${dio.length} dioramas 3D et ${rest.length} autres exemples. Généré depuis \`examples/catalog.js\` par \`node scripts/docs.mjs\`.`,
+    `${C.length} standalone pages in \`examples/\`: ${dio.length} 3D dioramas and ${rest.length} other examples. Generated from \`examples/catalog.js\` by \`node scripts/docs.mjs\`.`,
     '',
-    'Ouvrir `index.html` pour la galerie ; chaque page se lance seule (double-clic, `file://`). Touches : `1`–`6` rendus, `A` algorithme, `P` palette, `Espace` pause.',
+    'Open `index.html` for the gallery; each page runs on its own (double-click, `file://`). Keys: `1`–`6` render modes, `A` algorithm, `P` palette, `Space` pause.',
     '',
     '## Dioramas',
     '',
-    '| N° | Titre | Lieu · époque | Saison · heure | Humeur | Composition | Palette | Vies | Technique |',
+    '| No. | Title | Place · period | Season · time | Mood | Layout | Palette | What moves | Technique |',
     '|---|---|---|---|---|---|---|---|---|',
     ...dio.map((e) => `| ${e.id.slice(0, 2)} | [${esc(e.title)}](examples/${e.file}) | ${esc(e.place)} · ${esc(e.era)} | ${esc(e.season)} · ${esc(e.time)} | ${esc(e.mood)} | ${esc(e.layout)} | \`${e.palette}\` | ${esc(e.lives.join(', '))} | ${esc(e.technique)} |`),
     '',
-    '## Autres exemples',
+    '## Other examples',
     '',
-    '| N° | Titre | Thème | Rendu | Palette | Ce qu\'on voit | Technique |',
+    '| No. | Title | Theme | Render | Palette | What you see | Technique |',
     '|---|---|---|---|---|---|---|',
     ...rest.map((e) => `| ${e.id.slice(0, 2)} | [${esc(e.title)}](examples/${e.file}) | ${esc(e.category)} | ${e.kind === 'diorama' ? '3D' : '2D'} · ${e.mode} | \`${e.palette}\` | ${esc(e.desc)} ${e.lives.length ? '(' + esc(e.lives.join(', ')) + ')' : ''} | ${esc(e.technique)} |`),
     '',
@@ -123,4 +123,4 @@ const D = loadEngine();
 const np = palettesDoc(D);
 palettesImage(D);
 const nc = catalogDoc();
-process.stdout.write(`palettes : ${np} (references/palettes.md, palettes.png) · catalogue : ${nc} exemples (CATALOG.md)\n`);
+process.stdout.write(`palettes: ${np} (references/palettes.md, palettes.png) · catalog: ${nc} examples (CATALOG.md)\n`);

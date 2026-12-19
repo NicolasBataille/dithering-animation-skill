@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Automate cyclique — fond tramé abstrait</title>
+<title>Cyclic automaton — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Automate cellulaire cyclique (Griffeath, règle « spirales cycliques ») : 8 états, une cellule
-// passe à l'état suivant si au moins 5 voisines dans un rayon de 3 l'ont déjà. Depuis le chaos
-// s'organisent des fronts d'onde qui s'enroulent ; une fois le régime établi, chaque cellule avance
-// d'un état par pas : l'état n'est plus qu'une phase. On la calcule une fois au chargement (tore de
-// 128 × 128) et on la fait tourner en continu, lissée entre cellules : des fronts fins comme dans la
-// réaction de Belooussov-Jabotinski. Deux tours de phase par boucle. 28 s.
+// Cyclic cellular automaton (Griffeath, "cyclic spirals" rule): 8 states, a cell
+// moves to the next state if at least 5 neighbours within a radius of 3 already have it. Out of chaos
+// come wave fronts that wind up into spirals; once the regime settles, every cell advances
+// one state per step: the state is then only a phase. It is computed once at load time (a torus of
+// 128 × 128) and turned continuously, smoothed between cells: fronts as thin as in the
+// Belousov-Zhabotinsky reaction. Two phase turns per loop. 28 s.
 const P = 28, N = 128, NS = 8, RANGE = 3, THRESH = 5, TURNS = 2, SMOOTH = 2;
 
-/** Simule jusqu'au régime périodique ; renvoie la phase (0..1) de chaque cellule. */
+/** Simulates until the periodic regime; returns the phase (0..1) of each cell. */
 function cyclicPhase(rng) {
   let A = new Uint8Array(N * N), B = new Uint8Array(N * N);
   for (let i = 0; i < N * N; i++) A[i] = Math.floor(rng() * NS);
-  // Voisinage de Moore de rayon RANGE (décalages précalculés), seuil THRESH.
+  // Moore neighbourhood of radius RANGE (precomputed offsets), threshold THRESH.
   const off = [];
   for (let dy = -RANGE; dy <= RANGE; dy++) for (let dx = -RANGE; dx <= RANGE; dx++) if (dx || dy) off.push([dx, dy]);
   let step = 0, calm = 0;
@@ -43,7 +43,7 @@ function cyclicPhase(rng) {
   return ph;
 }
 
-/** Flou 3 × 3 (1-2-1) sur le tore, en place. */
+/** 3 × 3 blur (1-2-1) on the torus, in place. */
 function blur(F) {
   const T = new Float32Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) T[y * N + x] = (F[y * N + (x + N - 1) % N] + 2 * F[y * N + x] + F[y * N + (x + 1) % N]) / 4;
@@ -51,7 +51,7 @@ function blur(F) {
 }
 
 Dither.pixels({
-  title: 'Automate cyclique',
+  title: 'Cyclic automaton',
   palette: 'fjord',
   period: P,
   still: 10,
@@ -60,8 +60,8 @@ Dither.pixels({
   setup(g, k) {
     const ph = cyclicPhase(k.rng), C = new Float32Array(N * N), S = new Float32Array(N * N);
     for (let i = 0; i < N * N; i++) { C[i] = Math.cos(k.TAU * ph[i]); S[i] = Math.sin(k.TAU * ph[i]); }
-    // Lissage du champ de phase (vecteurs unitaires moyennés puis renormalisés) : les fronts en
-    // losange du voisinage de von Neumann s'arrondissent en vraies spirales.
+    // Smoothing of the phase field (unit vectors averaged, then renormalised): the diamond-shaped
+    // fronts of the von Neumann neighbourhood round off into true spirals.
     for (let pass = 0; pass < SMOOTH; pass++) for (const F of [C, S]) blur(F);
     for (let i = 0; i < N * N; i++) { const m = Math.hypot(C[i], S[i]), r = m > 0.25 ? 1 / m : 4; C[i] *= r; S[i] *= r; }
     const c = (i) => Dither.parseColor(k.pal(i));
@@ -79,7 +79,7 @@ Dither.pixels({
         const a = ya * N + xa, b = ya * N + xb, c = yb * N + xa, d = yb * N + xb;
         const cc = (s.C[a] * (1 - fx) + s.C[b] * fx) * (1 - fy) + (s.C[c] * (1 - fx) + s.C[d] * fx) * fy;
         const ss = (s.S[a] * (1 - fx) + s.S[b] * fx) * (1 - fy) + (s.S[c] * (1 - fx) + s.S[d] * fx) * fy;
-        // Phase tournée de adv (rotation du vecteur), puis front fin : crête étroite, traîne douce.
+        // Phase rotated by adv (rotating the vector), then a thin front: narrow crest, soft trail.
         const re = cc * ca + ss * sa, mag = Math.min(1, Math.hypot(cc, ss)), q = Math.max(0, 0.5 + 0.5 * re);
         let e = q ** 9 * (0.35 + 0.65 * mag);
         const im = -cc * sa + ss * ca;

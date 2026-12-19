@@ -1,22 +1,22 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fjord viking — diorama tramé</title>
+<title>Viking fjord — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Fond d'un fjord norvégien à l'âge viking, une nuit d'été au soleil de minuit : maisons longues
-// aux toits de bardeaux rouges, champs d'orge, forge, drakkar qui rentre à la rame, baleine, chèvres, mouettes.
+// The head of a Norwegian fjord in the Viking Age, a summer night under the midnight sun: longhouses
+// with red shingle roofs, barley fields, a forge, a longship rowing home, a whale, goats, gulls.
 const K = Dither.kit, P = 32, ss = Dither.smoothstep;
 const C = { night: '#16233a', navy: '#24375a', slate: '#3a4f7a', blue: '#5c6f96', lav: '#8d97b3', mist: '#c3c3d3', snow: '#f3ecec',
   gold: '#ffd9a0', apricot: '#ffb070', rose: '#c95a5a', pine: '#1d4a48', teal: '#2f7069', wood: '#6a4a3a', brass: '#e8c25a' };
 
-// Le fjord part du village (z ≈ 7) et fuit vers le large en dérivant vers la droite.
+// The fjord starts at the village (z ≈ 7) and runs out to sea, drifting to the right.
 const xc = (z) => (z > 0 ? 0 : -0.22 * z + 3 * Math.sin(0.05 * z));
 const half = (z) => 8 + Math.max(0, -z) * 0.05;
 const shore = (x, z) => (z <= 0 ? Math.abs(x - xc(z)) - half(z) : Math.hypot(x, z * 1.15) - 8);
@@ -29,7 +29,7 @@ function H(x, z) {
   return 0.9 * ss(0, 2.2, s) + (14 + 30 * ss(14, -30, z)) * (0.6 + 0.8 * n) * wall;
 }
 
-// Champs d'orge : [x, z, rotation, largeur, profondeur].
+// Barley fields: [x, z, rotation, width, depth].
 const FIELDS = [[-12, 27, 0.25, 8, 5], [8, 28, -0.15, 9, 5], [17, 5, 0.4, 6, 6], [-3, 31, 0.1, 7, 4]];
 const inField = (x, z) => FIELDS.some(([fx, fz, ry, w, d]) => {
   const dx = x - fx, dz = z - fz, lx = dx * Math.cos(ry) - dz * Math.sin(ry), lz = dx * Math.sin(ry) + dz * Math.cos(ry);
@@ -91,7 +91,7 @@ const win = (ph, c, r) => { const d = Math.abs(((ph - c + 1.5) % 1) - 0.5); retu
 const dive = (ph) => -3.4 + 3.6 * (win(ph, 0.36, 0.1) + win(ph, 0.86, 0.09));
 
 Dither.diorama({
-  title: 'Fjord viking',
+  title: 'Viking fjord',
   palette: 'fjord',
   period: P,
   still: 11.5,
@@ -122,7 +122,7 @@ Dither.diorama({
       waves: [{ dir: [0.3, 1], amp: 0.12, len: 8, cycles: 4 }, { dir: [-0.7, 0.6], amp: 0.07, len: 4, cycles: 7 }], foamDepth: 1.2,
     });
     k.add(sea.mesh);
-    // Reflet du ciel de minuit : le fjord s'éclaire vers le large, du bleu à l'or.
+    // Reflection of the midnight sky: the fjord brightens towards the open sea, from blue to gold.
     const pos = sea.mesh.geometry.attributes.position, refl = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -194,7 +194,7 @@ Dither.diorama({
     s.forge.update(t, L);
     s.sparks.update(t);
 
-    // drakkar : lent devant le village, rapide dans la brume du large
+    // longship: slow off the village, fast in the mist out at sea
     const u = ph - 0.88 * Math.sin(TAU * (ph - 0.5)) / TAU, speed = 1 - 0.88 * Math.cos(TAU * (ph - 0.5));
     const b = K.follow(s.ship.group, s.route, u);
     s.ship.group.position.y = s.sea.heightAt(b.p.x, b.p.z, t) - 0.05;
@@ -206,14 +206,14 @@ Dither.diorama({
       o.rotation.x = o.userData.s * (0.55 - 0.22 * Math.cos(a) * row);
     });
 
-    // baleine : deux sorties par tour, le dos, le souffle puis la caudale
+    // whale: surfaces twice per lap, the back, the blow, then the tail flukes
     s.wh.group.position.set(2, dive(ph), -14 + 3.5 * Math.cos(TAU * 2 * (ph - 0.235)));
     s.wh.body.rotation.z = k.clamp((dive(ph + 0.004) - dive(ph - 0.004)) * 2.2, -0.7, 0.6);
     s.wh.fluke.rotation.z = 0.25 * L.sin(t, 9);
     s.wh.spout.update(t);
     s.wh.spout.group.scale.setScalar(Math.max(1e-4, k.smoothstep(0.55, 0.95, win(ph, 0.36, 0.1) + win(ph, 0.86, 0.09))));
 
-    // chèvres : tour du pré, deux haltes pour brouter
+    // goats: a lap of the meadow, two stops to graze
     s.goats.forEach((g, i) => {
       const q = ph + i / 3, uu = q + Math.sin(TAU * 2 * q) * 0.9 / (TAU * 2), sp = 1 + 0.9 * Math.cos(TAU * 2 * q);
       K.follow(g.group, s.pasture, uu, H);
@@ -221,13 +221,13 @@ Dither.diorama({
       g.graze(k.smoothstep(0.7, 0.2, sp));
     });
 
-    // forgeron : séries de coups de marteau ; sur le ponton, on salue le drakkar
+    // smith: series of hammer blows; on the jetty, someone waves to the longship
     const beat = Math.pow(0.5 + 0.5 * Math.sin(TAU * 16 * ph), 3) * k.smoothstep(-0.2, 0.4, L.sin(t, 2));
     s.smith.parts.aR.rotation.z = 0.6 + 1.9 * (1 - beat);
     s.smith.parts.torso.rotation.z = -0.05 - 0.15 * beat;
     s.greeter.parts.aR.rotation.x = -(2.3 + 0.35 * L.sin(t, 32)) * k.smoothstep(0.25, 0.6, L.wave(t, 1, 0.05));
 
-    // mouettes : orbes au-dessus du port, battements puis vol plané
+    // gulls: orbits above the harbour, wingbeats then gliding
     s.gulls.forEach((g, i) => {
       const dir = i % 2 ? -1 : 1, a2 = TAU * (dir * ph * (i === 2 ? 2 : 1) + i / 4), r = 4 + i * 1.6;
       const c = [[2, 2], [-3, -5], [6, -2], [-1, 9]][i];

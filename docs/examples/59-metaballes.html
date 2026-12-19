@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Métaballes — fond tramé abstrait</title>
+<title>Metaballs — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Champ de métaballes : sept gouttes sur des courbes de Lissajous (fréquences entières) fusionnent
-// et se séparent comme une lampe à lave. Dedans, un modelé éclairé tiré du gradient du champ ;
-// dehors, des courbes de niveau fines comme une carte topographique. Le pointeur ajoute une
-// huitième goutte. 24 s.
+// Metaball field: seven blobs on Lissajous curves (whole frequencies) merge
+// and split like a lava lamp. Inside, lit shading taken from the gradient of the field;
+// outside, thin contour lines like a topographic map. The pointer adds an
+// eighth blob. 24 s.
 const P = 24;
-// [cx, cy, ax, ay, fx, fy, phase, rayon] en unités de hauteur d'écran
+// [cx, cy, ax, ay, fx, fy, phase, radius] in units of screen height
 const BLOBS = [
   [0.95, 0.5, 0.42, 0.22, 1, 2, 0.0, 0.16], [0.8, 0.45, 0.3, 0.3, 2, 1, 0.3, 0.12], [1.2, 0.55, 0.35, 0.2, 1, 3, 0.6, 0.1],
   [0.7, 0.6, 0.25, 0.25, 3, 2, 0.15, 0.09], [1.05, 0.4, 0.4, 0.18, 2, 3, 0.8, 0.11], [0.5, 0.5, 0.2, 0.3, 1, 1, 0.45, 0.08],
@@ -22,8 +22,8 @@ const BLOBS = [
 ];
 
 Dither.pixels({
-  title: 'Métaballes',
-  palette: 'tropique',
+  title: 'Metaballs',
+  palette: 'tropics',
   period: P,
   still: 5,
   pixelSize: 3,
@@ -53,14 +53,14 @@ Dither.pixels({
         }
         const o = (y * W + x) * 3;
         if (F >= 1) {
-          // Modelé : normale tirée du gradient, rampe du bord (rose sombre) au cœur (crème).
+          // Shading: normal taken from the gradient, a ramp from the edge (dark pink) to the core (cream).
           const m = Math.hypot(gx, gy) * H * 0.06, nz = 1 / Math.sqrt(1 + m * m), nx = -gx / (Math.hypot(gx, gy) + 1e-9) * m * nz, ny = -gy / (Math.hypot(gx, gy) + 1e-9) * m * nz;
           const lam = Math.max(0, nx * Lx + ny * Ly + nz * Lz), v = Math.min(0.999, (1 - 1 / F) * 0.55 + lam * 0.6) * nB, i0 = Math.floor(v), f = v - i0;
           for (let j = 0; j < 3; j++) B[o + j] = body[i0][j] + (body[i0 + 1][j] - body[i0][j]) * f;
         } else {
           const a = skyT < 1 ? skyT : 0, c1 = skyT < 1 ? sky[1] : sky[2], u = skyT < 1 ? a : (fy - 0.5) * 2;
           for (let j = 0; j < 3; j++) B[o + j] = s0[j] + (c1[j] - s0[j]) * u;
-          // Courbes de niveau : une ligne fine (largeur réglée par le gradient) tous les 1/7 du champ.
+          // Contour lines: a thin line (width set by the gradient) every 1/7 of the field.
           const lv = F * 7, gm = Math.hypot(gx, gy) * 7, d = Math.abs(lv - Math.round(lv)) / (gm + 1e-6);
           if (d < 0.7 && lv > 0.5) {
             const a2 = (1 - d / 0.7) * (0.25 + 0.6 * F), c = lv > 5.5 ? s.line2 : s.line;

@@ -1,59 +1,59 @@
-# Procédural et fonds de site
+# Procedural site backgrounds
 
-Un fond de site se regarde de loin, derrière un texte qu'on lit. Il doit être calme, lisible, léger, et il doit savoir se taire. Les exemples 56 à 67 (catégorie « Abstrait / fonds de site » de la galerie) en sont des modèles prêts à copier.
+A site background is seen from a distance, behind text someone is reading. It has to be calm, legible and light, and it has to know how to stay quiet. Examples 56 to 67 (the "Abstract / site backgrounds" category of the gallery) are ready-to-copy models.
 
-## Où placer l'animation
+## Where to put the animation
 
-| Usage | Réglage | Exemple |
+| Use | Setting | Example |
 |---|---|---|
-| Fond de toute la page | `backdrop: true` : fixé derrière le contenu, sans interface ; le pointeur est suivi sur toute la fenêtre | `67-page-gradient-maille.html`, `templates/page-background.html` |
-| Héros ou section | `container: '#hero'`, `ui: false` ; ajouter `pointer: 'window'` si du contenu recouvre la scène | `templates/banner.html` |
-| Page de démonstration | plein écran (défaut) | 56 à 66 |
+| Whole-page background | `backdrop: true`: fixed behind the content, no interface; the pointer is tracked over the whole window | `67-page-gradient-maille.html`, `templates/page-background.html` |
+| Hero or section | `container: '#hero'`, `ui: false`; add `pointer: 'window'` if content covers the scene | `templates/banner.html` |
+| Demo page | full screen (default) | 56 to 66 |
 
-Avec `container`, le moteur arrête de rendre la scène quand elle sort de l'écran (IntersectionObserver). Un `backdrop` couvre toujours la fenêtre : il tourne tant que l'onglet est visible.
+With `container`, the engine stops rendering the scene when it leaves the screen (IntersectionObserver). A `backdrop` always covers the window: it runs as long as the tab is visible.
 
-## Ce que le moteur donne aux fonds
+## What the engine gives backgrounds
 
-- **Intensité** : `intensity: 0.7` (0 à 1) rapproche toute l'image de la couleur la plus sombre de la palette, avant la trame : le contraste baisse sans sortir de la palette. Réglable sans toucher au code par `?intensite=0.6` dans l'URL, ou en direct par `Dither.pixels(spec).app.setIntensity(v)` (curseur de l'exemple 67).
-- **Défilement** : `k.scroll.y` (px) et `k.scroll.p` (0 en haut de page, 1 en bas). Le lire dans `draw` pour changer l'heure, les couleurs ou décaler des couches en parallaxe.
-- **Pointeur** : `k.pointer.{x, y, active}` (0..1). Toujours prévoir le cas `active === false` : l'animation doit être complète sans souris (téléphone, capture, mouvement réduit).
-- **Mouvement réduit** : l'image se fige à l'instant `still` ; choisir un instant composé, pas un entre-deux.
+- **Intensity**: `intensity: 0.7` (0 to 1) pulls the whole image towards the darkest colour of the palette, before dithering: the contrast drops without leaving the palette. Adjustable without touching the code with `?intensity=0.6` in the URL, or live with `Dither.pixels(spec).app.setIntensity(v)` (the slider in example 67).
+- **Scroll**: `k.scroll.y` (px) and `k.scroll.p` (0 at the top of the page, 1 at the bottom). Read it in `draw` to change the time of day, the colours, or to shift layers in parallax.
+- **Pointer**: `k.pointer.{x, y, active}` (0..1). Always handle `active === false`: the animation must be complete without a mouse (phone, capture, reduced motion).
+- **Reduced motion**: the image freezes at the `still` instant; choose a composed instant, not an in-between.
 
-## Règles d'un bon fond
+## Rules for a good background
 
-1. **Mouvement lent** : boucles de 20 à 40 s, un ou deux tours ou cycles par boucle, rien qui clignote ni ne saute.
-2. **Contraste bas là où l'on lit** : sujet décalé sur un côté (`cx = W * 0.6`), ou bords adoucis, ou intensité réduite ; les cartes de texte posées dessus ont un fond plein ou presque.
-3. **Fondus entre couleurs voisines** : mélanger une *position sur un chemin de couleurs de la palette* (rose → pêche → crème → lilas → bleus), pas deux couleurs RVB lointaines. Le mélange orange + lilas se trame en grain qui grouille ; le chemin le trame entre deux voisines (exemple 67).
-4. **Nets, jamais flous** : traits fins anticrénelés sur un pixel (créneau adouci, `clamp(cos(a) * k)`), courbes échantillonnées au pixel, pas de flou d'image. Agrandissement entier : `pixelSize` 3 ou 4.
-5. **Léger** : moins de 10 ms par image en 1920 × 1080 sur un portable (mesurer avec `scripts/preview.mjs --view 1920x1080`), `fps: 30`, `pixelSize: 4` pour les calculs par pixel lourds.
+1. **Slow motion**: 20 to 40 s loops, one or two turns or cycles per loop, nothing that blinks or jumps.
+2. **Low contrast where people read**: subject moved to one side (`cx = W * 0.6`), or softened edges, or reduced intensity; text cards placed on top have a solid or nearly solid background.
+3. **Blends between neighbouring colours**: mix a *position along a path of palette colours* (pink → peach → cream → lilac → blues), not two distant RGB colours. Orange + lilac dithers into a crawling grain; the path dithers between two neighbours (example 67).
+4. **Sharp, never blurred**: thin lines antialiased over one pixel (a softened square wave, `clamp(cos(a) * k)`), curves sampled per pixel, no image blur. Whole-number upscaling: `pixelSize` 3 or 4.
+5. **Light**: under 10 ms per frame at 1920 × 1080 on a laptop (measure with `scripts/preview.mjs --view 1920x1080`), `fps: 30`, `pixelSize: 4` for heavy per-pixel work.
 
-## Procédural pur, fonction du temps
+## Pure procedural, a function of time
 
-Le moteur exige `draw(g, t, k)` pur : même `t`, même image. Les simulations (réaction-diffusion, automates, attracteurs) n'avancent donc pas image par image ; on les calcule **une fois dans `setup`**, puis on les anime par une quantité périodique :
+The engine requires a pure `draw(g, t, k)`: same `t`, same image. Simulations (reaction–diffusion, automata, attractors) therefore don't advance frame by frame; they are computed **once in `setup`**, then animated by a periodic quantity:
 
-| Technique | Ce qu'on précalcule | Ce qui bouge avec `t` | Exemple |
+| Technique | What is precomputed | What moves with `t` | Example |
 |---|---|---|---|
-| Lignes de courant | lignes régulièrement espacées d'un champ d'angles (graines sur grille, arrêt près d'une voisine) | de l'encre qui parcourt chaque ligne une fois par boucle, éteinte aux deux bouts | 56 |
-| 3D logicielle | sommets, faces | rotations en tours entiers, tri des faces, ombrage par face | 57, 58 |
-| Champ implicite (métaballes, SDF) | rien | centres sur des Lissajous à fréquences entières ; modelé tiré du gradient | 59 |
-| Pavage (Truchet, Wang) | rien | chaque tuile pivote au passage d'une vague ; la tuile symétrique par demi-tour referme la boucle | 60 |
-| Réaction-diffusion (Gray-Scott) | le champ final sur un tore (0,4 s) | seuil qui respire en vague, lumière rasante qui tourne, glissement d'une tuile par boucle | 61 |
-| Automate cyclique | la phase de chaque cellule une fois le régime périodique atteint | la phase tourne : un front d'onde continu, lissé entre cellules | 62 |
-| Interférences, moiré | rien | centres qui dérivent, anneaux qui s'écoulent d'un nombre entier par boucle | 63 |
-| Terrain filaire | rien | relief en sinus périodique le long de la marche ; on avance d'une période par boucle ; horizon flottant pour cacher les crêtes | 64 |
-| Attracteur étrange | une longue trajectoire (Runge-Kutta 4) | comètes également espacées qui avancent d'un intervalle par boucle, éteintes aux deux bouts | 65 |
-| Courbes paramétrées (harmonographe, Lissajous) | rien | une phase fait un tour par boucle | 66 |
-| Gradient maillé | rien | points de couleur sur des Lissajous ; défilement et pointeur | 67 |
+| Streamlines | evenly spaced lines of an angle field (seeds on a grid, stopping near a neighbour) | ink travelling along each line once per loop, faded at both ends | 56 |
+| Software 3D | vertices, faces | rotations by whole turns, face sorting, per-face shading | 57, 58 |
+| Implicit field (metaballs, SDF) | nothing | centres on Lissajous curves with whole frequencies; shading from the gradient | 59 |
+| Tiling (Truchet, Wang) | nothing | each tile turns as a wave passes; a tile symmetric under a half turn closes the loop | 60 |
+| Reaction–diffusion (Gray–Scott) | the final field on a torus (0.4 s) | a threshold breathing in a wave, a turning raking light, one tile of drift per loop | 61 |
+| Cyclic automaton | the phase of each cell once the periodic regime is reached | the phase turns: a continuous wave front, smoothed between cells | 62 |
+| Interference, moiré | nothing | drifting centres, rings flowing by a whole number per loop | 63 |
+| Wireframe terrain | nothing | periodic sine terrain along the direction of travel; one period forward per loop; a floating horizon hides the ridges | 64 |
+| Strange attractor | one long trajectory (4th-order Runge–Kutta) | evenly spaced comets advancing by one interval per loop, faded at both ends | 65 |
+| Parametric curves (harmonograph, Lissajous) | nothing | a phase makes one turn per loop | 66 |
+| Mesh gradient | nothing | colour points on Lissajous curves; scroll and pointer | 67 |
 
-Recalculer ce qui dépend de la taille (lignes de courant, fonds statiques) quand `k.w` ou `k.h` change, avec une clé `w + 'x' + h` : la fenêtre se redimensionne, l'image doit suivre.
+Recompute whatever depends on the size (streamlines, static backgrounds) when `k.w` or `k.h` changes, keyed on `w + 'x' + h`: the window gets resized, the image has to follow.
 
-## Pièges propres aux fonds
+## Pitfalls specific to backgrounds
 
-| Symptôme | Cause | Remède |
+| Symptom | Cause | Fix |
 |---|---|---|
-| Trame qui grouille en grain coloré | mélange de deux teintes éloignées absentes de la palette | interpoler une position sur un chemin de couleurs voisines |
-| Moiré ou anneaux qui « fourmillent » | réseau plus fin que 8 pixels de trame | période ≥ `H / 12`, créneaux adoucis plutôt que sinus tramés |
-| Bande nette au milieu d'un dégradé | dégradé qui passe exactement par une couleur de la palette sur une large zone | dégradé radial ou diagonal, ou ajouter une ondulation |
-| Texte illisible par endroits | sujet clair derrière le texte | décaler le sujet, baisser `intensity`, carte de texte à fond plein |
-| Valeur `NaN` ou index hors rampe | arrondi négatif infime (`-1e-14`) dans un calcul de couleur | borner avant `pow` et avant d'indexer une rampe (`Math.max(0, …)`) |
-| Page qui rame sur téléphone | calcul par pixel sur 640 × 360 | `pixelSize: 4`, `fps: 30`, précalculer dans `setup` |
+| Dither crawling in coloured grain | a mix of two distant hues missing from the palette | interpolate a position along a path of neighbouring colours |
+| Moiré or rings that "shimmer" | a grating finer than 8 dither pixels | period ≥ `H / 12`, softened square waves rather than dithered sines |
+| A sharp band in the middle of a gradient | a gradient passing exactly through a palette colour over a wide area | a radial or diagonal gradient, or add a ripple |
+| Text unreadable in places | a light subject behind the text | move the subject, lower `intensity`, a solid text card |
+| `NaN` value or index outside a ramp | a tiny negative rounding (`-1e-14`) in a colour computation | clamp before `pow` and before indexing a ramp (`Math.max(0, …)`) |
+| Page struggling on a phone | per-pixel work at 640 × 360 | `pixelSize: 4`, `fps: 30`, precompute in `setup` |

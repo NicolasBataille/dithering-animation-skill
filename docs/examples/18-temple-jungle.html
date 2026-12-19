@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Temple dans la jungle — diorama tramé</title>
+<title>Jungle temple — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Pyramide maya de la période classique, matin brumeux de la saison des pluies, vue d'en bas :
-// degrés envahis par la jungle, crête faîtière rouge, cascade, prêtre, singes, aras, lianes.
+// A Maya pyramid of the Classic period, a misty morning in the rainy season, seen from below:
+// tiers overgrown by jungle, a red roof comb, waterfall, priest, monkeys, macaws, vines.
 const K = Dither.kit, P = 24, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
 const C = { black: '#030a05', ink: '#0a1a0c', deep: '#142e14', moss: '#1f451c', green: '#2c5e25', leaf: '#3f7a2e', fern: '#5b9937', lime: '#86b842', pale: '#bad35e', cream: '#eef0a0',
   mud: '#6b5a3a', stone: '#968058', sand: '#c2b08a', blue: '#2b6f8c', red: '#e24a3b', gold: '#f2c037' };
@@ -52,7 +52,7 @@ function monkey() {
 }
 
 Dither.diorama({
-  title: 'Temple dans la jungle',
+  title: 'Jungle temple',
   palette: 'jungle',
   period: P,
   still: 10.6,
@@ -76,7 +76,7 @@ Dither.diorama({
       waves: [{ dir: [0.2, 1], amp: 0.06, len: 3, cycles: 8 }, { dir: [-0.6, 0.8], amp: 0.04, len: 2, cycles: 11 }] });
     k.add(pool.mesh);
 
-    // Pyramide à degrés, escalier, temple et crête faîtière rouge.
+    // Stepped pyramid, stair, temple and red roof comb.
     for (let i = 0; i < TIERS; i++) {
       const w = 20 - i * 2.9;
       still.add(K.cyl((w - 0.9) / Math.SQRT2, w / Math.SQRT2, TH, i % 2 ? C.stone : C.sand, { seg: 4, ry: Math.PI / 4, y: i * TH }));
@@ -98,7 +98,7 @@ Dither.diorama({
     still.add(K.tree.round({ x: 13.5, y: H(13.5, 8.5), z: 8.5, h: 10, r: 1.7, blobs: 4, seed: 41, colors: [C.green, C.leaf], trunk: C.mud }));
     for (const [x, z, r] of [[-1.5, 42, 2.6], [-4, 47, 2.2], [21, 37, 2.6], [24.5, 42, 2.2]]) still.add(K.blob(r, x > 0 ? C.moss : C.deep, { jitter: 0.4, squash: 0.6, seed: r * 9, x, y: H(x, z) + r * 0.3, z }));
 
-    // Jungle : géants, palmiers, fougères, falaise de la cascade, silhouettes lointaines dans la brume.
+    // Jungle: giant trees, palms, ferns, the waterfall cliff, distant silhouettes in the mist.
     const trees = [];
     for (let n = 0, tries = 0; n < 64 && tries < 1200; tries++) {
       const x = (R() - 0.5) * 120, z = -60 + R() * 82;
@@ -115,7 +115,7 @@ Dither.diorama({
     still.add(K.box(3, 13.6, 0.5, C.blue, { x: FALL[0] + 0.4, y: -0.4, z: FALL[1], ry: 0.15, cast: false }));
     k.add(K.bake(still));
 
-    // Cascade : traits d'eau instanciés qui tombent en accélérant, bouillons au pied.
+    // Waterfall: instanced streaks of water falling faster and faster, churning at the foot.
     const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 1.1, 0.2), K.mat('#ffffff', { flat: true }), 90);
     drops.castShadow = false;
     const seeds = [];
@@ -123,7 +123,7 @@ Dither.diorama({
     k.add(drops);
     const boil = [0, 1, 2, 3, 4].map((i) => k.add(K.blob(0.7, C.cream, { detail: 1, seed: i, x: FALL[0] + 1.6 + (i % 3) * 0.7, y: -0.2, z: FALL[1] + (i - 2) * 0.8, cast: false })));
 
-    // Petites vies : aras, singes, prêtre, lianes, brume, encens.
+    // Small lives: macaws, monkeys, priest, vines, mist, incense.
     const birds = [macaw(), macaw(), macaw()];
     birds.forEach((b) => k.add(b.group));
     const walker = monkey(), swinger = monkey(), swing = new THREE.Group(), rope = new THREE.Group();
@@ -157,7 +157,7 @@ Dither.diorama({
     s.pool.update(t); s.incense.update(t); s.fire.update(t, L);
     s.trees.forEach((tr, i) => K.sway(tr, t, L, 0.012, 2, i));
 
-    // Cascade.
+    // Waterfall.
     const m4 = new THREE.Matrix4();
     s.seeds.forEach(([a, b, c], i) => {
       const u = k.fract(8 * ph + a), x = FALL[0] + 0.3 + (b - 0.5) * 2.4 + u * u * 1.4, y = 13 - 13.4 * u * u, z = FALL[1] + (c - 0.5) * 1.4;
@@ -166,7 +166,7 @@ Dither.diorama({
     s.drops.instanceMatrix.needsUpdate = true;
     s.boil.forEach((b, i) => b.scale.set(1 + 0.35 * L.sin(t, 9 + i, i * 0.2), 0.5 + 0.3 * L.wave(t, 7 + i, i * 0.3), 1 + 0.3 * L.sin(t, 8 + i, i * 0.4)));
 
-    // Aras : tours autour du temple, battements puis vol plané.
+    // Macaws: laps round the temple, wingbeats then gliding.
     s.birds.forEach((b, i) => {
       const an = TAU * ((i === 2 ? 2 : 1) * ph + i / 3) * (i === 1 ? -1 : 1), r = 9 + i * 3;
       b.group.position.set(Math.cos(an) * r, TOP + 6 + i * 2 + L.sin(t, 3, i * 0.3), -1 + Math.sin(an) * r * 0.8);
@@ -174,7 +174,7 @@ Dither.diorama({
       b.flap(L.wave(t, 3, i * 0.21) > 0.4 ? L.saw(t, 28, i * 0.1) : 0.25);
     });
 
-    // Singes : l'un arpente un degré et s'arrête, l'autre se balance à sa liane.
+    // Monkeys: one paces a tier and stops, the other swings on its vine.
     const f = k.fract(ph + 0.15), go = f < 0.5 ? E(S(0.05, 0.45, f)) : 1 - E(S(0.55, 0.95, f)), h = f % 0.5;
     s.walker.group.position.set(7.65, 2 * TH, -6 + 12 * go);
     s.walker.group.rotation.y = -Math.PI / 2 + Math.PI * S(0.44, 0.56, f) + Math.PI * S(0.94, 1, f);
@@ -182,7 +182,7 @@ Dither.diorama({
     s.swing.rotation.z = 0.55 * L.sin(t, 3);
     s.swing.rotation.x = 0.15 * L.sin(t, 3, 0.25);
 
-    // Prêtre : monte les marches (0-40 %), prie bras levés devant l'autel, redescend.
+    // Priest: climbs the steps (0-40 %), prays with raised arms before the altar, comes back down.
     const p = s.priest;
     let u, turn = 0, walk = 0, pray = 0, q;
     if (ph < 0.4) { q = ph / 0.4; u = E(q); walk = q; }
@@ -195,7 +195,7 @@ Dither.diorama({
     if (pray) { p.parts.aL.rotation.z = p.parts.aR.rotation.z = 0; p.parts.aL.rotation.x = 2.6 * pray; p.parts.aR.rotation.x = -2.6 * pray; }
     else { p.parts.aL.rotation.x = p.parts.aR.rotation.x = 0; }
 
-    // Lianes et brume.
+    // Vines and mist.
     s.lianas.forEach((l, j) => l.segs.forEach((g, i) => { g.rotation.z = 0.12 * L.sin(t, 2 + (j % 3), -i * 0.09 + l.seed * 0.17); g.rotation.x = 0.06 * L.sin(t, 3, -i * 0.1 + j * 0.3); }));
     s.mist.forEach((m, i) => {
       const v = k.fract(ph + i * 0.25), d = (v - 0.5) * 60;

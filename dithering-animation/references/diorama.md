@@ -1,93 +1,93 @@
-# Composer un diorama vivant
+# Composing a living diorama
 
-Un diorama réussi se lit comme une maquette posée sur une table : un sujet net au centre, des bords flous, des couleurs franches, et partout de petites vies qui bougent doucement.
+A good diorama reads like a scale model on a table: a sharp subject in the middle, blurred edges, clean colours, and small signs of life moving gently everywhere.
 
-## 1. Le lieu en une phrase
+## 1. The place in one sentence
 
-Écrire d'abord : lieu, époque, échelle, saison, heure, humeur. « Port de pêche breton, années 1950, aube de printemps, brume calme. » Chaque choix suivant (palette, lumière, vies) doit servir cette phrase. Deux dioramas d'une même collection ne partagent jamais la même phrase.
+Write it first: place, period, scale, season, time of day, mood. "A Breton fishing harbour, 1950s, spring dawn, calm fog." Every later choice (palette, light, signs of life) should serve that sentence. No two dioramas in one collection share the same sentence.
 
-## 2. Caméra de maquette
+## 2. Scale-model camera
 
-- Perspective à longue focale (`fov` 20–28) vue de haut (`pitch` 34–45°) : l'œil d'un visiteur penché sur la maquette. Orthographique (`type: 'ortho'`, `height`) pour un rendu isométrique de jeu.
-- `sweep` de 5 à 9° : la caméra respire, ce qui suffit à rendre l'image vivante. Au-delà de 12°, le spectateur a le mal de mer.
-- Cadrer en vérifiant les projections : un point du monde projeté (`Vector3.project(camera)`) doit tomber entre 0,1 et 0,9 de l'écran. Le sujet principal vers le tiers haut ou le centre, le premier plan en bas.
-- Toujours un peu de « hors champ » : le terrain déborde du cadre, la mer continue au-delà (plan uni de la couleur de l'eau profonde, plus bas que les creux des vagues).
-- Vérifier sans navigateur : `node scripts/preview.mjs exemple.html --points "x,y,z;x,y,z" --at 6` donne la position à l'écran (0..1) de chaque point à l'instant 6 s.
+- Long-lens perspective (`fov` 20–28) seen from above (`pitch` 34–45°): the eye of a visitor leaning over the model. Orthographic (`type: 'ortho'`, `height`) for an isometric game view.
+- A `sweep` of 5 to 9°: the camera breathes, which is enough to make the image feel alive. Beyond 12°, the viewer gets seasick.
+- Frame by checking projections: a world point projected with `Vector3.project(camera)` should land between 0.1 and 0.9 of the screen. Main subject towards the upper third or the centre, foreground at the bottom.
+- Always leave some off-screen world: the terrain runs past the frame, the sea carries on beyond it (a flat plane in the deep-water colour, lower than the wave troughs).
+- Check without a browser: `node scripts/preview.mjs example.html --points "x,y,z;x,y,z" --at 6` gives the screen position (0..1) of each point at 6 s.
 
-### Archétypes de composition
+### Composition archetypes
 
-Dans une collection, la variété se joue d'abord sur la silhouette et la mise en page, avant le lieu ou la palette. Choisir un archétype par diorama et ne pas le répéter plus de deux ou trois fois.
+In a collection, variety comes first from the silhouette and the layout, before the place or the palette. Pick one archetype per diorama and don't use the same one more than two or three times.
 
-| Archétype | Mise en scène | Caméra indicative |
+| Archetype | Staging | Suggested camera |
 |---|---|---|
-| île | relief en bosse entouré d'eau, sujet au sommet | pitch 38–42, fov 24 |
-| île volante | rocher suspendu dont on voit le dessous, ciel tout autour, nuages en bas | pitch 18–28, `sky` |
-| socle | maquette sur un socle aux bords taillés (tranche de terrain en couches), fond uni | pitch 30–38, fond sombre |
-| plongée | vue presque verticale : motifs de toits, de glace, de champs ; ombres courtes | pitch 65–80 |
-| contre-plongée | caméra basse, le sujet monte vers le ciel | pitch 8–15, `target` haut, `sky` |
-| horizon | ciel dégradé sur le tiers haut, silhouettes sur l'horizon | pitch 12–22, `sky` |
-| rasante | au ras de l'eau ou du sol, la profondeur vient du brouillard | pitch 15–25, `fog` |
-| rue | perspective le long d'une rue ou d'un canal, façades des deux côtés | `yaw` dans l'axe de la rue, pitch 25–35 |
-| tour | sujet vertical : on plonge le long de la hauteur, le sol loin en bas | pitch 50–70, fov 28–34 |
-| coupe | bâtiment ou montagne coupé net, intérieur éclairé par des sources ponctuelles | pitch 15–30, face à la coupe |
-| sous-marin | pas de sol de référence, surface ondulante au-dessus, rais de lumière | brouillard `density`, pitch 10–25 |
-| vallée | fleuve ou fjord en diagonale qui fuit vers le fond, relief des deux côtés | pitch 25–35 |
-| diagonale | sujet linéaire (voie ferrée, rempart, quai) en diagonale du cadre | `yaw` 35–55 |
-| baie | baie en fer à cheval, la mer entre par un bord du cadre | pitch 35–45 |
-| sous-bois | caméra sous les arbres, troncs du premier plan qui encadrent | pitch 15–25, troncs proches |
-| tapis | motif qui remplit tout le cadre (terrasses, parcelles), sans horizon | pitch 45–60 |
-| cratère | cuvette, ombres dures, ciel noir | pitch 35–50, pas de brouillard |
-| falaise | paroi verticale face à la caméra, sujet accroché à la roche | pitch 5–20, `yaw` face à la paroi |
-| sommet | pic qui sort d'une mer de nuages | pitch 25–35, nuages bas |
-| iso | caméra orthographique, vue isométrique de jeu | `type: 'ortho'`, `height` |
+| island | a mound surrounded by water, subject on top | pitch 38–42, fov 24 |
+| floating island | a hanging rock seen from below, sky all around, clouds underneath | pitch 18–28, `sky` |
+| plinth | a model on a plinth with cut edges (a layered slice of ground), plain background | pitch 30–38, dark background |
+| overhead | a near-vertical view: patterns of roofs, ice or fields; short shadows | pitch 65–80 |
+| low angle | a low camera, the subject rising into the sky | pitch 8–15, high `target`, `sky` |
+| horizon | a gradient sky over the top third, silhouettes on the horizon | pitch 12–22, `sky` |
+| grazing | level with the water or the ground, depth comes from the fog | pitch 15–25, `fog` |
+| street | perspective along a street or canal, facades on both sides | `yaw` along the street, pitch 25–35 |
+| tower | a vertical subject: the eye drops down its height, the ground far below | pitch 50–70, fov 28–34 |
+| cutaway | a building or mountain cut clean, the inside lit by point lights | pitch 15–30, facing the cut |
+| underwater | no ground for reference, a rippling surface above, light shafts | fog `density`, pitch 10–25 |
+| valley | a river or fjord running diagonally into the distance, high ground on both sides | pitch 25–35 |
+| diagonal | a linear subject (railway, rampart, quay) across the diagonal of the frame | `yaw` 35–55 |
+| bay | a horseshoe bay, the sea coming in from one edge of the frame | pitch 35–45 |
+| undergrowth | a camera under the trees, foreground trunks framing the view | pitch 15–25, close trunks |
+| carpet | a pattern that fills the whole frame (terraces, plots), no horizon | pitch 45–60 |
+| crater | a bowl, hard shadows, black sky | pitch 35–50, no fog |
+| cliff | a vertical wall facing the camera, the subject clinging to the rock | pitch 5–20, `yaw` facing the wall |
+| summit | a peak rising out of a sea of clouds | pitch 25–35, low clouds |
+| iso | an orthographic camera, isometric game view | `type: 'ortho'`, `height` |
 
 ## 3. Tilt-shift
 
-- `tilt.focus` sur le sujet (0 = haut de l'écran). Bande nette `band` 0,13–0,18, transition `falloff` 0,22–0,28, `blur` 7–10 px CSS.
-- Le flou doit toucher le haut ET le bas : c'est lui qui donne l'échelle miniature. Sans sujet net, l'effet devient une image ratée.
+- `tilt.focus` on the subject (0 = top of the screen). Sharp band `band` 0.13–0.18, transition `falloff` 0.22–0.28, `blur` 7–10 CSS px.
+- The blur must reach the top AND the bottom: that is what gives the miniature scale. Without a sharp subject, the effect just looks like a failed picture.
 
-## 4. Lumière et profondeur
+## 4. Light and depth
 
-- Soleil rasant (`dir` y ≈ 0,6–1, x et z ≈ 0,5) pour des ombres longues qui détachent chaque objet. Ombres activées.
-- Hémisphère : ciel froid, sol chaud. Pour la nuit : hémisphère bas (0,3–0,6), soleil-lune bleu faible, sources ponctuelles chaudes (feux, fenêtres `lit`, lanternes) qui font tout le travail.
-- Profondeur : brouillard de la couleur du ciel ou de l'eau, choisi **dans la même famille de teinte** que ce qu'il recouvre (sinon la trame produit des gris boueux, voir `pitfalls.md`).
-- Contraste de valeurs : un sujet clair sur fond sombre ou l'inverse. Vérifier l'affiche en niveaux de gris.
+- A low sun (`dir` y ≈ 0.6–1, x and z ≈ 0.5) for long shadows that lift each object off the ground. Shadows on.
+- Hemisphere: cold sky, warm ground. At night: a low hemisphere (0.3–0.6), a faint blue moon-sun, and warm point lights (fires, `lit` windows, lanterns) doing all the work.
+- Depth: fog in the colour of the sky or the water, chosen **in the same hue family** as what it covers (otherwise the dither produces muddy greys, see `pitfalls.md`).
+- Value contrast: a light subject on a dark background or the reverse. Check the poster in greyscale.
 
-## 5. Couleurs
+## 5. Colours
 
-- Prendre les couleurs de la scène **dans la palette** (ou à mi-chemin entre deux couleurs voisines de la palette). La lumière module ; la trame mélange deux voisines.
-- Une couleur d'accent rare (rouge, or) pour guider l'œil : bornes, lanternes, voiles, toits.
-- Varier le sol par le bruit (`fbm2`) et la pente ; éviter les grands aplats uniformes.
+- Take the scene's colours **from the palette** (or halfway between two neighbouring palette colours). The light modulates; the dither mixes two neighbours.
+- A rare accent colour (red, gold) to lead the eye: posts, lanterns, sails, roofs.
+- Vary the ground with noise (`fbm2`) and slope; avoid large flat areas.
 
-## 6. Petites vies (au moins quatre, de natures différentes)
+## 6. Signs of life (at least four, of different kinds)
 
-| Famille | Exemples |
+| Kind | Examples |
 |---|---|
-| Éléments | vagues et écume, pluie, neige, brouillard qui passe, nuages, fumée, flammes, braises, feuilles |
-| Végétal | arbres qui ondulent (`sway`), herbes, fleurs qui s'ouvrent |
-| Animaux | chèvre qui broute, chien, chat sur un toit, mouettes, poissons, lucioles, papillons |
-| Humains | pèlerin, pêcheur, marchand, enfants, sentinelle, forgeron |
-| Machines | moulin, train, roue à aubes, ascenseur, grue, ballon, enseignes au néon |
-| Lumières | fenêtres qui s'allument, phare, lampions, néons, éclairs |
+| Elements | waves and foam, rain, snow, drifting fog, clouds, smoke, flames, embers, leaves |
+| Plants | swaying trees (`sway`), grass, flowers opening |
+| Animals | a grazing goat, a dog, a cat on a roof, gulls, fish, fireflies, butterflies |
+| People | pilgrim, fisherman, merchant, children, sentry, smith |
+| Machines | windmill, train, paddle wheel, lift, crane, balloon, neon signs |
+| Lights | windows coming on, lighthouse, paper lanterns, neon, lightning |
 
-- Chaque vie a son rythme (cycles entiers différents : 1, 2, 3, 5…), jamais tout synchronisé.
-- Le mouvement est doux : `ease.inOutSine`, pauses, accélérations. Un marcheur s'arrête, se retourne, repart. Une chèvre ralentit pour brouter.
-- Les pas suivent la distance parcourue (`pose(u * nombreDePas)` avec un nombre entier de pas par tour) : pas de glissade.
+- Each sign of life has its own pace (different whole cycles: 1, 2, 3, 5…), never all in sync.
+- Motion is gentle: `ease.inOutSine`, pauses, acceleration. A walker stops, turns round, sets off again. A goat slows down to graze.
+- Steps follow the distance covered (`pose(u * stepCount)` with a whole number of steps per lap): no sliding feet.
 
-## 7. Échelle et lisibilité
+## 7. Scale and legibility
 
-- À 2 px de trame et `distance` 60–90, un humain de 1,5 unité fait 6–10 pixels : c'est la bonne taille d'une vie « à découvrir ». Le sujet principal fait 20–40 % de la largeur.
-- Grouper les détails (un marché = étals serrés, pas d'éléments isolés partout).
-- Silhouettes reconnaissables : cyprès effilés, toits à deux pans, voiles triangulaires.
+- At a 2 px dither pixel and a `distance` of 60–90, a person 1.5 units tall is 6–10 pixels: the right size for a detail "to discover". The main subject takes 20–40 % of the width.
+- Group details (a market is tight stalls, not isolated items everywhere).
+- Recognisable silhouettes: slender cypresses, gable roofs, triangular sails.
 
 ## 8. Performance
 
-- `K.bake(groupe)` pour tout le décor statique ; `tufts` (instancié) pour herbes et fleurs.
-- Eau : `seg` × `seg` ≤ 30 000 sommets ; terrain ≤ 120 × 120.
-- Ombres : `light.sun.area` juste assez grand pour la scène.
+- `K.bake(group)` for all the static scenery; `tufts` (instanced) for grass and flowers.
+- Water: `seg` × `seg` ≤ 30,000 vertices; terrain ≤ 120 × 120.
+- Shadows: `light.sun.area` just large enough for the scene.
 
-## 9. Vérifier
+## 9. Check
 
-1. `node scripts/preview.mjs examples/xx.html` : affiche et planche sans navigateur (rendu 3D approché).
-2. Regarder l'affiche : sujet net ? couleurs propres ? vies visibles ? hors champ cohérent ?
-3. `node scripts/capture.mjs examples/xx.html --gif` dans un vrai navigateur : erreurs console, animation, images, GIF.
+1. `node scripts/preview.mjs examples/xx.html`: poster and contact sheet without a browser (approximate 3D render).
+2. Look at the poster: sharp subject? clean colours? visible signs of life? consistent off-screen world?
+3. `node scripts/capture.mjs examples/xx.html --gif` in a real browser: console errors, animation, frames, GIF.

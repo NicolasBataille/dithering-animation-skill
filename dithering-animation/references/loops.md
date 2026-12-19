@@ -1,35 +1,35 @@
-# Boucles parfaites
+# Perfect loops
 
-Une animation qui boucle sans raccord se rejoue à l'infini sans qu'on voie la couture. Règle unique : **tout ce qui bouge est une fonction de `t`, périodique sur `period`**.
+An animation that loops without a seam replays forever without the join showing. One rule: **everything that moves is a function of `t`, periodic over `period`**.
 
-## Les règles
+## The rules
 
-1. Jamais d'état accumulé (`x += vitesse * dt`) : calculer la position à partir de `t`. Le moteur peut sauter dans le temps (`seek`), la capture aussi.
-2. Fréquences en **nombres entiers de cycles par période** : `L.sin(t, 3)` revient exactement, `Math.sin(t * 2)` non.
-3. Le bruit boucle s'il est lu sur un cercle : `L.noise(t, seed, cycles)` ou `loopNoise(phase, seed)`.
-4. Un déplacement sur un circuit fermé : `u = L.saw(t, n)` puis `K.follow(obj, chemin, u)`. Sur un trajet ouvert : aller-retour (`L.pingpong`) ou sortie hors champ et retour par l'autre côté.
-5. Les cycles de marche : nombre entier de pas par tour (`Math.round(longueur / foulée)`).
-6. Les rotations : tourner d'un angle qui laisse la forme identique (une roue à 12 rayons de couleurs alternées : 2/12 de tour par période).
-7. Les défilements : décaler d'un multiple entier de la largeur du motif.
-8. Les tirages aléatoires se font dans `build`/`setup` avec `k.rng` (graine fixe), jamais dans `update`/`draw`.
+1. Never accumulate state (`x += speed * dt`): compute the position from `t`. The engine can jump in time (`seek`), and so can the capture.
+2. Frequencies in **whole numbers of cycles per period**: `L.sin(t, 3)` comes back exactly, `Math.sin(t * 2)` does not.
+3. Noise loops if it is read on a circle: `L.noise(t, seed, cycles)` or `loopNoise(phase, seed)`.
+4. Movement along a closed circuit: `u = L.saw(t, n)` then `K.follow(obj, path, u)`. On an open route: back-and-forth (`L.pingpong`), or leave the frame and come back from the other side.
+5. Walk cycles: a whole number of steps per lap (`Math.round(length / stride)`).
+6. Rotations: turn by an angle that leaves the shape identical (a wheel with 12 spokes in alternating colours: 2/12 of a turn per period).
+7. Scrolling: shift by a whole multiple of the pattern width.
+8. Random draws happen in `build`/`setup` with `k.rng` (fixed seed), never in `update`/`draw`.
 
-## Mouvement doux, jamais raide
+## Gentle motion, never stiff
 
-- Remplacer les rampes linéaires par `ease.inOutSine` ou `L.wave` (départ et arrivée à vitesse nulle).
-- Ajouter des pauses : un planning par tranches de phase (monter 0–40 %, prier 40–50 %, descendre 50–90 %, se retourner 90–100 %).
-- Vitesse variable sur un circuit : `u = ph + sin(2π·2·ph)·0,9/(2π·2)` ralentit deux fois par tour (la dérivée reste positive) ; mettre l'animation des pattes à l'échelle de la vitesse.
-- Superposer deux fréquences voisines (`L.sin(t, 3) + 0.4 * L.sin(t, 5)`) pour casser la régularité.
-- Les rythmes des différentes vies sont premiers entre eux (1, 2, 3, 5, 7) : l'œil ne voit jamais la boucle.
+- Replace linear ramps with `ease.inOutSine` or `L.wave` (start and end at zero speed).
+- Add pauses: a schedule by phase slices (climb 0–40 %, pray 40–50 %, walk down 50–90 %, turn round 90–100 %).
+- Varying speed on a circuit: `u = ph + sin(2π·2·ph)·0.9/(2π·2)` slows down twice per lap (the derivative stays positive); scale the leg animation with the speed.
+- Layer two close frequencies (`L.sin(t, 3) + 0.4 * L.sin(t, 5)`) to break the regularity.
+- The rhythms of the different signs of life are coprime (1, 2, 3, 5, 7): the eye never sees the loop.
 
-## Choisir la période
+## Choosing the period
 
-| Usage | Période |
+| Use | Period |
 |---|---|
-| fond de page, bannière | 8–16 s |
+| page background, banner | 8–16 s |
 | diorama | 16–30 s |
-| GIF à partager | 4–8 s (moins d'images) |
+| GIF to share | 4–8 s (fewer frames) |
 
-## Vérifier
+## Check
 
-- `t = 0` et `t = period` donnent exactement la même image (test automatique : `node --test tests/`).
-- Mouvement entre deux instants : `scripts/preview.mjs` et `scripts/capture.mjs` le mesurent.
+- `t = 0` and `t = period` give exactly the same image (automatic test: `node --test tests/`).
+- Motion between two instants: `scripts/preview.mjs` and `scripts/capture.mjs` measure it.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the GitHub Pages site into docs/ (served from the main branch, no workflow):
 // the skill's gallery (index.html), the engine, the examples and the social card.
-// The gallery thumbnails live in docs/captures/ (made by tools/readme-media.mjs) and are kept.
+// The gallery previews live in docs/captures/ (made by tools/gallery-loops.mjs) and are kept.
 // Only the gallery's <head> is changed (title, description, Open Graph, Twitter).
 //
 //   node tools/build-site.mjs            rebuild docs/
@@ -79,7 +79,7 @@ function files(dir, base = dir, out = []) {
   return out;
 }
 
-/** Differences between docs/ and a fresh build, plus missing thumbnails. Empty when in sync. */
+/** Differences between docs/ and a fresh build, plus missing previews. Empty when in sync. */
 export function check(docs = DOCS) {
   const fresh = build(fs.mkdtempSync(path.join(os.tmpdir(), 'site-')));
   try {
@@ -91,7 +91,11 @@ export function check(docs = DOCS) {
       else if (!b.includes(f)) diffs.push('stale in docs/: ' + f);
       else if (!fs.readFileSync(path.join(docs, f)).equals(fs.readFileSync(path.join(fresh, f)))) diffs.push('out of date: docs/' + f);
     }
-    for (const e of catalog()) if (!fs.existsSync(path.join(docs, KEEP, e.id + '.png'))) diffs.push(`missing thumbnail: docs/${KEEP}/${e.id}.png`);
+    for (const e of catalog()) {
+      for (const ext of ['.png', '.webp']) {
+        if (!fs.existsSync(path.join(docs, KEEP, e.id + ext))) diffs.push(`missing preview: docs/${KEEP}/${e.id}${ext}`);
+      }
+    }
     return diffs;
   } finally {
     fs.rmSync(fresh, { recursive: true, force: true });

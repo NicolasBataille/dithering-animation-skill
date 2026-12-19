@@ -1,4 +1,4 @@
-// Compile des shaders GLSL avec l'OpenGL de macOS (contexte hors écran, logiciel si besoin).
+// Compiles GLSL shaders with macOS OpenGL (offscreen context, software if needed).
 #define GL_SILENCE_DEPRECATION
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
   printf("GL %s | GLSL %s | %s\n", glGetString(GL_VERSION), glGetString(GL_SHADING_LANGUAGE_VERSION), glGetString(GL_RENDERER));
   int bad = 0;
   for (int i = 1; i < argc; i++) {
-    char *src = slurp(argv[i]); if (!src) { fprintf(stderr, "lecture %s\n", argv[i]); return 2; }
+    char *src = slurp(argv[i]); if (!src) { fprintf(stderr, "cannot read %s\n", argv[i]); return 2; }
     GLenum type = strstr(argv[i], ".vert") ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER;
     GLuint s = glCreateShader(type); const char *p = src; glShaderSource(s, 1, &p, NULL); glCompileShader(s);
     GLint ok = 0; glGetShaderiv(s, GL_COMPILE_STATUS, &ok);

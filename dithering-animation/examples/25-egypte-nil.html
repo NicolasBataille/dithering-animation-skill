@@ -1,22 +1,22 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Les rives du Nil — diorama tramé</title>
+<title>Banks of the Nile — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Les rives du Nil sous l'Ancien Empire, saison de la crue, fin de journée, humeur solennelle :
-// le fleuve gonflé déborde dans les bassins des champs, felouques qui descendent et remontent,
-// un bac qui traverse, palmeraies qui ondulent, village de briques crues, et sur le plateau du
-// désert une pyramide en chantier où les équipes hissent les blocs par la rampe. Au premier plan :
-// chadouf qui puise, buffles dans l'eau, ibis qui pêchent, vol d'ibis dans le ciel.
+// The banks of the Nile in the Old Kingdom, the flood season, end of the day, a solemn mood:
+// the swollen river spills into the field basins, feluccas sail down and up the river,
+// a ferry crosses, palm groves sway, a mud-brick village, and on the desert plateau
+// a pyramid under construction where gangs haul blocks up the ramp. In the foreground:
+// a shadoof drawing water, buffalo in the water, ibises fishing, a flight of ibises in the sky.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
-// Palette « nil » : chaque couleur de la scène vient d'ici.
+// "Nile" palette: every colour in the scene comes from it.
 const C = {
   ink: '#160c06', umber: '#33200f', brown: '#5a3a1a', ochre: '#875a26', tan: '#b58038', sand: '#d9a954', pale: '#efcd85', cream: '#fbecc2',
   teal: '#2a6f8f', nile: '#4aa3bf', foam: '#9fd6de', dgreen: '#2f5a2a', green: '#5a8a3a', red: '#9c2f24', indigo: '#2a2560', linen: '#e8e0d0',
@@ -30,7 +30,7 @@ function nileZ(x) {
   }
   return NILE[NILE.length - 1][1];
 }
-// Bassins d'inondation (x0, x1, z0, z1) et rigole du chadouf vers le bassin du premier plan.
+// Flood basins (x0, x1, z0, z1) and the shadoof's channel to the foreground basin.
 const BASINS = [[-36, -21, -13, -8.5], [9, 22, -20, -14], [-28, -15, 15.5, 21]];
 function rect(x, z, b, soft) { return sm(b[0] - soft, b[0] + soft, x) * sm(b[1] + soft, b[1] - soft, x) * sm(b[2] - soft, b[2] + soft, z) * sm(b[3] + soft, b[3] - soft, z); }
 function segDist(x, z, a, b) {
@@ -63,7 +63,7 @@ function groundColor(x, y, z, slope) {
   return v < 0.4 ? C.green : v < 0.62 ? C.dgreen : v < 0.82 ? C.tan : C.ochre;
 }
 
-// Ibis sacré qui pêche : corps blanc, cou et bec noirs ; neck.rotation.z < 0 plonge la tête.
+// Sacred ibis fishing: white body, black neck and bill; neck.rotation.z < 0 dips the head.
 function ibis(x, z, ry) {
   const g = new THREE.Group();
   const body = K.blob(0.36, C.linen, { squash: 0.75, y: 1.0 });
@@ -85,8 +85,8 @@ function ibis(x, z, ry) {
 }
 
 Dither.diorama({
-  title: 'Les rives du Nil',
-  palette: 'nil',
+  title: 'Banks of the Nile',
+  palette: 'nile',
   period: P,
   still: 9,
   sky: { top: C.teal, horizon: C.cream, bottom: C.pale },
@@ -103,13 +103,13 @@ Dither.diorama({
       depthAt: (x, z) => -H(x, z), deep: C.teal, mid: C.teal, shallow: C.nile, spray: C.foam, foam: C.linen,
       waves: [{ dir: [1, 0.15], amp: 0.06, len: 4, cycles: 6 }, { dir: [0.4, 1], amp: 0.04, len: 2.2, cycles: 9 }], foamDepth: 0.35, swashCycles: 4,
     });
-    nile.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true });   // eau non éclairée : elle reste bleue sous le soleil doré
+    nile.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true });   // unlit water: stays blue under the golden sun
     k.add(nile.mesh);
 
-    // Papyrus et roseaux le long des berges.
+    // Papyrus and reeds along the banks.
     k.add(K.tufts({ count: 520, area: [130, 46], x: 0, z: 2, where: (x, z) => { const a = Math.abs(z - nileZ(x)); return a > 6.8 && a < 8.6 && Math.abs(x + 11) > 3 && Dither.fbm2(x * 0.15, z * 0.15, 2, 3) > 0.45; }, heightAt: H, colors: [C.dgreen, C.green, C.dgreen], r: 0.16, h: 1.1, seed: 21 }));
 
-    // Palmeraies : bosquet dense sur la rive lointaine, rangée clairsemée sur la rive proche.
+    // Palm groves: a dense grove on the far bank, a sparse row on the near bank.
     const palms = [];
     const okPalm = (x, z) => !BASINS.some((b) => rect(x, z, b, 1.6) > 0.05) && !(x > -10 && x < 7 && z < -17 && z > -26) && Math.abs(z - nileZ(x)) > 9.5;
     for (let i = 0; i < 90 && palms.length < 34; i++) {
@@ -120,7 +120,7 @@ Dither.diorama({
       palms.push(p.userData.crown);
     }
 
-    // Village de briques crues sur la rive lointaine, four à pain qui fume.
+    // Mud-brick village on the far bank, a bread oven smoking.
     for (let i = 0; i < 7; i++) {
       const x = -8 + (i % 4) * 3.9 + R() * 0.6, z = -19 - Math.floor(i / 4) * 4 - R() * 0.8;
       still.add(K.house({ w: 2.6 + R() * 1.4, d: 2.6 + R(), h: 1.8 + R() * 0.9, roof: 'flat', wall: [C.tan, C.sand, C.pale][i % 3], roofColor: C.ochre, dark: C.umber, windows: 1, x, y: H(x, z), z, ry: (R() - 0.5) * 0.3 }));
@@ -128,7 +128,7 @@ Dither.diorama({
     const oven = K.smoke({ x: -2.5, y: H(-2.5, -22) + 1.2, z: -22, period: P, cycles: 3, count: 7, rise: 4.5, drift: [-2, 0.3], size: 0.45, color: C.linen, opacity: 0.5 });
     k.add(oven.group);
 
-    // Pyramide en chantier : parement de calcaire blanc, cœur à gradins, rampe de briques, blocs en attente.
+    // Pyramid under construction: white limestone casing, stepped core, brick ramp, blocks waiting.
     const base = H(PYR[0], PYR[1]) - 0.4, half = 11.5, fullH = 15, cutH = 9.6, topHalf = half * (1 - cutH / fullH);
     still.add(K.cyl(topHalf * Math.SQRT2, half * Math.SQRT2, cutH, C.cream, { seg: 4, ry: Math.PI / 4, x: PYR[0], y: base, z: PYR[1] }));
     still.add(K.box(topHalf * 1.7, 1.2, topHalf * 1.7, C.tan, { x: PYR[0], y: base + cutH, z: PYR[1] }));
@@ -143,7 +143,7 @@ Dither.diorama({
     const capstone = K.cone(1.2, 1.4, null, { material: K.glow(C.pale, 1.15), seg: 4, ry: Math.PI / 4, x: rampX + 4, y: H(rampX + 4, footZ + 1) + 0.25, z: footZ + 1 });
     still.add(capstone);
     still.add(K.box(2.4, 0.25, 1.5, C.brown, { x: rampX + 4, y: H(rampX + 4, footZ + 1), z: footZ + 1 }));
-    // Équipes qui halent un bloc sur un traîneau : un flot continu qui monte la rampe.
+    // Gangs hauling a block on a sledge: a steady stream climbing the ramp.
     const teams = [];
     for (let i = 0; i < 3; i++) {
       const g = new THREE.Group(), haulers = [];
@@ -160,7 +160,7 @@ Dither.diorama({
       teams.push({ g, haulers });
     }
 
-    // Felouques : deux qui descendent ou remontent le fleuve, un bac qui traverse.
+    // Feluccas: two sailing down or up the river, a ferry crossing.
     const boat = (i, sail) => {
       const b = K.boat({ len: 5.6, width: 1.7, hull: C.brown, deck: C.tan, stripe: C.red, sailColor: sail, mastColor: C.umber, mast: 5.6, trim: i === 2 ? -1.2 : 0.5 });
       b.rotation.order = 'YXZ';
@@ -172,7 +172,7 @@ Dither.diorama({
     const ferry = boat(2, C.linen);
     const ferryPath = K.path([[19, nileZ(19) + 5], [18, nileZ(18)], [19, nileZ(19) - 5]], false);
 
-    // Chadouf : deux montants, balancier à contrepoids, seau au bout d'une corde ; un paysan le manœuvre.
+    // Shadoof: two uprights, a counterweighted beam, a bucket on a rope; a farmer works it.
     const SH = [-10.5, 13.4], shY = H(SH[0], SH[1]);
     const shadoof = new THREE.Group();
     shadoof.position.set(SH[0], shY, SH[1]);
@@ -197,7 +197,7 @@ Dither.diorama({
     for (let i = 0; i < 6; i++) splash.add(K.box(0.14, 0.3, 0.14, null, { material: K.glow(C.foam, 1.1), center: true, x: (i % 3 - 1) * 0.18, y: -0.15 * Math.floor(i / 3), cast: false }));
     k.add(splash);
 
-    // Buffles : l'un se baigne et boit, l'autre longe la berge avec un enfant bouvier.
+    // Buffalo: one bathes and drinks, the other walks along the bank with a boy herding it.
     const buffalo = K.quadruped({ size: 1.6, color: C.umber, color2: C.ink, legs: C.ink, horns: C.linen, long: 1.3, legH: 0.5, x: -18.5, y: -0.75, z: 10.2 });
     buffalo.group.rotation.y = 1.9;
     k.add(buffalo.group);
@@ -209,7 +209,7 @@ Dither.diorama({
     k.add(boy.group);
     const herdPath = K.path([[14, 16.2], [22, 17], [31, 16]], false);
 
-    // Ibis qui pêchent au bord de l'eau, vol d'ibis qui traverse le ciel.
+    // Ibises fishing at the water's edge, a flight of ibises crossing the sky.
     const waders = [ibis(2.5, 11.7, 0.4), ibis(5.4, 12.0, -2.4), ibis(27, 9.4, 2.9)];
     waders.forEach((w) => k.add(w.group));
     const flock = [];
@@ -220,7 +220,7 @@ Dither.diorama({
       flock.push(b);
     }
 
-    // Paysans qui piochent dans les champs de la rive lointaine.
+    // Farmers hoeing in the fields on the far bank.
     const hoers = [[31, -15, 2.6], [37, -17.5, -0.3]].map(([x, z, ry]) => {
       const f = K.figure({ h: 1.7, body: C.linen, skin: C.brown, legs: C.brown, arms: C.brown, x, y: H(x, z), z });
       f.group.rotation.y = ry;
@@ -240,7 +240,7 @@ Dither.diorama({
     s.oven.update(t);
     s.palms.forEach((c, i) => K.sway(c, t, L, 0.05, 2, i));
 
-    // Rampe : chaque équipe monte du pied au sommet ; apparaît et disparaît en fondu d'échelle.
+    // Ramp: each gang climbs from the foot to the top; appears and disappears with a scale fade.
     s.teams.forEach((tm, i) => {
       const u = k.fract(ph + (i + 0.5) / 3), z = s.footZ - s.run * u;
       const rampY = (zz) => s.base + s.rise * Math.min(1, Math.max(0, (s.footZ - zz) / s.run));
@@ -255,7 +255,7 @@ Dither.diorama({
       });
     });
 
-    // Felouques : glissent le long du fleuve (le retour se fait hors champ), roulis léger.
+    // Feluccas: glide along the river (the return trip happens out of frame), light roll.
     s.boats.forEach((o, i) => {
       const u = k.fract(ph + o.off), a = o.path.at(u);
       o.b.position.set(a.p.x, s.nile.heightAt(a.p.x, a.p.z, t) - 0.05, a.p.z);
@@ -265,7 +265,7 @@ Dither.diorama({
     s.ferry.position.set(fa.p.x, s.nile.heightAt(fa.p.x, fa.p.z, t) - 0.05, fa.p.z);
     s.ferry.rotation.set(0.04 * L.sin(t, 3, 0.7), fa.yaw + Math.PI * (sm2(0.44, 0.56, ph) + sm2(0.92, 1, ph)), 0);
 
-    // Chadouf : le seau plonge, remonte, se vide dans la rigole (deux puisages par boucle).
+    // Shadoof: the bucket dips, rises, empties into the channel (two draws per loop).
     const cyc = k.fract(ph * 2 + 0.1), dip = cyc < 0.45 ? E(cyc / 0.45) : 1 - E((cyc - 0.45) / 0.55);
     s.beam.rotation.z = 0.45 - 0.87 * dip;
     s.hang.rotation.z = -s.beam.rotation.z;
@@ -277,7 +277,7 @@ Dither.diorama({
     s.splash.position.copy(bucket);
     s.splash.scale.set(1, 0.001 + pour * (1 + 0.3 * L.noise(t, 4, 30)), 1);
 
-    // Buffles et bouvier, ibis qui pêchent, vol d'ibis.
+    // Buffalo and herder, ibises fishing, flight of ibises.
     s.buffalo.graze(0.5 + 0.5 * L.wave(t, 3));
     s.buffalo.parts.tail.rotation.z = 0.6 + 0.4 * L.sin(t, 5);
     const hq = L.pingpong(t, 1), turn = Math.PI * (sm2(0.44, 0.56, ph) + sm2(0.92, 1, ph));
@@ -301,7 +301,7 @@ Dither.diorama({
       b.flap(ph * 18 + i * 0.13);
     });
 
-    // Paysans : la houe monte et retombe.
+    // Farmers: the hoe rises and falls.
     s.hoers.forEach((f, i) => {
       const c3 = k.fract(ph * 6 + i * 0.5), hit = c3 < 0.6 ? E(c3 / 0.6) : 1 - E((c3 - 0.6) / 0.4);
       f.parts.aL.rotation.z = 0.4 + 2.2 * hit; f.parts.aR.rotation.z = 0.4 + 2.2 * hit;

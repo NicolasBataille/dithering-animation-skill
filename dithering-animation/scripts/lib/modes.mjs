@@ -1,8 +1,8 @@
-// Émulation CPU des rendus GPU du moteur pour les aperçus sans navigateur : HALFTONE, CRT,
-// BRAILLE, BLOCS, ASCII. Mêmes tailles que la page (Dither.layoutFor) et mêmes formules que les
-// shaders (FRAG_HALFTONE, FRAG_BLOOM + FRAG_CRT, FRAG_BRAILLE, FRAG_BLOCKS, FRAG_ASCII), aux
-// approximations près : moyenne de blocs au lieu des mipmaps, grain et scintillement en double
-// précision. La référence reste la capture dans un vrai navigateur.
+// CPU emulation of the engine's GPU render modes, for previews without a browser: HALFTONE, CRT,
+// BRAILLE, BLOCKS, ASCII. Same sizes as the page (Dither.layoutFor) and same formulas as the
+// shaders (FRAG_HALFTONE, FRAG_BLOOM + FRAG_CRT, FRAG_BRAILLE, FRAG_BLOCKS, FRAG_ASCII), with
+// a few approximations: block averages instead of mipmaps, grain and flicker in double
+// precision. The reference is still the capture in a real browser.
 import { loadEngine } from './engine.mjs';
 
 const s2l = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -14,7 +14,7 @@ const luma = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const CHROMA = 1.6;
 const ASCII_RAMP = ' .-:+=o*%&@#', ASCII_DIR = '-/|\\';
 
-/** grade() des shaders : linéaire -> linéaire étalonné. */
+/** The shaders' grade(): linear -> graded linear. */
 function makeGrade(o, softClip) {
   const ex = o.exposure == null ? 1 : o.exposure, con = o.contrast == null ? 1 : o.contrast, sat = o.saturation == null ? 1 : o.saturation;
   const sc = (x) => (x < 0.8 ? x : 0.8 + 0.2 * (1 - Math.exp(-(x - 0.8) / 0.2)));
@@ -29,7 +29,7 @@ function makeGrade(o, softClip) {
   };
 }
 
-/** palQuant() : couleur de palette la plus proche (OKLab, chroma pondérée), en sRGB 0..1. */
+/** palQuant(): nearest palette colour (OKLab, weighted chroma), in sRGB 0..1. */
 function makeQuant(D, P) {
   const lab = P.lab.map((l) => [l[0], l[1] * CHROMA, l[2] * CHROMA]);
   return (r, g, b) => {
@@ -44,7 +44,7 @@ function makeQuant(D, P) {
   };
 }
 
-/** Lecteur d'une image RVB (haut -> bas) avec bord étiré : pixel exact ou bilinéaire. */
+/** Reader for an RGB image (top -> bottom) with clamped edges: exact pixel or bilinear. */
 function sampler(img, w, h) {
   const at = (x, y) => (Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 3;
   return {
@@ -71,7 +71,7 @@ function halftone(src, sw, sh, L, ctx) {
     let v = cache[ch].get(key);
     if (v !== undefined) return v;
     const a = ANG[ch], cxu = (ix + 0.5) * cell, cyu = (iy + 0.5) * cell;
-    // rot2(cc * cell, -a) - shift, en coordonnées GL (y vers le haut)
+    // rot2(cc * cell, -a) - shift, in GL coordinates (y up)
     const fx = Math.cos(-a) * cxu - Math.sin(-a) * cyu - SH[ch][0], fy = Math.sin(-a) * cxu + Math.cos(-a) * cyu - SH[ch][1];
     const u = c01(fx / W), vv = c01(fy / H);
     const s = S.bilinear(u * sw - 0.5, (1 - vv) * sh - 0.5);
@@ -104,12 +104,12 @@ function halftone(src, sw, sh, L, ctx) {
   return out;
 }
 
-/** CRT : image déjà tramée (octets RGBA, dw×dh), halo à mi-résolution, faisceau, masque, courbure. */
+/** CRT: already dithered image (RGBA bytes, dw×dh), half-resolution glow, beam, mask, curvature. */
 function crt(dith, dw, dh, L, ctx) {
   const W = L.outW, H = L.outH, triad = L.triad || 1, out = new Uint8Array(W * H * 4);
   const lin = new Float32Array(dw * dh * 3);
   for (let i = 0; i < dw * dh; i++) { lin[i * 3] = s2l(dith[i * 4] / 255); lin[i * 3 + 1] = s2l(dith[i * 4 + 1] / 255); lin[i * 3 + 2] = s2l(dith[i * 4 + 2] / 255); }
-  // texel(x, y) des shaders : y compté depuis le bas.
+  // the shaders' texel(x, y): y counted from the bottom.
   const tex = (x, y) => { const xx = Math.min(dw - 1, Math.max(0, x)), yy = dh - 1 - Math.min(dh - 1, Math.max(0, y)); return (yy * dw + xx) * 3; };
   const bw = Math.max(1, L.srcW >> 1), bh = Math.max(1, L.srcH >> 1), bloom = new Float32Array(bw * bh * 3);
   for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
@@ -230,13 +230,13 @@ function ascii(src, sw, sh, L, ctx) {
 }
 
 /**
- * Rendu non tramé d'une image source.
+ * Non-dither render of a source image.
  * @param {'halftone'|'crt'|'braille'|'blocks'|'ascii'} mode
  * @param {object} o
- * @param {Float32Array} o.lin image source linéaire (RVB, haut -> bas) de L.srcW × L.srcH
- * @param {object} o.L géométrie du rendu (Dither.layoutFor)
- * @param {Uint8Array} [o.dithered] CRT : image déjà tramée (RGBA) ; sinon tramée ici
- * @param {number} [o.dw] @param {number} [o.dh] taille de o.dithered
+ * @param {Float32Array} o.lin linear source image (RGB, top -> bottom) of L.srcW × L.srcH
+ * @param {object} o.L render geometry (Dither.layoutFor)
+ * @param {Uint8Array} [o.dithered] CRT: already dithered image (RGBA); otherwise dithered here
+ * @param {number} [o.dw] @param {number} [o.dh] size of o.dithered
  * @returns {{w:number,h:number,rgba:Uint8Array}}
  */
 export function emulateMode(mode, o) {
@@ -259,11 +259,11 @@ export function emulateMode(mode, o) {
       dw = sw; dh = sh;
     }
     rgba = crt(dith, dw, dh, L, ctx);
-  } else throw new Error('rendu non émulé : ' + mode);
+  } else throw new Error('render mode not emulated: ' + mode);
   return { w: L.outW, h: L.outH, rgba };
 }
 
-/** Image sRGB 0..1 (raster 2D) -> image linéaire réduite par moyenne de blocs (≈ mipmaps). */
+/** sRGB 0..1 image (2D raster) -> linear image reduced by block averaging (≈ mipmaps). */
 export function downsampleLinear(buf, w, h, W, H) {
   const out = new Float32Array(W * H * 3);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

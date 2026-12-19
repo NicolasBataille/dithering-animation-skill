@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Champ de flux — fond tramé abstrait</title>
+<title>Flow field — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Champ de flux : un champ d'angles en bruit fractal, des lignes de courant régulièrement espacées
-// (graines sur grille, arrêt quand une ligne frôle sa voisine), tracées au crayon gris sur papier.
-// De l'encre glisse le long des lignes : chaque goutte parcourt sa ligne une fois par boucle et
-// s'efface aux deux bouts (raccord invisible). Le pointeur fait foncer l'encre autour de lui. 24 s.
+// Flow field: a field of angles in fractal noise, evenly spaced streamlines
+// (seeds on a grid, a line stops when it comes too close to its neighbour), drawn in grey pencil on paper.
+// Ink slides along the lines: each drop travels its line once per loop and
+// fades at both ends (no visible seam). The pointer darkens the ink around it. 24 s.
 const P = 24;
 const SEP = 0.034, STEP = 0.0035, MAXN = 420, TAIL = 26;
 
 Dither.pixels({
-  title: 'Champ de flux',
-  palette: 'brume',
+  title: 'Flow field',
+  palette: 'mist',
   period: P,
   still: 7,
   pixelSize: 3,
@@ -51,7 +51,7 @@ Dither.pixels({
   },
 });
 
-/** Point anticrénelé sur deux pixels voisins (le tracé reste fin et continu, sans flou). */
+/** Anti-aliased dot over two neighbouring pixels (the line stays thin and continuous, with no blur). */
 function plot(B, W, H, x, y, c, a) {
   const xi = Math.floor(x), yi = Math.floor(y);
   if (xi < 0 || yi < 0 || xi >= W || yi >= H) return;
@@ -59,7 +59,7 @@ function plot(B, W, H, x, y, c, a) {
   B[i] += (c[0] - B[i]) * a; B[i + 1] += (c[1] - B[i + 1]) * a; B[i + 2] += (c[2] - B[i + 2]) * a;
 }
 
-/** Lignes de courant régulièrement espacées pour cette taille d'image, puis fond fixe (papier + crayon). */
+/** Evenly spaced streamlines for this image size, then the fixed background (paper + pencil). */
 function build(s, k, W, H) {
   const ar = W / H, R = Dither.rng(11);
   const angle = (u, v) => k.TAU * 1.7 * k.fbm2(u * 1.15 + 3.1, v * 1.15 + 7.4, 3, 5) + 0.6 * Math.sin(v * 2.3 + u * 0.7);
@@ -100,7 +100,7 @@ function build(s, k, W, H) {
     }
     lines.push(pts);
   }
-  // Fond : papier en léger dégradé, lignes au crayon (plus marquées au centre de chaque ligne).
+  // Background: paper in a light gradient, pencil lines (darker towards the middle of each line).
   const base = new Float32Array(W * H * 3);
   for (let y = 0; y < H; y++) {
     const f = y / H;

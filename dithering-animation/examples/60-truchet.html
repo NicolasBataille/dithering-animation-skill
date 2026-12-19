@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pavage de Truchet — fond tramé abstrait</title>
+<title>Truchet tiles — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Pavage de Truchet à quarts de cercle, à l'encre sépia sur papier. Deux vagues traversent le
-// pavage par boucle, chacune depuis son coin : chaque tuile pivote d'un quart de tour, en douceur,
-// au passage de la vague, et les chemins se renouent autrement. Deux quarts de tour = un demi-tour,
-// et la tuile est symétrique par demi-tour : la boucle se referme exactement. Le pointeur teinte de
-// rouille les tuiles qu'il survole. 20 s.
+// Quarter-circle Truchet tiling, in sepia ink on paper. Two waves cross the
+// tiling per loop, each from its own corner: every tile turns a quarter turn, smoothly,
+// as the wave passes, and the paths join up differently. Two quarter turns = a half turn,
+// and the tile is symmetric under a half turn: the loop closes exactly. The pointer tints
+// the tiles it passes over with rust. 20 s.
 const P = 20, TURN = 0.13;
 
 Dither.pixels({
-  title: 'Truchet',
-  palette: 'vapeur',
+  title: 'Truchet tiles',
+  palette: 'steam',
   period: P,
   still: 9.8,
   pixelSize: 4,
@@ -32,7 +32,7 @@ Dither.pixels({
     const T = Math.max(12, Math.round(H / 7)), half = T / 2, wid = T * 0.17, cols = Math.ceil(W / T) + 1, rows = Math.ceil(H / T) + 1;
     const ox = Math.floor((W - cols * T) / 2), oy = Math.floor((H - rows * T) / 2);
     const px = k.pointer.x * W, py = k.pointer.y * H, near = k.pointer.active;
-    // Angle de chaque tuile à cet instant (quart de tour par vague, adouci).
+    // Angle of each tile at this instant (a quarter turn per wave, eased).
     const ang = new Float32Array(cols * rows), act = new Float32Array(cols * rows);
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const base = Dither.hash2(i, j, 3) < 0.5 ? 0 : 1;
@@ -45,7 +45,7 @@ Dither.pixels({
       const i = Math.floor((x - ox) / T), j = Math.floor((y - oy) / T), id = j * cols + i;
       const lx = x - ox - i * T - half + 0.5, ly = y - oy - j * T - half + 0.5;
       const a = ang[id], ca = Math.cos(a), sa = Math.sin(a), u = lx * ca + ly * sa, v = -lx * sa + ly * ca;
-      // Distance aux deux arcs (coins opposés), puis l'ombre portée décalée d'un pixel.
+      // Distance to the two arcs (opposite corners), then the drop shadow offset by one pixel.
       const arc = (uu, vv) => Math.min(Math.abs(Math.hypot(uu + half, vv + half) - half), Math.abs(Math.hypot(uu - half, vv - half) - half));
       const d = arc(u, v), ds = arc(u - 1.5 * ca - 1.5 * sa, v + 1.5 * sa - 1.5 * ca);
       const o = (y * W + x) * 3, pf = 0.5 * (y / H) + 0.25 * (x / W);

@@ -1,5 +1,5 @@
-// Encodeur GIF89a animé, sans dépendance. Palette globale exacte si les images ont ≤ 256
-// couleurs (cas des trames à palette) ; sinon quantification par popularité (sorties CRT, halftone).
+// Animated GIF89a encoder, no dependencies. Exact global palette if the frames have ≤ 256
+// colours (the case for palette dithers); otherwise popularity quantisation (CRT, halftone outputs).
 
 function buildPalette(frames) {
   const exact = new Map();
@@ -18,7 +18,7 @@ function buildPalette(frames) {
     const colors = [...exact.keys()];
     return { colors, index: (key) => exact.get(key) };
   }
-  // Popularité sur 15 bits puis plus proche voisin mis en cache.
+  // 15-bit popularity, then a cached nearest neighbour.
   const hist = new Map();
   for (const f of frames) for (let i = 0; i < f.length; i += 4) {
     const k5 = ((f[i] >> 3) << 10) | ((f[i + 1] >> 3) << 5) | (f[i + 2] >> 3);
@@ -45,7 +45,7 @@ function buildPalette(frames) {
   return { colors: top, index };
 }
 
-// LZW du GIF, calqué sur omggif (encodeur éprouvé).
+// GIF LZW, modelled on omggif (a proven encoder).
 function lzw(indices, minCodeSize) {
   const out = [];
   const clear = 1 << minCodeSize, eoi = clear + 1;
@@ -83,22 +83,22 @@ function lzw(indices, minCodeSize) {
 }
 
 /**
- * GIF89a animé. Par défaut, chaque image après la première ne code que le rectangle qui a changé,
- * les pixels inchangés y étant transparents : une scène dont seule une partie bouge pèse peu.
+ * Animated GIF89a. By default each frame after the first only encodes the rectangle that changed,
+ * with unchanged pixels left transparent: a scene where only part moves stays light.
  * @param {number} w
  * @param {number} h
- * @param {Array<Uint8Array>} frames RGBA de w*h*4 octets chacun
- * @param {{delay?: number, loop?: number, diff?: boolean, scale?: number}} opts delay en secondes
- *   par image ; scale : agrandissement entier à l'encodage (images fournies à leur taille native)
+ * @param {Array<Uint8Array>} frames RGBA of w*h*4 bytes each
+ * @param {{delay?: number, loop?: number, diff?: boolean, scale?: number}} opts delay in seconds
+ *   per frame; scale: whole-number upscale at encoding (frames given at their native size)
  * @returns {Buffer}
  */
 export function encodeGIF(w, h, frames, opts = {}) {
-  if (!frames.length) throw new Error('GIF : aucune image');
-  for (const f of frames) if (f.length !== w * h * 4) throw new Error('GIF : taille d\'image incohérente');
+  if (!frames.length) throw new Error('GIF: no frames');
+  for (const f of frames) if (f.length !== w * h * 4) throw new Error('GIF: inconsistent frame size');
   const s = Math.max(1, Math.floor(opts.scale || 1));
   const { colors, index } = buildPalette(frames);
   const diff = opts.diff !== false;
-  // Index transparent libre : seulement si la palette exacte laisse une place.
+  // Free transparent index: only if the exact palette leaves a slot.
   const T = diff && colors.length < 256 ? colors.length : -1;
   let bits = 1;
   while ((1 << bits) < Math.max(2, colors.length + (T >= 0 ? 1 : 0))) bits++;
@@ -134,7 +134,7 @@ export function encodeGIF(w, h, frames, opts = {}) {
     }
     const useT = box && T >= 0;
     const bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s;
-    // Extension de contrôle : disposition 1 (laisser l'image en place), transparence éventuelle.
+    // Graphic control extension: disposal 1 (leave the frame in place), optional transparency.
     bytes.push(0x21, 0xf9, 0x04, 0x04 | (useT ? 1 : 0));
     u16(delayCs);
     bytes.push(useT ? T : 0, 0x00);
@@ -180,22 +180,22 @@ function lzwDecode(data, minCode, count) {
     let entry;
     if (code < dict.length && dict[code]) entry = dict[code];
     else if (prev) entry = prev.concat(prev[0]);
-    else throw new Error('GIF : code invalide');
+    else throw new Error('GIF: invalid code');
     for (const v of entry) if (n < count) out[n++] = v;
     if (prev) { dict.push(prev.concat(entry[0])); if (dict.length === (1 << size) && size < 12) size++; }
     prev = entry;
   }
-  if (n !== count) throw new Error('GIF : image tronquée (' + n + '/' + count + ')');
+  if (n !== count) throw new Error('GIF: truncated frame (' + n + '/' + count + ')');
   return out;
 }
 
 /**
- * Décodeur GIF (tests) : toutes les images, composées comme un navigateur (rectangles partiels,
- * transparence, disposition 0 ou 1).
+ * GIF decoder (tests): every frame, composited the way a browser does (partial rectangles,
+ * transparency, disposal 0 or 1).
  * @returns {{w:number,h:number,delays:number[],frames:Uint8Array[]}}
  */
 export function decodeGIF(buf) {
-  if (buf.toString('latin1', 0, 6) !== 'GIF89a' && buf.toString('latin1', 0, 6) !== 'GIF87a') throw new Error('GIF : en-tête invalide');
+  if (buf.toString('latin1', 0, 6) !== 'GIF89a' && buf.toString('latin1', 0, 6) !== 'GIF87a') throw new Error('GIF: invalid header');
   let p = 6;
   const w = buf.readUInt16LE(p), h = buf.readUInt16LE(p + 2);
   const packed = buf[p + 4];
@@ -213,20 +213,20 @@ export function decodeGIF(buf) {
       if (buf[p + 1] === 0xf9) {
         const pk = buf[p + 3];
         gce = { disposal: (pk >> 2) & 7, transparent: pk & 1 ? buf[p + 6] : -1, delay: buf.readUInt16LE(p + 4) };
-        if (gce.disposal > 1) throw new Error('GIF : disposition ' + gce.disposal + ' non gérée');
+        if (gce.disposal > 1) throw new Error('GIF: disposal ' + gce.disposal + ' not supported');
       }
       p += 2;
       while (buf[p] !== 0) p += buf[p] + 1;
       p++;
       continue;
     }
-    if (b !== 0x2c) throw new Error('GIF : bloc inattendu ' + b);
+    if (b !== 0x2c) throw new Error('GIF: unexpected block ' + b);
     const x0 = buf.readUInt16LE(p + 1), y0 = buf.readUInt16LE(p + 3), bw = buf.readUInt16LE(p + 5), bh = buf.readUInt16LE(p + 7);
     const ipk = buf[p + 9];
     p += 10;
     let table = gct;
     if (ipk & 0x80) { const n = 3 * (1 << ((ipk & 7) + 1)); table = buf.subarray(p, p + n); p += n; }
-    if (ipk & 0x40) throw new Error('GIF : entrelacement non géré');
+    if (ipk & 0x40) throw new Error('GIF: interlacing not supported');
     const minCode = buf[p++];
     const chunks = [];
     while (buf[p] !== 0) { chunks.push(buf.subarray(p + 1, p + 1 + buf[p])); p += buf[p] + 1; }
@@ -245,7 +245,7 @@ export function decodeGIF(buf) {
   return { w, h, delays, frames };
 }
 
-/** Première image d'un GIF (compatibilité). */
+/** First frame of a GIF (compatibility). */
 export function decodeFirstFrame(buf) {
   const g = decodeGIF(buf);
   return { w: g.w, h: g.h, rgba: g.frames[0] };

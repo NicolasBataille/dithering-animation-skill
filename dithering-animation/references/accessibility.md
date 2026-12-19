@@ -1,32 +1,32 @@
-# Accessibilité
+# Accessibility
 
-## Mouvement réduit (`prefers-reduced-motion`)
+## Reduced motion (`prefers-reduced-motion`)
 
-Le moteur le gère seul : si le système demande moins de mouvement, la scène s'affiche **figée** à l'instant `still` (par défaut 30 % de la période) et un bouton « ▶ ANIMER » permet de lancer l'animation volontairement. La barre de rendu reste utilisable.
+The engine handles it on its own: if the system asks for less motion, the scene is shown **frozen** at the `still` instant (30 % of the period by default) and a play button starts the animation on request. The render bar stays usable.
 
-- Choisir `still` comme une affiche : sujet en place, vies visibles, pas de flash. Vérifier avec `node scripts/preview.mjs` (l'affiche produite est l'image `still`).
-- Pour un fond de page (`backdrop: true`), pas de bouton : le fond reste fixe, ce qui est le comportement attendu.
-- Ne jamais redémarrer l'animation de force, ni contourner la préférence.
+- Choose `still` as you would a poster: subject in place, signs of life visible, no flash. Check with `node scripts/preview.mjs` (the poster it writes is the `still` image).
+- For a page background (`backdrop: true`), no button: the background stays still, which is the expected behaviour.
+- Never force the animation to restart, or work around the preference.
 
-## Texte
+## Text
 
-- Titres et boutons de la page en police pixel avec `Dither.pixelText('h1, .btn')` : le texte d'origine reste dans un élément masqué visuellement (`.dk-sr`), lu par les lecteurs d'écran ; le canevas décoratif est `aria-hidden`.
-- Le titre affiché par le moteur (`spec.title`) doublonne le `<title>` de la page : garder les deux cohérents.
-- Les boutons de la barre de rendu ont un libellé (`aria-label`), un état (`aria-pressed`) et un raccourci clavier.
-- Corps de texte d'une page à fond animé : police système **grasse** ou monospace, jamais un texte long en police pixel, et un panneau opaque derrière le texte (contraste ≥ 4,5:1).
+- Page headings and buttons in the pixel font with `Dither.pixelText('h1, .btn')`: the original text stays in a visually hidden element (`.dk-sr`) read by screen readers; the decorative canvas is `aria-hidden`.
+- The title drawn by the engine (`spec.title`) duplicates the page `<title>`: keep the two consistent.
+- The render bar buttons have a label (`aria-label`), a state (`aria-pressed`) and a keyboard shortcut.
+- Body text on a page with an animated background: a **bold** system or monospace font, never long text in the pixel font, and an opaque panel behind the text (contrast ≥ 4.5:1).
 
-## Contraste et couleur
+## Contrast and colour
 
-- La trame mélange deux couleurs : le contraste réel d'un texte posé sur une zone tramée est celui de la couleur la plus défavorable du mélange. Poser le texte sur un aplat.
-- Ne pas confier une information à la seule couleur (une jauge a aussi une longueur, un état a aussi une icône).
-- Vérifier l'affiche en niveaux de gris : le sujet doit se détacher par la valeur.
+- Dithering mixes two colours: the real contrast of text over a dithered area is that of the least favourable colour in the mix. Put text on a flat colour.
+- Don't carry information by colour alone (a gauge also has a length, a state also has an icon).
+- Check the poster in greyscale: the subject should stand out by value.
 
-## Photosensibilité
+## Photosensitivity
 
-- Pas plus de trois flashs par seconde, jamais de grand aplat qui alterne clair et sombre (éclairs, néons, feux d'artifice) : étaler les éclairs (un ou deux par boucle), adoucir leur montée et leur descente, limiter leur surface.
-- Le scintillement du rendu CRT est discret (quelques pour cent) ; ne pas l'augmenter.
+- No more than three flashes per second, never a large area alternating light and dark (lightning, neon, fireworks): spread the flashes out (one or two per loop), soften their rise and fall, limit their area.
+- The flicker of the CRT render is slight (a few per cent); don't increase it.
 
-## Clavier et pointeur
+## Keyboard and pointer
 
-- Touches : `1`–`6` rendus, `A` algorithme, `P` palette, `Espace` pause, `H` masquer la barre. Elles sont ignorées quand le focus est dans un champ de saisie.
-- Une scène interactive (pointeur) doit aussi vivre sans interaction : elle s'anime seule et réagit en plus au pointeur.
+- Keys: `1`–`6` render modes, `A` algorithm, `P` palette, `Space` pause, `H` hide the bar. They are ignored while focus is in a text field.
+- An interactive scene (pointer) must also live without interaction: it animates on its own and reacts to the pointer on top of that.

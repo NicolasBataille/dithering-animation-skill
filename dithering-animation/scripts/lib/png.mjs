@@ -1,5 +1,5 @@
-// Encodeur / décodeur PNG minimal, sans dépendance (zlib de Node).
-// Image indexée (PLTE) dès qu'il y a 256 couleurs ou moins : idéal pour les trames à palette.
+// Minimal PNG encoder / decoder, no dependencies (Node's zlib).
+// Indexed image (PLTE) whenever there are 256 colours or fewer: ideal for palette dithers.
 import zlib from 'node:zlib';
 
 const CRC_TABLE = (() => {
@@ -27,7 +27,7 @@ function chunk(type, data) {
   return Buffer.concat([len, td, crc]);
 }
 
-/** Palette exacte si ≤ 256 couleurs, sinon null. */
+/** Exact palette if ≤ 256 colours, otherwise null. */
 export function exactPalette(rgba) {
   const map = new Map();
   for (let i = 0; i < rgba.length; i += 4) {
@@ -47,8 +47,8 @@ export function exactPalette(rgba) {
  * @returns {Buffer}
  */
 export function encodePNG(w, h, rgba) {
-  if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0) throw new Error(`PNG : taille invalide ${w}x${h}`);
-  if (rgba.length !== w * h * 4) throw new Error(`PNG : ${rgba.length} octets pour ${w}x${h}`);
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0) throw new Error(`PNG: invalid size ${w}x${h}`);
+  if (rgba.length !== w * h * 4) throw new Error(`PNG: ${rgba.length} bytes for ${w}x${h}`);
   const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
@@ -85,9 +85,9 @@ export function encodePNG(w, h, rgba) {
   return Buffer.concat(parts);
 }
 
-/** Décode les PNG produits par encodePNG (filtre 0, indexé ou RVB 8 bits). Sert aux tests. */
+/** Decodes the PNGs made by encodePNG (filter 0, indexed or 8-bit RGB). Used by the tests. */
 export function decodePNG(buf) {
-  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('PNG : signature invalide');
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('PNG: invalid signature');
   let off = 8, w = 0, h = 0, type = 0, plte = null;
   const idat = [];
   while (off < buf.length) {
@@ -103,7 +103,7 @@ export function decodePNG(buf) {
   const out = new Uint8Array(w * h * 4);
   const bpp = type === 3 ? 1 : 3;
   for (let y = 0; y < h; y++) {
-    if (raw[y * (w * bpp + 1)] !== 0) throw new Error('PNG : filtre non pris en charge');
+    if (raw[y * (w * bpp + 1)] !== 0) throw new Error('PNG: filter not supported');
     for (let x = 0; x < w; x++) {
       const s = y * (w * bpp + 1) + 1 + x * bpp, o = (y * w + x) * 4;
       if (type === 3) { const k = raw[s]; out[o] = plte[k * 3]; out[o + 1] = plte[k * 3 + 1]; out[o + 2] = plte[k * 3 + 2]; }
@@ -114,7 +114,7 @@ export function decodePNG(buf) {
   return { w, h, rgba: out };
 }
 
-/** Agrandissement au plus proche voisin (facteur entier) : garde les pixels nets. */
+/** Nearest-neighbour upscale (whole factor): keeps pixels sharp. */
 export function upscale(w, h, rgba, k) {
   if (k === 1) return { w, h, rgba };
   const W = w * k, H = h * k, out = new Uint8Array(W * H * 4);

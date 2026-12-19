@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tempête de sable — scène 2D tramée</title>
+<title>Sandstorm — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Une caravane marche face au vent de sable, la caméra la suit : les dunes défilent en trois plans.
-// Voiles de sable en bruit bouclé (texture raccordée, défilement d'un nombre entier de largeurs),
-// rafales qui passent, crêtes qui fument, vautour qui tournoie, soleil pâle derrière la poussière.
+// A caravan walks into the sand wind and the camera follows it: the dunes scroll by in three layers.
+// Veils of sand in looped noise (seamless texture, scrolled by a whole number of widths),
+// passing gusts, smoking crests, a circling vulture, a pale sun behind the dust.
 const W = 320, H = 180, P = 20, TAU = Math.PI * 2;
 const C = {
   k0: '#1b0f0b', k1: '#3d2016', k2: '#6b3a20', s3: '#9c5a2c', s4: '#c7833c', s5: '#e2ac5a', s6: '#f1cf8b',
@@ -21,14 +21,14 @@ const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v 
 const on = (x, y, d) => B4[((y & 3) << 2) | (x & 3)] < d;
 const wrap = (x) => ((x % W) + W) % W;
 
-// Profils de dunes périodiques sur la largeur (harmoniques entières) : le défilement boucle.
+// Periodic dune profiles across the width (whole harmonics): the scrolling loops.
 const farY = (x) => { const a = (TAU * 3 * x) / W; return 104 - 3 * Math.sin(a + 1) - 2 * Math.sin(2 * a); };
 const midY = (x) => { const a = (TAU * 2 * x) / W; return 118 - 4.5 * (Math.sin(a) + 0.35 * Math.sin(2 * a + 0.6) + 0.15 * Math.sin(3 * a + 1.1)); };
 const nearY = (x) => { const a = (TAU * x) / W; return 158 - 7 * (Math.sin(a + 2) + 0.35 * Math.sin(2 * a + 2.6) + 0.12 * Math.sin(3 * a)); };
 const ripple = (x, y) => wrap(x + 2 * y + Math.round(2 * Math.sin((TAU * 5 * x) / W))) % 10 === 0;
 const gust = (x, ph) => (0.5 + 0.5 * Math.sin(TAU * (3 * ph + x / W))) ** 2;
 
-// Chameau tourné vers la droite (pattes tracées à part) : b corps, d dessous, h liseré éclairé, k œil.
+// Camel facing right (legs drawn separately): b body, d underside, h lit edge, k eye.
 const CAMEL = Dither.sprite([
   '......hhhh...............', '.....hbbbbh..............', '....hbbbbbbh.............', '...hbbbbbbbbh........hhh.',
   '..hbbbbbbbbbbh......hbbbbk', '.hbbbbbbbbbbbbhh....bbdd.', '.dbbbbbbbbbbbbbbh..hbb...', '.dbbbbbbbbbbbbbbbhhbbd...',
@@ -44,12 +44,12 @@ const VULTURE = [
   ['.............', '.....aaa.....', '..aaaaaaaaa..', '.aa..aaa..aa.', 'a...........a'],
 ].map((r) => Dither.sprite(r, { a: C.k1 }));
 
-/** Bande de dunes précalculée sur une largeur : couleur par colonne depuis la crête. */
+/** Band of dunes precomputed across one width: colour per column from the crest down. */
 function strip(topAt, paint) {
   const r = new Dither.Raster(W, H), top = new Int16Array(W);
   for (let x = 0; x < W; x++) {
     top[x] = Math.round(topAt(x));
-    const sh = Math.max(0, Math.min(1, (topAt(x - 1) - topAt(x + 1)) * 1.6));   // flanc tourné à l'opposé du soleil
+    const sh = Math.max(0, Math.min(1, (topAt(x - 1) - topAt(x + 1)) * 1.6));   // slope facing away from the sun
     for (let y = top[x]; y < H; y++) r.px(x, y, paint(x, y, y - top[x], sh));
   }
   return { buf: r.buf, top };
@@ -61,10 +61,10 @@ function blitStrip(g, s, off) {
     for (let y = s.top[sx]; y < H; y++) { const i = (y * W + x) * 3, j = (y * W + sx) * 3; B[i] = S[j]; B[i + 1] = S[j + 1]; B[i + 2] = S[j + 2]; }
   }
 }
-/** Crêtes (minimums locaux du profil), d'où le sable fume. */
+/** Crests (local minima of the profile), where the sand smokes. */
 const crests = (f) => Array.from({ length: W }, (_, x) => x).filter((x) => f(x) < f(x - 2) && f(x) <= f(x + 2) && f(x) < f(x - 6) && f(x) <= f(x + 6));
 
-/** Pattes : deux segments, amble (les deux pattes d'un même côté ensemble), six poses par foulée. */
+/** Legs: two segments, pacing gait (both legs on one side together), six poses per stride. */
 function legs(g, x, y, wp, pairs, len) {
   for (const [hx, o] of pairs) {
     const a = TAU * (wp + o), dh = Math.round(2.5 * Math.sin(a)), dk = Math.round(1.5 * Math.sin(a + 0.7));
@@ -78,7 +78,7 @@ const sag = (g, x0, y0, x1, y1) => {
 };
 
 Dither.pixels({
-  title: 'Tempête de sable',
+  title: 'Sandstorm',
   palette: 'desert',
   period: P,
   still: 6.4,
@@ -86,7 +86,7 @@ Dither.pixels({
 
   setup(g, k) {
     const s = k.state, R = k.rng;
-    // Ciel de poussière et dunes lointaines, fixes.
+    // Dusty sky and far dunes, fixed.
     s.back = new Dither.Raster(W, H).vgrad([[0, C.s3], [0.45, C.s4], [0.85, C.s5], [1, C.s6]], 0, 108);
     for (let x = 0; x < W; x++) {
       const top = Math.round(farY(x)), lit = farY(x + 1) - farY(x - 1) > 0;
@@ -101,7 +101,7 @@ Dither.pixels({
     s.near = strip(nearY, dune(C.s5, C.s4, C.s3, C.k2));
     s.midCrests = crests(midY);
     s.nearCrests = crests(nearY);
-    // Texture de sable raccordée en x (fondu entre deux tirages décalés d'une largeur).
+    // Sand texture made seamless in x (cross-fade between two draws offset by one width).
     s.veil = new Float32Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const f = (xx) => k.fbm2(xx * 0.018, y * 0.13, 3, 11);
@@ -117,19 +117,19 @@ Dither.pixels({
     const gx = Array.from({ length: W }, (_, x) => gust(x, ph));
     g.buf.set(s.back.buf);
 
-    // Soleil voilé : disque pâle, halo tramé qui s'éteint quand la rafale passe devant.
+    // Veiled sun: pale disc, dithered halo that dims when a gust passes in front.
     const dim = gx[238];
     for (let y = 22; y < 72; y++) for (let x = 212; x < 266; x++) {
       const d = Math.hypot(x + 0.5 - 238, y + 0.5 - 46);
       if (d < 11) g.px(x, y, d < 8 && dim < 0.55 ? C.s8 : C.s7);
       else if (d < 22 && on(x, y, (1 - (d - 11) / 11) * (0.7 - 0.5 * dim))) g.px(x, y, C.s6);
     }
-    // Vautour qui tournoie, deux tours par boucle, coups d'ailes rares.
+    // Circling vulture, two turns per loop, occasional wingbeats.
     const va = TAU * 2 * ph, vq = k.fract(ph * 5 + 0.2);
     const vf = vq < 0.16 ? (Math.floor(vq / 0.04) % 2 ? 1 : 2) : 0;
     g.sprite(VULTURE[vf], Math.round(92 + Math.cos(va) * 42), Math.round(34 + Math.sin(va) * 9));
 
-    // Dunes du milieu (la caravane y marche) et leurs crêtes qui fument.
+    // Middle dunes (the caravan walks on them) and their smoking crests.
     blitStrip(g, s.mid, offMid);
     const plume = (list, f, off, cyc, reach) => {
       for (const xc of list) {
@@ -142,7 +142,7 @@ Dither.pixels({
     };
     plume(s.midCrests, midY, offMid, 5, 44);
 
-    // La caravane : guide à pied, chameaux montés ou bâtés, cordes entre eux.
+    // The caravan: a guide on foot, ridden or pack camels, ropes between them.
     const walk = ph * W;
     const lx = 238, ly = Math.round(midY(lx + 3 + offMid)) - 13, lp = k.fract(walk / 10);
     legs(g, lx, ly + 10, Math.floor(lp * 6) / 6, [[2, 0], [3, 0.5]], 4);
@@ -166,7 +166,7 @@ Dither.pixels({
       front = [x + 1, y + 8];
     });
 
-    // Premier plan : grande dune qui défile deux fois plus vite, touffes couchées par le vent.
+    // Foreground: a large dune scrolling twice as fast, tufts flattened by the wind.
     blitStrip(g, s.near, offNear);
     plume(s.nearCrests, nearY, offNear, 7, 70);
     for (const tf of s.tufts) {
@@ -174,7 +174,7 @@ Dither.pixels({
       for (let j = 0; j < 5; j++) g.line(sx + j - 2, tf.y, sx + (j - 2) * 1.6 - bend, tf.y - 4 - (j & 1) * 2 - (j === 2 ? 2 : 0), j & 1 ? C.olive : C.olive2);
     }
 
-    // Voiles de sable : deux couches de la texture raccordée, rafales qui balaient de droite à gauche.
+    // Veils of sand: two layers of the seamless texture, gusts sweeping from right to left.
     const o1 = Math.floor(ph * 5 * W) % W, o2 = Math.floor(ph * 3 * W) % W, V = s.veil;
     for (let y = 18; y < H; y++) {
       const vy = k.smoothstep(18, 110, y) * (1 - 0.45 * k.smoothstep(125, 180, y)), r1 = y * W, r2 = ((y + 41) % H) * W;
@@ -184,7 +184,7 @@ Dither.pixels({
         if (d > 0.04 && on(x, y, d)) g.px(x, y, d > 0.6 ? C.s7 : C.s6);
       }
     }
-    // Grains qui filent dans les rafales.
+    // Grains streaking through the gusts.
     for (const d of s.dashes) {
       const x = wrap(d.x - ph * 8 * W), y = d.y + Math.sin(TAU * (ph * 3 + d.q)) * 3;
       if (gx[Math.floor(x)] > 0.3) g.hline(x, x + d.len, y, C.s7);
