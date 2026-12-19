@@ -6,7 +6,7 @@
 
 An agent skill that makes dithered animations: tilt-shift 3D dioramas, pixel-art scenes and quiet site backgrounds, each one a single HTML page that loops without a seam.
 
-The pages open from `file://` and call nothing external. The skill ships with its engine, four templates, 67 worked examples and the tools an agent needs to check its own output.
+The pages open from `file://` and call nothing external. The skill ships with its engine, four templates, 70 worked examples and the tools an agent needs to check its own output.
 
 [Live gallery](https://nicolasbataille.github.io/dithering-animation-skill/) · [Example catalog](dithering-animation/CATALOG.md) · [SKILL.md](dithering-animation/SKILL.md)
 
@@ -86,7 +86,7 @@ Everything is a function of `t` and periodic, so the loop closes exactly and any
 </tr>
 </table>
 
-The other 61 are in the [live gallery](https://nicolasbataille.github.io/dithering-animation-skill/), where every preview plays its scene's loop: 32 dioramas (a Cycladic sanctuary, Kowloon in 2089, a lighthouse in a storm, a Sámi camp under the aurora…), weather, water and fire, game screens, CRT, braille and ASCII.
+The other 64 are in the [live gallery](https://nicolasbataille.github.io/dithering-animation-skill/), where every preview plays its scene's loop: 32 dioramas (a Cycladic sanctuary, Kowloon in 2089, a lighthouse in a storm, a Sámi camp under the aurora…), weather, water and fire, game screens, CRT, braille, ASCII and glyph scenes.
 
 ## What it knows
 
@@ -94,9 +94,17 @@ The other 61 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 
 **Render modes**, switchable while the page runs: DITHER, HALFTONE (CMYK on cream paper), CRT, BRAILLE, half-block characters and ASCII.
 
-**Palettes.** 37 of them, from 2-colour Macintosh and the four greens of an old handheld to PICO-8, CGA and scene palettes such as fog, embers or the Nile.
+**Palettes.** 39 of them, from 2-colour Macintosh and the four greens of an old handheld to PICO-8, CGA and scene palettes such as fog, embers or the Nile.
 
-<img src="dithering-animation/references/palettes.png" width="654" alt="The 37 palettes as rows of colour swatches">
+<img src="dithering-animation/references/palettes.png" width="654" alt="The 39 palettes as rows of colour swatches">
+
+**Glyphs.** A second output turns brightness into characters of a ramp (` .~:+xo8@`), stamped in the pixel font into the scene before dithering, so it runs at 60 fps and loops like the rest. A mask per cell mixes the two: a dithered setting with a subject in text, or the reverse, or a scene that comes apart into characters and back. Additive light with a soft shoulder (overlapping lights burn to white) and braking curves for bursts and sparks come with it.
+
+<p>
+<img src="docs/captures/68-feu-artifice-ville.png" width="240" alt="Gold fireworks with white cores over a river city drawn in small dark characters">
+<img src="docs/captures/69-vagues-ascii.png" width="240" alt="A night sea seen from the side, drawn in cyan characters, dense on the crests">
+<img src="docs/captures/70-tramage-ascii.png" width="240" alt="A dithered mountain lake half turned into coloured characters behind a ragged front">
+</p>
 
 **Dioramas.** Three.js r180 with a scale-model camera, tilt-shift blur and a kit of terrain, animated water with foam, trees, houses, temples, boats, articulated people and animals, birds, fish, fire, smoke, rain, snow and fireflies. The composition guide covers twenty layouts (island, street, cutaway, cliff, crater…).
 
@@ -116,7 +124,7 @@ The other 61 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 The tools need Node 20 or later and nothing else. Run them from `dithering-animation/`:
 
 ```sh
-node --test tests/*.test.mjs                         # engine, all 67 examples (purity, loop closure, motion), gallery
+node --test tests/*.test.mjs                         # engine, glyphs, all 70 examples (purity, loop closure, motion), gallery
 node scripts/preview.mjs examples/38-bassin-koi.html --gif   # poster, GIF and motion check, no browser
 node scripts/preview.mjs examples/03-kowloon-2089.html --modes all   # the six render modes side by side
 node scripts/check-shaders.mjs                       # compiles the engine's shaders (glslangValidator, or OpenGL on macOS)
@@ -130,10 +138,10 @@ The preview renders 2D scenes exactly and approximates the 3D ones with a softwa
 ```
 dithering-animation/     the skill: copy this folder
   SKILL.md               instructions the agent follows
-  references/            API, composition, loops, algorithms, palettes, performance, accessibility, pitfalls
-  engine/                dither.js, scene-kit.js, vendored three.min.js
+  references/            API, composition, loops, algorithms, glyphs, palettes, performance, accessibility, pitfalls
+  engine/                dither.js, glyphs.js, scene-kit.js, vendored three.min.js
   templates/             3D diorama, 2D scene, page background, banner
-  examples/              67 pages and catalog.js
+  examples/              70 pages and catalog.js
   index.html             the gallery
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites

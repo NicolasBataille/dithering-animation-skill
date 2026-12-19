@@ -1,13 +1,13 @@
 ---
 name: dithering-animation
-description: Makes dithered animations that loop without a seam, as standalone HTML pages: living tilt-shift 3D dioramas in the style of a scale model (village, harbour, temple, island, forest…), animated 2D pixel-art scenes, page backgrounds and banners, abstract procedural site backgrounds (flow field, polyhedra, metaballs, Truchet tiles, reaction–diffusion, cellular automata, moiré, attractors, mesh gradients), with Bayer, blue noise, Game Boy, PICO-8, halftone, CRT, braille and ASCII renders. Use it whenever someone asks for a dithered animation, animated pixel art, a miniature or diorama, a retro background, an 8- or 16-bit scene, or a "dithering" look.
+description: Makes dithered animations that loop without a seam, as standalone HTML pages: living tilt-shift 3D dioramas in the style of a scale model (village, harbour, temple, island, forest…), animated 2D pixel-art scenes, page backgrounds and banners, abstract procedural site backgrounds (flow field, polyhedra, metaballs, Truchet tiles, reaction–diffusion, cellular automata, moiré, attractors, mesh gradients), with Bayer, blue noise, Game Boy, PICO-8, halftone, CRT, braille and ASCII renders, and a glyph output that turns a scene, or part of it, into characters (ASCII art, text-mode scenes, dithering and ASCII mixed or morphing into each other). Use it whenever someone asks for a dithered animation, animated pixel art, ASCII or glyph animation, a miniature or diorama, a retro background, an 8- or 16-bit scene, or a "dithering" look.
 ---
 
 # Dithered animation
 
 Make a polished dithered animation quickly: a living tilt-shift 3D diorama (like a scale model), a 2D pixel-art scene, a page background or a banner. Everything fits in standalone HTML pages that loop without a seam, work from `file://` and call nothing external.
 
-Use for: dithering, Bayer, animated pixel art, diorama, tilt-shift miniature, Game Boy, PICO-8, halftone, CRT, braille or ASCII renders, retro animated backgrounds.
+Use for: dithering, Bayer, animated pixel art, diorama, tilt-shift miniature, Game Boy, PICO-8, halftone, CRT, braille or ASCII renders, glyph scenes, dithering and ASCII mixed, retro animated backgrounds.
 
 ## Start in three minutes
 
@@ -67,9 +67,19 @@ Dither.diorama({
 
 For a background behind text (hero, section, home page), start from examples 56 to 67 and `references/backgrounds.md`. In short: `backdrop: true` (whole page) or `container` + `ui: false` (one section), a slow 20 to 40 s loop, `pixelSize` 3–4, `fps: 30`, `intensity` (or `?intensity=`) to lower the contrast, `k.scroll` and `k.pointer` to react, simulations computed once in `setup` and then animated by a phase.
 
+## Glyphs, and mixing them with dithering
+
+`engine/glyphs.js` (after `dither.js`) adds a glyph output to 2D scenes: draw a small image with one pixel per character cell, and `Dither.glyphs.layer({ ramp, palette, mode })` stamps the characters of a ramp into the raster, before dithering. Start from example 69 (glyphs only), 68 (mixed by zone) or 70 (transition), and read `references/glyphs.md`.
+
+- **Two uses.** By zone: a per-cell mask puts the calm setting in one output and the subject or the light in the other (a dithered sky with text clouds; a city in dark glyphs under dithered fireworks). In transition: `sample(g)` reads the dithered scene into cells and a moving mask turns it into text, then back.
+- **The rule: only one of the two carries the motion, and both share the palette.** The other holds still or only follows it (trails behind dithered stars, a front changing what is already there). Two moving textures in two colour sets read as mush.
+- **Fine raster**: `pixelSize: 2` (or 1), a grid that follows the window, never a large fixed `size`.
+- **Light**: `g.blend('add').halo(...)` then `g.expose()`, so overlapping light burns to white. **Bursts and sparks**: `Dither.motion.flight(age, vx, vy, drag, gravity)` and `Dither.ease.brake(k)`: they open fast and brake, they are not spread linearly. A trail is the same particle at earlier ages, never a fading buffer.
+
 ## The engine in brief
 
-- `engine/dither.js` (global `Dither`): `Dither.diorama(spec)` for 3D, `Dither.pixels(spec)` for 2D. Render modes switchable while running: DITHER, HALFTONE (CMYK on cream), CRT, BRAILLE, BLOCKS (half blocks), ASCII; algorithms Bayer 8/4/2, blue noise, Floyd–Steinberg, Atkinson; 37 palettes; tilt-shift; render bar, keys `1`–`6`, `A`, `P`, `Space`.
+- `engine/dither.js` (global `Dither`): `Dither.diorama(spec)` for 3D, `Dither.pixels(spec)` for 2D. Render modes switchable while running: DITHER, HALFTONE (CMYK on cream), CRT, BRAILLE, BLOCKS (half blocks), ASCII; algorithms Bayer 8/4/2, blue noise, Floyd–Steinberg, Atkinson; 39 palettes; tilt-shift; render bar, keys `1`–`6`, `A`, `P`, `Space`.
+- `engine/glyphs.js` (`Dither.glyphs`): glyph output for 2D scenes, ramps, per-cell masks for zones and transitions.
 - `engine/scene-kit.js` (`Dither.kit`): terrain, animated water with foam, trees, houses, temples, boats, articulated people and quadrupeds, birds, fish, fire, smoke, particles (rain, snow, fireflies, petals…), clouds, paths, `bake` to merge the scenery.
 - `engine/vendor/three.min.js`: Three.js r180 (MIT), local.
 
@@ -83,7 +93,8 @@ Details: `references/api.md`.
 | `references/diorama.md` | composing a diorama: scale-model camera, archetypes, light, signs of life, scale |
 | `references/loops.md` | perfect loops and gentle motion |
 | `references/algorithms.md` | Bayer, blue noise, error diffusion, halftone, CRT, braille, ASCII: when and how |
-| `references/palettes.md` | the 37 palettes, what they suit, making your own |
+| `references/glyphs.md` | the glyph output, ramps, mixing with dithering by zone or in transition, additive light, braking curves |
+| `references/palettes.md` | the 39 palettes, what they suit, making your own |
 | `references/performance.md` | mobile budget, dither pixel size, `bake`, frame rate |
 | `references/accessibility.md` | reduced motion, accessible text, contrast, photosensitivity |
 | `references/backgrounds.md` | procedural site backgrounds: placement, intensity, scroll, pointer, simulations animated as a pure function of time |
@@ -91,7 +102,7 @@ Details: `references/api.md`.
 
 ## Examples
 
-`examples/`: 67 standalone pages, including 32 dioramas that all differ (place, period, scale, season, mood, composition), 23 scenes of weather, water, fire, characters, interface, type, generative art, Game Boy, halftone, CRT, braille, ASCII and interaction, and 12 abstract site backgrounds (56 to 67, one of them a real page with a heading, text and buttons in front of its background). `index.html` shows them as a gallery; `CATALOG.md` describes them. Starting from the closest example is often the fastest route.
+`examples/`: 70 standalone pages, including 32 dioramas that all differ (place, period, scale, season, mood, composition), 23 scenes of weather, water, fire, characters, interface, type, generative art, Game Boy, halftone, CRT, braille, ASCII and interaction, 12 abstract site backgrounds (56 to 67, one of them a real page with a heading, text and buttons in front of its background) and 3 glyph scenes (68 to 70: fireworks over a city mixing dithering and glyphs, an ASCII swell, a dithered scene turning into text and back). `index.html` shows them as a gallery; `CATALOG.md` describes them. Starting from the closest example is often the fastest route.
 
 ## Check
 

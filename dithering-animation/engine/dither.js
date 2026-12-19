@@ -194,9 +194,9 @@
     venice: { label: 'Venice', colors: ['#140c10', '#2b1a1f', '#4a2c2c', '#73423a', '#a35d45', '#cf8657', '#e8b77d', '#f6e3c2', '#fffaf0', '#123c40', '#1f6466', '#3d9690', '#8cc7b8', '#7a1f2e', '#c4a14a', '#3b3f6e'] },
     mine: { label: 'Dwarf mine', colors: ['#050406', '#120e10', '#221b1c', '#382d2a', '#54443a', '#76604c', '#9c8263', '#c9ab80', '#f0dcb0', '#ff6a1a', '#ffae3d', '#ffe38a', '#2bd4e0', '#1b7f9e', '#7a3fbf', '#3b5c3a'] },
     fjord: { label: 'Midnight sun', colors: ['#0a0f1a', '#16233a', '#24375a', '#3a4f7a', '#5c6f96', '#8d97b3', '#c3c3d3', '#f3ecec', '#ffd9a0', '#ffb070', '#f27f5b', '#c95a5a', '#1d4a48', '#2f7069', '#6a4a3a', '#e8c25a'] },
+    greenhouse: { label: 'Greenhouse', colors: ['#08100c', '#102418', '#1b3a26', '#285536', '#3a7448', '#56955a', '#86ba6e', '#c4e09a', '#f2f8e8', '#a8dcd8', '#5fb5c0', '#e4e9ec', '#b85a3c', '#e07a9a', '#f2c94c', '#6a3f8c'] },
     champagne: { label: 'Champagne night', colors: ['#020308', '#070b17', '#0e1628', '#18233b', '#283650', '#3e4c66', '#5d3d1c', '#8f6428', '#c4913c', '#e8c070', '#f7e2ad', '#fffaf0', '#c23a52', '#f08aa0', '#3fb8a8', '#7fd6ff'] },
     tide: { label: 'Tide (cyan)', colors: ['#000203', '#010a0e', '#021619', '#032428', '#05373c', '#074e54', '#0a6b70', '#0f8c8f', '#19adad', '#2fcfcb', '#62e8e0', '#a6f6ef', '#e6fffb'] },
-    greenhouse: { label: 'Greenhouse', colors: ['#08100c', '#102418', '#1b3a26', '#285536', '#3a7448', '#56955a', '#86ba6e', '#c4e09a', '#f2f8e8', '#a8dcd8', '#5fb5c0', '#e4e9ec', '#b85a3c', '#e07a9a', '#f2c94c', '#6a3f8c'] },
   };
   // Names used before 1.1.0, still accepted so older pages keep working.
   const RENAMED = { mediterranee: 'mediterranean', nuit: 'night', neige: 'snow', automne: 'autumn', printemps: 'spring',

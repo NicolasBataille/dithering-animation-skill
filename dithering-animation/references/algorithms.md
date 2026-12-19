@@ -38,6 +38,8 @@ The same rule runs in GLSL (browser) and in JavaScript (a 32,768-entry table for
 | BLOCKS | `5` | half blocks (▀▄): two vertical pixels per cell, palette colours | `block` |
 | ASCII | `6` | glyphs chosen by luminance, coloured from the palette | (automatic cell size) |
 
+The ASCII mode converts the whole finished image. To choose which parts become characters, mix them with dithering or animate a scene into text and back, use the glyph layer instead (`glyphs.md`).
+
 All modes start from the same tilt-shifted image: a scene designed for DITHER stays readable in the others. Very dark dioramas benefit from raising `grade.exposure` for the BRAILLE and ASCII modes.
 
 ## Tilt-shift

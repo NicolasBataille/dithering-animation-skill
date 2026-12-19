@@ -1,8 +1,8 @@
 # Palettes
 
-A palette is half of the style. The engine ships 37; the dither mixes two neighbouring palette colours for everything that falls between them.
+A palette is half of the style. The engine ships 39; the dither mixes two neighbouring palette colours for everything that falls between them.
 
-![The 37 palettes](palettes.png)
+![The 39 palettes](palettes.png)
 
 ## Choosing
 
@@ -64,5 +64,7 @@ Check with `node scripts/preview.mjs page.html`: an area that "crawls" with two 
 | `mine` | Dwarf mine | 16: `#050406` `#120e10` `#221b1c` `#382d2a` `#54443a` `#76604c` `#9c8263` `#c9ab80` `#f0dcb0` `#ff6a1a` `#ffae3d` `#ffe38a` `#2bd4e0` `#1b7f9e` `#7a3fbf` `#3b5c3a` | blacks, orange lava, cyan crystals; underground |
 | `fjord` | Midnight sun | 16: `#0a0f1a` `#16233a` `#24375a` `#3a4f7a` `#5c6f96` `#8d97b3` `#c3c3d3` `#f3ecec` `#ffd9a0` `#ffb070` `#f27f5b` `#c95a5a` `#1d4a48` `#2f7069` `#6a4a3a` `#e8c25a` | pink and gold midnight sun, cold blues |
 | `greenhouse` | Greenhouse | 16: `#08100c` `#102418` `#1b3a26` `#285536` `#3a7448` `#56955a` `#86ba6e` `#c4e09a` `#f2f8e8` `#a8dcd8` `#5fb5c0` `#e4e9ec` `#b85a3c` `#e07a9a` `#f2c94c` `#6a3f8c` | glasshouse greens, glass, pink; botanical |
+| `champagne` | Champagne night | 16: `#020308` `#070b17` `#0e1628` `#18233b` `#283650` `#3e4c66` `#5d3d1c` `#8f6428` `#c4913c` `#e8c070` `#f7e2ad` `#fffaf0` `#c23a52` `#f08aa0` `#3fb8a8` `#7fd6ff` | night blues, champagne golds, white; fireworks, city lights |
+| `tide` | Tide (cyan) | 13: `#000203` `#010a0e` `#021619` `#032428` `#05373c` `#074e54` `#0a6b70` `#0f8c8f` `#19adad` `#2fcfcb` `#62e8e0` `#a6f6ef` `#e6fffb` | one cyan ramp on black; monochrome glyphs, night sea |
 <!-- palettes:end -->
 

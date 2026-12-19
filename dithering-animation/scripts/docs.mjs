@@ -51,6 +51,8 @@ const USES = {
   mine: 'blacks, orange lava, cyan crystals; underground',
   fjord: 'pink and gold midnight sun, cold blues',
   greenhouse: 'glasshouse greens, glass, pink; botanical',
+  champagne: 'night blues, champagne golds, white; fireworks, city lights',
+  tide: 'one cyan ramp on black; monochrome glyphs, night sea',
 };
 
 function replaceBetween(text, start, end, body) {
