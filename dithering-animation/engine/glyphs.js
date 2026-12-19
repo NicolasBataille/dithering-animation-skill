@@ -80,10 +80,15 @@
       this.bgGain = opts.bgGain == null ? 0.18 : opts.bgGain;
       this.gain = opts.gain == null ? 1 : opts.gain;
       this.curve = opts.curve == null ? 1 : opts.curve;
+      // 'luma' (perceived brightness) or 'max' (brightest channel: a saturated colour can still
+      // reach the densest character, for a monochrome output in one hue).
+      this.measure = opts.measure === 'max' ? 'max' : 'luma';
       this.dither = !!opts.dither;
       this.quantize = opts.quantize == null ? this.mode !== 'add' : !!opts.quantize;
       this.cols = 0; this.rows = 0; this.x0 = 0; this.y0 = 0;
-      this.field = null; this.mask = null;
+      this.field = null; this.mask = null; this.chars = null;
+      this._extra = [];          // glyphs placed with put(), outside the ramp
+      this._extraIndex = new Map();
       this._offsets = this.ramp.rows.map((rows) => {
         const o = [];
         rows.forEach((r, y) => { for (let x = 0; x < 5; x++) if (r & (16 >> x)) o.push(x, y); });
@@ -101,11 +106,32 @@
         this.cols = cols; this.rows = rows;
         this.field = new D.Raster(cols, rows);
         this.mask = new Float32Array(cols * rows).fill(1);
+        this.chars = new Int16Array(cols * rows).fill(-1);
       }
       return this;
     }
-    /** Clears the field (default black: no character). */
-    clear(c = '#000000') { this.field.clear(c); return this; }
+    /** Clears the field (default black: no character) and the characters placed with put(). */
+    clear(c = '#000000') { this.field.clear(c); this.chars.fill(-1); return this; }
+    /**
+     * Places a given character in a cell, whatever its brightness (a bridge cable, a sign,
+     * the "!" of a rising fuse). `color` is the ink; the cell still follows the mask and the mode.
+     */
+    put(cx, cy, ch, color) {
+      cx = Math.floor(cx); cy = Math.floor(cy);
+      if (cx < 0 || cy < 0 || cx >= this.cols || cy >= this.rows) return this;
+      let k = this._extraIndex.get(ch);
+      if (k === undefined) {
+        const rows = glyphRows(ch);
+        if (!rows) throw new Error('put: no glyph for ' + JSON.stringify(ch));
+        const o = [];
+        rows.forEach((r, y) => { for (let x = 0; x < 5; x++) if (r & (16 >> x)) o.push(x, y); });
+        k = this._extra.length; this._extra.push(o); this._extraIndex.set(ch, k);
+      }
+      const i = cy * this.cols + cx, c = D.parseColor(color);
+      this.chars[i] = k;
+      this.field.buf[i * 3] = c[0]; this.field.buf[i * 3 + 1] = c[1]; this.field.buf[i * 3 + 2] = c[2];
+      return this;
+    }
     /** Fills the mask from fn(cx, cy, u, v), u and v the cell centre in 0..1. */
     fillMask(fn) {
       const { cols, rows, mask } = this;
@@ -130,14 +156,19 @@
     /** Step of the ramp for a cell (0 = empty). */
     stepAt(cx, cy) {
       const i = (cy * this.cols + cx) * 3, F = this.field.buf;
-      let l = clamp01(luma(F[i], F[i + 1], F[i + 2]));
+      const r = F[i], g = F[i + 1], b = F[i + 2];
+      let l = clamp01(this.measure === 'max' ? (r > g ? (r > b ? r : b) : (g > b ? g : b)) : luma(r, g, b));
       if (this.curve !== 1) l = Math.pow(l, this.curve);
       const n = this.ramp.n - 1;
       const k = this.dither ? Math.floor(l * n + cellThreshold(cx, cy)) : Math.round(l * n);
       return k < 0 ? 0 : k > n ? n : k;
     }
     /** Character chosen for a cell. */
-    charAt(cx, cy) { return this.ramp.list[this.stepAt(cx, cy)]; }
+    charAt(cx, cy) {
+      const k = this.chars ? this.chars[cy * this.cols + cx] : -1;
+      if (k >= 0) for (const [ch, j] of this._extraIndex) if (j === k) return ch;
+      return this.ramp.list[this.stepAt(cx, cy)];
+    }
     _quant(r, g, b, out) {
       if (!this.quantize || !this.palette) { out[0] = r; out[1] = g; out[2] = b; return out; }
       const P = this.palette, lut = D.paletteLUT(P);
@@ -166,8 +197,8 @@
           const c = fixedBg || this._quant(clamp01(r * this.bgGain), clamp01(gg * this.bgGain), clamp01(b * this.bgGain), bg);
           for (let y = py0; y < py0 + ch; y++) for (let x = px0, i = (y * W + px0) * 3; x < px0 + cw; x++, i += 3) { B[i] = c[0]; B[i + 1] = c[1]; B[i + 2] = c[2]; }
         }
-        const k = this.stepAt(cx, cy);
-        const off = this._offsets[k];
+        const ov = this.chars[ci];
+        const off = ov >= 0 ? this._extra[ov] : this._offsets[this.stepAt(cx, cy)];
         if (!off.length) continue;
         let c;
         if (fixedInk) c = fixedInk;

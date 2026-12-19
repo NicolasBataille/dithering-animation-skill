@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fireworks over the city — dithering and glyphs</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/glyphs.js"></script>
+<script>
+// A river city on a festival night. Two outputs, each with its own job:
+// - dithering carries the motion: round stars with a core and a halo, added as light (two
+//   bursts that overlap burn to white), the flash of each opening, the broken reflections;
+// - glyphs hold the setting and follow the motion: the city and the bridge in small dark
+//   characters, the trails (" .:+*") behind the stars, the "!" of each rising fuse.
+// Each shell is written like a cue: the fuse climbs and slows, a flash, the burst opens fast
+// and brakes (air drag), gravity takes over, and on the satellite shells some stars burst
+// again, one after another. Mostly champagne gold, white cores, a few coloured bouquets.
+// 18 s loop: every shell is placed on the loop, its age is (t - launch) modulo the loop.
+const P = 18, TAU = Math.PI * 2;
+const HORIZON = 0.76, DECK = 0.81, RIVER = 0.82;
+const HUE = {
+  gold: Dither.parseColor('#e8c070'), amber: Dither.parseColor('#c4913c'), cream: Dither.parseColor('#f7e2ad'),
+  white: Dither.parseColor('#fffaf0'), rose: Dither.parseColor('#f08aa0'), teal: Dither.parseColor('#3fb8a8'), ice: Dither.parseColor('#7fd6ff'),
+};
+// The cue sheet: [launch (s), burst x, burst y, type, hue, size]
+const CUES = [
+  [0.0, 0.42, 0.30, 'chrysanthemum', 'gold', 1.15],
+  [2.2, 0.2, 0.40, 'peony', 'rose', 0.8], [2.45, 0.8, 0.37, 'peony', 'white', 0.85],
+  [4.3, 0.55, 0.26, 'willow', 'cream', 1.3],
+  [6.6, 0.25, 0.34, 'chrysanthemum', 'gold', 0.75], [6.95, 0.5, 0.31, 'chrysanthemum', 'gold', 0.8], [7.3, 0.75, 0.35, 'chrysanthemum', 'gold', 0.75],
+  [9.4, 0.62, 0.29, 'satellite', 'gold', 1.1],
+  [12.0, 0.3, 0.32, 'peony', 'teal', 0.9], [12.25, 0.7, 0.30, 'chrysanthemum', 'amber', 0.95],
+  [14.2, 0.15, 0.37, 'peony', 'ice', 0.7], [14.5, 0.86, 0.34, 'peony', 'rose', 0.7],
+  [14.9, 0.4, 0.25, 'satellite', 'gold', 1.0], [15.25, 0.6, 0.34, 'chrysanthemum', 'white', 0.9], [15.6, 0.5, 0.22, 'willow', 'gold', 1.45],
+];
+const TYPES = {
+  //               stars drag  gravity life  trail (samples, step s)
+  chrysanthemum: { n: 96, drag: 2.6, g: 0.07, life: 2.5, trail: [5, 0.045] },
+  peony:         { n: 80, drag: 3.0, g: 0.06, life: 2.0, trail: [0, 0] },
+  willow:        { n: 70, drag: 3.6, g: 0.11, life: 4.0, trail: [9, 0.07] },
+  satellite:     { n: 56, drag: 2.4, g: 0.06, life: 1.9, trail: [4, 0.05] },
+};
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function makeShells(R) {
+  return CUES.map(([tl, x, y, type, hue, size]) => {
+    const T = TYPES[type], rise = 1.05 + R() * 0.3;
+    const stars = Array.from({ length: T.n }, (_, j) => {
+      // directions spread over a sphere, seen from the front: a full chrysanthemum, not a ring
+      const a = (j + R() * 0.6) / T.n * TAU, c = R() * 2 - 1, sp = Math.sqrt(1 - c * c) * (0.92 + R() * 0.16);
+      return { dx: Math.cos(a) * sp, dy: Math.sin(a) * sp, life: T.life * (0.8 + R() * 0.35),
+        sat: type === 'satellite' && j % 4 === 0 ? 0.95 + (j / T.n) * 0.9 : 0, o: R() };
+    });
+    return { tl, x, y, x0: x + (R() - 0.5) * 0.06, rise, type, T, hue: HUE[hue], size, stars, o: R() };
+  });
+}
+
+/** Builds the city and the bridge in the glyph field (once per grid size). */
+function buildCity(L, k) {
+  const R = Dither.rng(7), cols = L.cols, rows = L.rows;
+  const base = Math.floor(rows * HORIZON), deck = Math.floor(rows * DECK);
+  L.clear();
+  L.mask.fill(0);
+  const wall = ['#18233b', '#283650'], win = [];
+  let x = 0;
+  while (x < cols) {
+    const w = 3 + Math.floor(R() * 6), h = 2 + Math.floor(R() * R() * rows * 0.16) + (R() < 0.1 ? Math.floor(rows * 0.08) : 0);
+    const top = base - h, tone = wall[Math.floor(R() * 2)];
+    for (let cy = top; cy <= deck; cy++) for (let cx = x; cx < Math.min(cols, x + w); cx++) {
+      L.mask[cy * cols + cx] = 1;
+      if (cy === top) L.put(cx, cy, cx === x || cx === x + w - 1 ? '.' : '_', '#3e4c66');
+      else if ((cx - x) % 2 === 1 && (cy - top) % 2 === 0 && cy < base) {
+        if (R() < 0.28) win.push({ cx, cy, o: R(), n: 1 + Math.floor(R() * 2), warm: R() < 0.75 });
+        else L.put(cx, cy, ':', tone);
+      } else if (R() < 0.18) L.put(cx, cy, '.', tone);
+    }
+    if (h > rows * 0.14) L.put(x + (w >> 1), top - 1, '|', '#3e4c66').mask[(top - 1) * cols + x + (w >> 1)] = 1;
+    x += w + (R() < 0.3 ? 1 : 0);
+  }
+  // The bridge: a deck across the river, two pylons, cables fanning down, lamps.
+  const p1 = Math.floor(cols * 0.3), p2 = Math.floor(cols * 0.7), ph = Math.floor(rows * 0.07);
+  for (let cx = 0; cx < cols; cx++) { L.put(cx, deck, '=', '#3e4c66'); L.mask[deck * cols + cx] = 1; }
+  for (const p of [p1, p2]) for (let cy = deck - ph; cy < deck; cy++) { L.put(p, cy, '|', '#3e4c66'); L.mask[cy * cols + p] = 1; }
+  for (const p of [p1, p2]) for (let j = 1; j <= ph; j++) for (const side of [-1, 1]) {
+    const cx = p + side * j * 2, cy = deck - ph + j - 1;
+    if (cx < 0 || cx >= cols) continue;
+    L.put(cx, cy, side < 0 ? '/' : '\\', '#283650'); L.mask[cy * cols + cx] = 1;
+  }
+  const lamps = [];
+  for (let cx = 2; cx < cols; cx += 6) lamps.push(cx);
+  return { win, lamps, deck, base };
+}
+
+Dither.pixels({
+  title: 'Fireworks over the city',
+  palette: 'champagne',
+  period: P,
+  still: 10.6,
+  pixelSize: 2,
+  setup(g, k) {
+    k.state = {
+      shells: makeShells(k.rng),
+      trails: Dither.glyphs.layer({ ramp: 'sparks', palette: 'champagne', mode: 'ink', measure: 'max' }),
+      city: Dither.glyphs.layer({ ramp: 'classic', palette: 'champagne', mode: 'over', bg: '#020308' }),
+      sky: null, key: '',
+      stars: Array.from({ length: 160 }, () => ({ u: k.rng(), v: k.rng() * HORIZON, b: k.rng(), n: 1 + Math.floor(k.rng() * 3), o: k.rng() })),
+    };
+  },
+  draw(g, t, k) {
+    const s = k.state, W = g.w, H = g.h, U = H / 405;
+    const T = s.trails.fit(g), C = s.city.fit(g);
+    // Sky and city: built once per size.
+    const key = W + 'x' + H;
+    if (s.key !== key) {
+      s.key = key;
+      s.sky = new Dither.Raster(W, H).vgrad([[0, '#020308'], [0.55, '#070b17'], [0.9, '#0e1628'], [1, '#18233b']], 0, H * HORIZON + 2);
+      s.sky.vgrad([[0, '#070b17'], [1, '#020308']], H * RIVER, H);
+      s.town = buildCity(C, k);
+    }
+    g.buf.set(s.sky.buf);
+    for (const st of s.stars) {
+      const b = st.b * (0.55 + 0.45 * Math.sin(TAU * (st.n * t / P + st.o)));
+      if (b > 0.5) g.px(st.u * W, st.v * H, b > 0.8 ? '#7fd6ff' : '#3e4c66');
+    }
+
+    // Fireworks, added as light.
+    T.clear();
+    const F = T.field.buf, cols = T.cols, rows = T.rows;
+    const trail = (x, y, c, b) => {
+      const cx = Math.floor((x - T.x0) / T.cellW), cy = Math.floor((y - T.y0) / T.cellH);
+      if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || b <= 0) return;
+      const i = (cy * cols + cx) * 3;
+      F[i] = Math.max(F[i], c[0] * b); F[i + 1] = Math.max(F[i + 1], c[1] * b); F[i + 2] = Math.max(F[i + 2], c[2] * b);
+    };
+    const flight = Dither.motion.flight, ease = Dither.ease;
+    g.blend('add');
+    for (const sh of s.shells) {
+      const age = (((t - sh.tl) % P) + P) % P;
+      const bx = sh.x * W, by = sh.y * H, sx = sh.x0 * W, sy = H * HORIZON;
+      if (age < sh.rise) {
+        // the fuse: climbs fast, slows near the top, sways a little
+        const u = ease.outQuad(age / sh.rise), x = sx + (bx - sx) * u + Math.sin(age * 9 + sh.o * 6) * U, y = sy + (by - sy) * u;
+        g.halo(x, y, 0.7 * U, 3 * U, HUE.amber, 0.7);
+        for (let j = 1; j <= 4; j++) {
+          const uj = ease.outQuad(Math.max(0, age - j * 0.06) / sh.rise);
+          const cx = Math.floor((sx + (bx - sx) * uj - T.x0) / T.cellW), cy = Math.floor((sy + (by - sy) * uj - T.y0) / T.cellH);
+          if (cy >= 0 && cy < rows && cx >= 0 && cx < cols) T.put(cx, cy, j < 3 ? '!' : '.', j < 3 ? '#c4913c' : '#8f6428');
+        }
+        continue;
+      }
+      const a = age - sh.rise, Tp = sh.T, R0 = 0.3 * H * sh.size, v = R0 * Tp.drag, grav = Tp.g * H;
+      if (a > Tp.life * 1.5 + 1) continue;
+      if (a < 0.5) {
+        const f = Math.exp(-a * 8);
+        g.halo(bx, by, 4 * U * sh.size, 50 * U * sh.size, mix(HUE.white, sh.hue, 0.5), 0.6 * f);
+      }
+      for (const st of sh.stars) {
+        const u = a / st.life, split = st.sat && a > st.sat;
+        if (u >= 1 && !split) continue;
+        const [dx, dy] = flight(split ? st.sat : a, st.dx * v, st.dy * v, Tp.drag, grav);
+        const x = bx + dx, y = by + dy;
+        if (split) {
+          // a satellite: the star bursts again into a small white-gold star of its own
+          const b2 = a - st.sat;
+          if (b2 > 0.9) continue;
+          if (b2 < 0.12) g.halo(x, y, 2 * U, 16 * U, HUE.white, 0.9 * (1 - b2 / 0.12));
+          for (let m = 0; m < 6; m++) {
+            const ang = (m / 6 + st.o) * TAU, [ex, ey] = flight(b2, Math.cos(ang) * 30 * U * 3, Math.sin(ang) * 30 * U * 3, 3, grav);
+            g.halo(x + ex, y + ey, 0.6 * U, 2.6 * U, mix(HUE.white, HUE.gold, b2 / 0.9), 0.9 * (1 - b2 / 0.9));
+            trail(x + ex * 0.6, y + ey * 0.6, HUE.cream, 0.5 * (1 - b2 / 0.9));
+          }
+          continue;
+        }
+        const fade = Math.pow(1 - u, 1.3), col = mix(HUE.white, sh.hue, Math.min(1, u * 6));
+        const twinkle = u > 0.65 && sh.type !== 'peony' ? 0.55 + 0.45 * Math.sin(TAU * (st.o + a * 11)) : 1;
+        g.halo(x, y, 1.25 * U, 7 * U, col, 1.1 * fade * twinkle);
+        const [ns, dt] = Tp.trail;
+        for (let j = 1; j <= ns; j++) {
+          const aj = a - j * dt;
+          if (aj <= 0) break;
+          const [tx, ty] = flight(aj, st.dx * v, st.dy * v, Tp.drag, grav);
+          trail(bx + tx, by + ty, sh.type === 'willow' ? HUE.gold : sh.hue, Math.min(1, 1.35 * fade * (1 - j / (ns + 1))));
+        }
+      }
+    }
+    g.blend('normal');
+    g.expose({ knee: 0.7 });
+    T.stamp(g);
+
+    // The river: broken reflections of the sky, darker and rippled.
+    const B = g.buf, y0 = Math.ceil(H * RIVER), yw = Math.floor(H * HORIZON);
+    for (let y = y0; y < H; y++) {
+      const d = y - y0, src = yw - 2 - Math.floor(d * 1.6);
+      if (src < 0) break;
+      const f = (d % 2 ? 0.25 : 0.5) * (1 - d / (H - y0)), wob = Math.round(Math.sin(TAU * (t / P * 9 + d * 0.31)) * (1 + d * 0.05) * U);
+      for (let x = 0; x < W; x++) {
+        const xs = Math.min(W - 1, Math.max(0, x + wob)), i = (y * W + x) * 3, j = (src * W + xs) * 3;
+        if (B[j] + B[j + 1] + B[j + 2] > 0.5) { B[i] += B[j] * f; B[i + 1] += B[j + 1] * f; B[i + 2] += B[j + 2] * f; }
+      }
+    }
+
+    // The city in front: windows that light and go out, lamps along the bridge.
+    const town = s.town;
+    for (const w of town.win) {
+      const on = Math.sin(TAU * (w.n * t / P + w.o)) > -0.35;
+      C.put(w.cx, w.cy, on ? (w.warm ? ':' : '.') : '.', on ? (w.warm ? '#c4913c' : '#7fd6ff') : '#18233b');
+    }
+    town.lamps.forEach((cx, i) => C.put(cx, town.deck - 1, '.', Math.sin(TAU * (t / P * 2 + i * 0.37)) > -0.8 ? '#e8c070' : '#8f6428'));
+    for (const cx of town.lamps) C.mask[(town.deck - 1) * C.cols + cx] = 1;
+    C.stamp(g);
+  },
+});
+</script>
+</body>
+</html>

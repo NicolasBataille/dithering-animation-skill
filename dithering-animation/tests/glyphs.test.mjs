@@ -135,6 +135,28 @@ test('glyphs: a mask between 0 and 1 dissolves cell by cell, and grows with the 
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = G.cellThreshold(x, y); assert.ok(v > 0 && v < 1); }
 });
 
+test('glyphs: put places a given character whatever the brightness, clear removes it', () => {
+  const g = new D.Raster(36, 8);
+  const L = G.layer({ ramp: 'classic', mode: 'ink', palette: 'champagne' }).fit(g);
+  L.put(1, 0, '/', '#e8c070').put(2, 0, '!', '#e8c070');
+  assert.equal(L.charAt(1, 0), '/'); assert.equal(L.charAt(2, 0), '!'); assert.equal(L.charAt(0, 0), ' ');
+  L.put(99, 0, '/', '#ffffff');   // outside the grid: ignored
+  assert.throws(() => L.put(3, 0, '¤', '#ffffff'), /no glyph/);
+  L.stamp(g);
+  const P = D.palette('champagne'), gold = P.rgb[P.hex.indexOf('#e8c070')];
+  assert.ok(countColour(g, gold) >= D.glyphs.ramp('/').ink[0] + D.glyphs.ramp('!').ink[0]);
+  L.clear();
+  assert.equal(L.charAt(1, 0), ' ');
+});
+
+test('glyphs: measure max lets a saturated colour reach the densest character', () => {
+  const g = new D.Raster(12, 8);
+  const a = G.layer({ ramp: 'classic' }).fit(g), b = G.layer({ ramp: 'classic', measure: 'max' }).fit(g);
+  a.field.px(0, 0, '#00ffff'); b.field.px(0, 0, '#00ffff');
+  assert.equal(b.charAt(0, 0), '#');
+  assert.notEqual(a.charAt(0, 0), '#');
+});
+
 test('glyphs: add mode adds light and never darkens', () => {
   const g = new D.Raster(30, 8).clear('#203040');
   const before = Float32Array.from(g.buf);

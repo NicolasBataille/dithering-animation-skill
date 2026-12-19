@@ -661,7 +661,7 @@
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d2 = dx * dx + dy * dy;
         const h = 1 - Math.sqrt(d2) * ir;
-        const f = k * (1.6 * Math.exp(-d2 * ic) + (h > 0 ? 0.45 * h * h * h : 0));
+        const f = k * (1.6 * Math.exp(-d2 * ic) + (h > 0 ? 0.5 * h * h : 0));
         if (f < 1e-3) continue;
         const i = (y * this.w + x) * 3;
         if (add) { B[i] += r * f; B[i + 1] += g * f; B[i + 2] += b * f; }
