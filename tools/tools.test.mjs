@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { rewriteHead, SITE_URL, check } from './build-site.mjs';
 import { markdownLinks, htmlLinks } from './check-links.mjs';
 import { loopSize, heroTimes, HERO_GIF } from './readme-media.mjs';
-import { thumbSize, loopTimes, LOOP } from './gallery-loops.mjs';
+import { thumbSize } from './gallery-posters.mjs';
 
 test('rewriteHead swaps the title for title, description, Open Graph and Twitter tags', () => {
   const out = rewriteHead('<head><title>Galerie</title></head>');
@@ -46,20 +46,7 @@ test('loopSize picks the smallest whole multiple at least 400 px wide', () => {
   assert.deepEqual(loopSize(160, 144), { w: 480, h: 432 });
 });
 
-test('loopTimes covers one whole loop from the still instant, wrapping at the period', () => {
-  const t = loopTimes(10, 3, 6);
-  assert.equal(t.length, 60);
-  assert.equal(t[0], 3);
-  assert.ok(t.every((x) => x >= 0 && x < 10));
-  assert.ok(Math.abs(t[42] - 0) < 1e-9, 'wraps to 0 after the period');
-});
-
-test('loopTimes keeps the frame count between its bounds', () => {
-  assert.equal(loopTimes(0.5, 0).length, LOOP.minFrames);
-  assert.equal(loopTimes(600, 0).length, LOOP.maxFrames);
-});
-
-test('docs/ matches a fresh build of the site and has every preview', () => {
+test('docs/ matches a fresh build of the site and has every poster', () => {
   assert.deepEqual(check(), []);
 });
 

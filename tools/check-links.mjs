@@ -54,7 +54,7 @@ function checkSiteRuntime(problems) {
   const root = {};
   new Function('window', fs.readFileSync(path.join(SITE, 'examples', 'catalog.js'), 'utf8'))(root);
   for (const e of root.DITHER_CATALOG) {
-    for (const p of ['examples/' + e.file, 'captures/' + e.id + '.png', 'captures/' + e.id + '.webp']) {
+    for (const p of ['examples/' + e.file, 'captures/' + e.id + '.png']) {
       if (!fs.existsSync(path.join(SITE, p))) problems.push(`docs: gallery needs ${p}`);
     }
   }

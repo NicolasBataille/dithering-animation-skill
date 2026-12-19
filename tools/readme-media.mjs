@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rebuilds the README images (animated hero, social card, loops) from the skill's software preview.
-// The gallery previews are made by tools/gallery-loops.mjs. Needs ffmpeg. Scaling is always by
+// The gallery posters are made by tools/gallery-posters.mjs. Needs ffmpeg. Scaling is always by
 // a whole factor of the scene's own pixel grid, so the dither pattern is never resampled:
 // a 320×180 scene becomes 320×180 or 640×360, never 480×270.
 //
@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-export { thumbSize } from './gallery-loops.mjs';
+export { thumbSize } from './gallery-posters.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'dithering-animation');

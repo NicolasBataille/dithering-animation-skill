@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The gallery cards play the scene itself, live: the example page runs in an inert frame over the card's still poster while the card is on screen, at most four at a time (two on narrow screens), unloaded off screen and while the viewer is open; reduced motion, or a scene that cannot start, keeps the poster. The precomputed WebP loops (2 to 6 frames per second, 22 MB) are gone: the site drops from 25 MB to 3 MB. `tools/gallery-loops.mjs` becomes `tools/gallery-posters.mjs`.
+- `tools/motion-stats.mjs` measures how smoothly an animated GIF or WebP really plays (distinct and held frames, per-tile holds, motion per frame, dither flicker).
+
 ## 1.1.0 · 2026-12-19
 
 - The skill is now in English: SKILL.md, references, catalog, example titles, comments and on-screen text, engine and tool messages, gallery.

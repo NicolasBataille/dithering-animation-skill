@@ -99,49 +99,103 @@ function loadedPoster(b, i = 0) {
   return img;
 }
 
-test('gallery: a preview loops only while its card is on screen', () => {
+/** Live layer of card i (the inert box the scene's iframe goes in). */
+const layer = (b, i = 0) => b.document.querySelectorAll('article.card')[i].children.find((c) => c.className && c.className.includes('live'));
+const liveFrame = (b, i = 0) => (layer(b, i).children || []).find((c) => c.tagName === 'IFRAME');
+const liveCount = (b) => b.document.querySelectorAll('article.card').filter((a, i) => liveFrame(b, i)).length;
+
+test('gallery: a card plays its real scene, inert, while it is on screen', () => {
   const b = gallery();
-  const img = loadedPoster(b);
-  const id = CATALOG[0].id;
-  assert.equal(img.src, 'captures/' + id + '.png', 'still poster until the card is seen');
-  b.intersect(img, true);
-  assert.equal(img.src, 'captures/' + id + '.webp', 'loop plays on screen');
-  img.onload();
-  b.intersect(img, false);
-  assert.equal(img.src, 'captures/' + id + '.png', 'back to the poster off screen');
+  const L = layer(b);
+  assert.ok(L, 'each card has a live layer');
+  assert.equal(L.getAttribute('aria-hidden'), 'true');
+  assert.equal(liveFrame(b), undefined, 'nothing runs before the card is seen');
+  b.intersect(L, true);
+  const f = liveFrame(b);
+  assert.equal(f.src, 'examples/' + CATALOG[0].file + '?ui=0', 'the example page itself, without its toolbar');
+  assert.equal(f.getAttribute('tabindex'), '-1', 'out of the tab order: the card button opens the scene');
+  b.intersect(L, false);
+  assert.equal(liveFrame(b), undefined, 'off screen the scene is unloaded');
+  assert.equal(f.src, 'about:blank', 'and its WebGL context released');
   assert.deepEqual(b.errors, []);
 });
 
-test('gallery: a missing loop falls back to the poster for good', () => {
+test('gallery: the poster stays until the live scene has painted, and comes back if it fails', () => {
   const b = gallery();
-  const img = loadedPoster(b);
-  b.intersect(img, true);
-  img.onerror();
-  assert.equal(img.src, 'captures/' + CATALOG[0].id + '.png');
-  b.intersect(img, false);
-  b.intersect(img, true);
-  assert.equal(img.src, 'captures/' + CATALOG[0].id + '.png', 'does not retry the loop');
+  const L = layer(b);
+  b.intersect(L, true);
+  const f = liveFrame(b);
+  assert.ok(!L.className.includes('on'), 'hidden until a frame is drawn');
+  f.contentWindow = { __DK: { frame: 0, error: null } };
+  b.tick(2);
+  assert.ok(!L.className.includes('on'));
+  f.contentWindow.__DK.frame = 3;
+  b.tick(1);
+  assert.ok(L.className.includes('on'), 'shown once the scene runs');
+  f.contentWindow.__DK.error = 'no WebGL';
+  b.tick(1);
+  assert.equal(liveFrame(b), undefined, 'a failed scene is removed');
+  assert.ok(!L.className.includes('on'), 'the poster shows again');
+  b.intersect(L, false);
+  b.intersect(L, true);
+  assert.equal(liveFrame(b), undefined, 'and is not retried');
+  assert.deepEqual(b.errors, []);
+});
+
+test('gallery: a scene that never paints gives up and keeps the poster', () => {
+  const b = gallery();
+  const L = layer(b);
+  b.intersect(L, true);
+  liveFrame(b).contentWindow = { __DK: { frame: 0, error: null } };
+  b.tick(60, 200);
+  assert.equal(liveFrame(b), undefined);
+  assert.deepEqual(b.errors, []);
+});
+
+test('gallery: only a few live scenes at once, the next one starts when a slot frees', () => {
+  const b = gallery();
+  const n = 10;
+  for (let i = 0; i < n; i++) b.intersect(layer(b, i), true);
+  const max = liveCount(b);
+  assert.ok(max >= 1 && max <= 4, `${max} live scenes`);
+  const waiting = Array.from({ length: n }, (_, i) => i).find((i) => !liveFrame(b, i));
+  b.intersect(layer(b, 0), false);
+  assert.equal(liveCount(b), max, 'a waiting card takes the free slot');
+  assert.ok(liveFrame(b, waiting), 'the first card waiting in page order');
+  assert.deepEqual(b.errors, []);
+});
+
+test('gallery: opening the viewer unloads the cards, closing it brings them back', () => {
+  const b = gallery();
+  b.intersect(layer(b, 0), true);
+  b.document.querySelectorAll('button.open')[3].click();
+  assert.equal(liveCount(b), 0, 'one live scene at a time while the viewer is open');
+  b.document.getElementById('close').click();
+  assert.ok(liveFrame(b, 0), 'the visible card plays again');
   assert.deepEqual(b.errors, []);
 });
 
 test('gallery: reduced motion keeps the still poster, and follows the setting', () => {
   const b = gallery({ reduced: true });
-  const img = loadedPoster(b);
-  b.intersect(img, true);
-  assert.equal(img.src, 'captures/' + CATALOG[0].id + '.png');
+  b.intersect(layer(b), true);
+  assert.equal(liveFrame(b), undefined);
   b.media.matches = false;
   for (const fn of b.media.listeners) fn({ matches: false });
-  assert.equal(img.src, 'captures/' + CATALOG[0].id + '.webp', 'motion allowed again: the loop plays');
+  assert.ok(liveFrame(b), 'motion allowed again: the scene plays');
+  b.media.matches = true;
+  for (const fn of b.media.listeners) fn({ matches: true });
+  assert.equal(liveFrame(b), undefined, 'and stops when reduced motion comes back');
   assert.deepEqual(b.errors, []);
 });
 
-test('gallery: the software preview fallback (skill folder) never asks for a loop', () => {
+test('gallery: filtering unloads the scenes of the cards it removes', () => {
   const b = gallery();
-  const img = b.document.querySelectorAll('div.media')[0].children.find((c) => c.tagName === 'IMG');
-  img.onerror();
-  assert.equal(img.src, 'preview/' + CATALOG[0].id + '.png');
-  Object.assign(img, { naturalWidth: 480, naturalHeight: 270, complete: true });
-  img.onload();
-  b.intersect(img, true);
-  assert.equal(img.src, 'preview/' + CATALOG[0].id + '.png');
+  const old = layer(b, 0);
+  b.intersect(old, true);
+  const f = liveFrame(b, 0);
+  b.document.querySelector('nav.filters').children[2].click();
+  assert.equal(f.src, 'about:blank');
+  b.intersect(old, true);
+  assert.equal(liveCount(b), 0, 'a removed card no longer starts');
+  assert.deepEqual(b.errors, []);
 });

@@ -4,7 +4,7 @@
 // in a row), how far things move from one frame to the next, and dither flicker (pixels that
 // change and change straight back).
 //
-//   node tools/motion-stats.mjs assets/hero.gif docs/captures/38-bassin-koi.webp
+//   node tools/motion-stats.mjs assets/hero.gif assets/loops/38-bassin-koi.gif
 //   node tools/motion-stats.mjs --grid 2 assets/hero.gif     analyse at 1/2 size (the scene's own grid)
 //   node tools/motion-stats.mjs --json …                       one JSON object per file
 import { spawn, spawnSync } from 'node:child_process';
