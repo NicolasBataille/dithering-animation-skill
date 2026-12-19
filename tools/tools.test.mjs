@@ -64,13 +64,13 @@ test('heroDelays: whole milliseconds that never start a frame late, so 60 and 30
   assert.deepEqual(heroDelays(60, 6), [16, 17, 17, 16, 17, 17]);
   assert.deepEqual(heroDelays(30, 3), [33, 33, 34]);
   assert.equal(heroDelays(60, 1440).reduce((s, d) => s + d, 0), 24000, 'the loop keeps its exact length');
-  for (const hz of [60, 120]) assert.equal(cadence(heroDelays(HERO.fps, 1440), hz).unevenPct, 0, `even on a ${hz} Hz screen`);
+  for (const hz of [60, 120]) assert.equal(cadence(heroDelays(HERO.fps, 24 * HERO.fps), hz).unevenPct, 0, `even on a ${hz} Hz screen`);
 });
 
 test('heroDelays refuses a rate a screen cannot pace evenly or a browser would slow down', () => {
   assert.throws(() => heroDelays(50, 10), /60 Hz/);
   assert.throws(() => heroDelays(120, 10), /60 Hz/);
-  assert.equal(HERO.fps, 60);
+  assert.equal(HERO.fps, 30);
 });
 
 test('motion-stats: plateaus are runs of frames identical to the one before', async () => {

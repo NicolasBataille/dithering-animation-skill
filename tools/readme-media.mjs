@@ -20,15 +20,16 @@ export const LOOPS = ['16-chateau-hiver', '38-bassin-koi', '41-combat-jrpg', '48
 const HERO_SCENE = '01-sanctuaire-egeen';
 const LOOP_MIN_WIDTH = 400;
 /**
- * The README hero: one whole loop as a lossless animated WebP at 60 fps (1.5 MB).
- * Measured with tools/motion-stats.mjs, the former 50 fps GIF (3.4 MB) could not pace evenly:
- * on a 60 Hz screen one frame in five stayed twice as long, and on a 120 Hz screen (recent
- * iPhones) 40% of frames did, which reads as stutter however many frames there are. A GIF's
- * delays are whole centiseconds, so no GIF rate above 20 fps divides 60 Hz; a WebP's are whole
- * milliseconds, and 16, 17, 17 ms land on every refresh of a 60 or 120 Hz screen.
- * maxBytes keeps GitHub showing it.
+ * The README hero: one whole loop as a lossless animated WebP at 30 fps (about 1.2 MB).
+ * The former 50 fps GIF (3.4 MB) was clean frame by frame (tools/motion-stats.mjs), but its
+ * delays cannot pace evenly: computed against the screen refresh, one frame in five stays
+ * twice as long on a 60 Hz screen, and 40 % of frames do at 120 Hz. A GIF's delays are whole
+ * centiseconds, so no GIF rate above 20 fps divides 60 Hz; a WebP's are whole milliseconds,
+ * and 33, 33, 34 ms land on every other refresh at 60 Hz (every fourth at 120 Hz). 30 rather
+ * than 60 leaves a player that is not locked to the refresh a whole refresh of slack, so it
+ * still shows each frame for the same time. maxBytes keeps GitHub showing it.
  */
-export const HERO = { fps: 60, maxBytes: 8e6 };
+export const HERO = { fps: 30, maxBytes: 8e6 };
 const PALETTE = 'split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=none';
 
 /** Smallest whole multiple of the scene's grid at least minWidth wide. */

@@ -38,11 +38,14 @@
   .media { position: relative; aspect-ratio: 16 / 9; background: #05060b; overflow: hidden; display: grid; place-items: center; }
   .media img, .media canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
   .media .tag { position: absolute; left: 8px; top: 8px; line-height: 0; z-index: 2; }
-  /* Live scene over the poster: inert (the card's button gets the clicks and the focus), drawn at
-     twice the card's size then halved, so the scene has the pixel grid of its own page. */
+  /* Live scene over the poster: inert (the card's button gets the clicks and the focus). A dithered
+     diorama sizes its pixel grid from the window, so it is drawn at twice the card's size then halved
+     (the grid of its own page, as on the poster); 2D scenes have a fixed grid that the engine scales by
+     a whole factor itself, and the full-resolution modes keep readable glyphs, so they run at card size. */
   .live { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 1; }
   .live.on { opacity: 1; }
-  .live iframe { position: absolute; left: 0; top: 0; width: 200%; height: 200%; border: 0; transform: scale(0.5); transform-origin: 0 0; background: #05060b; }
+  .live iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #05060b; }
+  .live.grid2 iframe { width: 200%; height: 200%; transform: scale(0.5); transform-origin: 0 0; }
   @media (prefers-reduced-motion: reduce) { .live { transition: none; } }
   .meta { padding: 10px 12px 12px; display: grid; gap: 6px; }
   .meta .title { line-height: 0; min-height: 20px; }
@@ -123,8 +126,9 @@
   // At most MAX_LIVE run at once (each is a WebGL context and a render loop); the others wait
   // on their poster and take a slot, in page order, when one frees. Off screen, while the
   // viewer is open, or with reduced motion, the iframe is unloaded (about:blank releases its
-  // context). The layer is shown once the scene has drawn a frame; a scene that reports an
-  // error or draws nothing within READY_MS is dropped for good and the poster stays.
+  // context). The layer is shown once the scene has drawn a frame. A scene that reports an
+  // error is dropped for good and the poster stays; one that draws nothing within READY_MS
+  // (a slow device starting several) is unloaded and tried again when the card comes back.
   const live = (function () {
     const MAX_LIVE = (window.innerWidth || 0) < 720 ? 2 : 4;
     const READY_MS = 8000;
@@ -135,7 +139,12 @@
     let polling = false;
     const io = typeof IntersectionObserver === 'function'
       ? new IntersectionObserver((entries) => {
-        entries.forEach((en) => { const c = cards.find((x) => x.layer === en.target); if (c) c.onscreen = en.isIntersecting; });
+        entries.forEach((en) => {
+          const c = cards.find((x) => x.layer === en.target);
+          if (!c) return;
+          c.onscreen = en.isIntersecting;
+          if (!c.onscreen) c.slow = false;
+        });
         update();
       })
       : null;
@@ -158,6 +167,7 @@
       poll();
     }
     function fail(c) { c.failed = true; stop(c); update(); }
+    function giveUp(c) { c.slow = true; stop(c); update(); }
     // Watches the scenes on each animation frame while any is loaded.
     function poll() {
       if (polling) return;
@@ -170,7 +180,7 @@
           try { dk = c.frame.contentWindow && c.frame.contentWindow.__DK; } catch (err) { dk = { frame: 1 }; } // another origin: trust its load
           if (dk && dk.error) { fail(c); continue; }
           if (dk && dk.frame > 0) { c.layer.classList.add('on'); continue; }
-          if ((now || performance.now()) - c.since > READY_MS) { fail(c); continue; }
+          if (!c.layer.classList.contains('on') && (now || performance.now()) - c.since > READY_MS) { giveUp(c); continue; }
           waiting = true;
         }
         // Running scenes stay watched too: one that fails later gives its poster back.
@@ -179,7 +189,7 @@
       });
     }
     function update() {
-      const want = (c) => c.onscreen && !c.failed && !held && !still();
+      const want = (c) => c.onscreen && !c.failed && !c.slow && !held && !still();
       cards.forEach((c) => { if (!want(c)) stop(c); });
       let n = cards.filter((c) => c.frame).length;
       for (const c of cards) {
@@ -190,7 +200,7 @@
     if (reduce && reduce.addEventListener) reduce.addEventListener('change', update);
     return {
       watch(layer, e) {
-        cards.push({ layer, e, onscreen: false, frame: null, since: 0, failed: false });
+        cards.push({ layer, e, onscreen: false, frame: null, since: 0, failed: false, slow: false });
         if (io) io.observe(layer);
       },
       hold(on) { held = on; update(); },
@@ -237,7 +247,7 @@
     D.palette(e.palette).hex.forEach((c) => { const s = document.createElement('i'); s.style.background = c; sw.appendChild(s); });
     meta.append(t, where, how, sw);
     const layer = document.createElement('div');
-    layer.className = 'live';
+    layer.className = e.kind === 'diorama' && e.mode === 'dither' ? 'live grid2' : 'live';
     layer.setAttribute('aria-hidden', 'true');
     art.append(open, layer, meta);
     live.watch(layer, e);

@@ -142,14 +142,26 @@ test('gallery: the poster stays until the live scene has painted, and comes back
   assert.deepEqual(b.errors, []);
 });
 
-test('gallery: a scene that never paints gives up and keeps the poster', () => {
+test('gallery: a scene that never paints gives up, keeps the poster, and is tried again next time', () => {
   const b = gallery();
   const L = layer(b);
   b.intersect(L, true);
   liveFrame(b).contentWindow = { __DK: { frame: 0, error: null } };
   b.tick(60, 200);
   assert.equal(liveFrame(b), undefined);
+  b.intersect(L, true);
+  assert.equal(liveFrame(b), undefined, 'not reloaded in a loop while it stays on screen');
+  b.intersect(L, false);
+  b.intersect(L, true);
+  assert.ok(liveFrame(b), 'tried again when the card comes back');
   assert.deepEqual(b.errors, []);
+});
+
+test('gallery: dithered dioramas run at twice the card size (their page grid), 2D scenes at card size', () => {
+  const b = gallery();
+  CATALOG.forEach((e, i) => {
+    assert.equal(layer(b, i).className.includes('grid2'), e.kind === 'diorama' && e.mode === 'dither', e.id);
+  });
 });
 
 test('gallery: only a few live scenes at once, the next one starts when a slot frees', () => {
