@@ -224,6 +224,11 @@ test('curves: the ease-out curves start at 0, end at 1, rise and slow down', () 
   assert.ok(D.ease.outCubic(0.5) === 0.875, 'existing curves unchanged');
 });
 
+test('curves: motion is in the k context of both scene kinds', () => {
+  assert.equal(D.headless.pixels({ size: [8, 8] }).k.motion, D.motion);
+  assert.equal(D.headless.world({ build() {} }).k.motion, D.motion);
+});
+
 test('curves: flight under drag and gravity', () => {
   const { flight, drag } = D.motion;
   assert.deepEqual(flight(0, 10, -20, 2, 9.8), [0, 0]);
@@ -247,9 +252,13 @@ for (const [id, budget] of PERF) {
     const ex = prepare(path.join(SKILL_DIR, 'examples', id + '.html'), { view: { w: 1440, h: 810 } });
     const P = ex.period;
     for (let i = 0; i < 8; i++) ex.render((P * i) / 8);
-    const n = 40, t0 = process.hrtime.bigint();
-    for (let i = 0; i < n; i++) ex.render((P * i) / n);
-    const ms = Number(process.hrtime.bigint() - t0) / 1e6 / n;
+    // best of three batches: a busy machine slows a batch down, never speeds one up
+    const n = 24, batch = () => {
+      const t0 = process.hrtime.bigint();
+      for (let i = 0; i < n; i++) ex.render((P * i) / n);
+      return Number(process.hrtime.bigint() - t0) / 1e6 / n;
+    };
+    const ms = Math.min(batch(), batch(), batch());
     t.diagnostic(`${id}: ${ms.toFixed(2)} ms per frame at ${ex.w}×${ex.h}`);
     assert.ok(ms < budget, `${ms.toFixed(2)} ms per frame`);
   });

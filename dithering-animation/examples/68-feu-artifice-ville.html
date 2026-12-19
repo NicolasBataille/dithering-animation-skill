@@ -103,7 +103,7 @@ Dither.pixels({
   setup(g, k) {
     k.state = {
       shells: makeShells(k.rng),
-      trails: Dither.glyphs.layer({ ramp: 'sparks', palette: 'champagne', mode: 'ink', measure: 'max' }),
+      trails: Dither.glyphs.layer({ ramp: ' .:+*', palette: 'champagne', mode: 'ink', measure: 'max' }),
       city: Dither.glyphs.layer({ ramp: 'classic', palette: 'champagne', mode: 'over', bg: '#020308' }),
       sky: null, key: '',
       stars: Array.from({ length: 160 }, () => ({ u: k.rng(), v: k.rng() * HORIZON, b: k.rng(), n: 1 + Math.floor(k.rng() * 3), o: k.rng() })),
@@ -177,12 +177,13 @@ Dither.pixels({
         const fade = Math.pow(1 - u, 1.3), col = mix(HUE.white, sh.hue, Math.min(1, u * 6));
         const twinkle = u > 0.65 && sh.type !== 'peony' ? 0.55 + 0.45 * Math.sin(TAU * (st.o + a * 11)) : 1;
         g.halo(x, y, 1.25 * U, 7 * U, col, 1.1 * fade * twinkle);
-        const [ns, dt] = Tp.trail;
-        for (let j = 1; j <= ns; j++) {
+        // trails appear as the stars brake: at the opening, the stars and the flash carry it alone
+        const [ns, dt] = Tp.trail, grow = Dither.smoothstep(0.3, 0.9, a);
+        for (let j = 1; j <= ns && grow > 0; j++) {
           const aj = a - j * dt;
           if (aj <= 0) break;
           const [tx, ty] = flight(aj, st.dx * v, st.dy * v, Tp.drag, grav);
-          trail(bx + tx, by + ty, sh.type === 'willow' ? HUE.gold : sh.hue, Math.min(1, 1.35 * fade * (1 - j / (ns + 1))));
+          trail(bx + tx, by + ty, sh.type === 'willow' ? HUE.gold : sh.hue, Math.min(1, 1.2 * grow * fade * (1 - j / (ns + 1))));
         }
       }
     }

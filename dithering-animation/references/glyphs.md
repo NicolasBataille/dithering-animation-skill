@@ -51,7 +51,7 @@ A custom ramp is any string of characters the font has; an unknown character thr
 
 - Glyphs need a fine raster: `pixelSize: 2` (a character is 12 × 16 CSS px) or `1`. At 3 and above they get coarse.
 - Let the grid follow the window (no fixed `size`): a large fixed image shown in a small gallery card is scaled down and the characters turn to mush.
-- One cell costs one pixel of the field: 120 × 50 cells is 6 000 pixels to compute, which leaves room for real work per cell (a ray march per column in example 69). The dithering of the full raster is the main cost. A whole frame of each of the three examples takes 4 to 5 ms at 720 × 405 in Node; `tests/glyphs.test.mjs` measures them and fails above 8.3 ms, half of a 60 fps frame.
+- One cell costs one pixel of the field: 120 × 50 cells is 6 000 pixels to compute, which leaves room for real work per cell (a ray march per column in example 69). The dithering of the full raster is the main cost. A whole frame of each of the three examples takes 4 to 5 ms for a 1440 × 810 window (a 720 × 405 raster) and 6 to 8.5 ms for 1920 × 1080, in Node; `tests/glyphs.test.mjs` measures them at the first size and fails above 8.3 ms, half of a 60 fps frame. Beyond that, on a slow machine, cap the frame rate with `fps: 30`.
 
 ## Mixing glyphs and dithering
 

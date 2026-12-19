@@ -1756,7 +1756,7 @@ void main(){
     const seeded = rng(spec.seed || 1);
     const k = {
       THREE, scene, camera, sun, hemi, palette: P, pal: P.color, period: spec.period > 0 ? spec.period : 12,
-      L: makeLoop(spec.period > 0 ? spec.period : 12), rng: seeded, random: seeded, noise2, fbm2, loopNoise, ease, clamp, lerp, smoothstep, fract, TAU,
+      L: makeLoop(spec.period > 0 ? spec.period : 12), rng: seeded, random: seeded, noise2, fbm2, loopNoise, ease, motion, clamp, lerp, smoothstep, fract, TAU,
       kit: api.kit, pointer: { x: 0.5, y: 0.5, active: false, down: false, clicks: 0 }, scroll: { y: 0, p: 0 }, aspect,
       add(...objs) { objs.forEach((o) => scene.add(o)); return objs[0]; },
       t: 0, phase: 0, state: {},

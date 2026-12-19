@@ -76,7 +76,7 @@ Dither.pixels({
       const b = st.b * (0.6 + 0.4 * Math.sin(TAU * (st.n * t / P + st.o)));
       if (b > 0.22) put(cx, cy, b > 0.5 ? 0.42 : 0.14, PALE);
     }
-    for (let cx = 0; cx < cols; cx++) if ((cx * 7 + Math.floor(t / P * 28)) % 11 === 0) put(cx, hy - 1, 0.14, FAR);
+    for (let cx = 0; cx < cols; cx++) if ((cx * 7 + Math.floor(t / P * 33)) % 11 === 0) put(cx, hy - 1, 0.14, FAR);
     // Sea: one march per column, from near to far.
     for (let cx = 0; cx < cols; cx++) {
       const sx = (cx + 0.5 - cols / 2) / fx;
