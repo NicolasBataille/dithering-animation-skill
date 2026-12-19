@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks that every relative link and image resolves to a file:
 //   - Markdown at the root and in the skill (README, CHANGELOG, SKILL.md, references/, CATALOG.md);
-//   - HTML of the site in docs/, including the thumbnails and pages the gallery loads at run time.
+//   - HTML of the site in docs/, including the previews and pages the gallery loads at run time.
 // Absolute URLs are only allowed in the site's <head> (canonical, Open Graph) and in Markdown.
 //
 //   node tools/build-site.mjs && node tools/check-links.mjs
@@ -54,7 +54,7 @@ function checkSiteRuntime(problems) {
   const root = {};
   new Function('window', fs.readFileSync(path.join(SITE, 'examples', 'catalog.js'), 'utf8'))(root);
   for (const e of root.DITHER_CATALOG) {
-    for (const p of ['examples/' + e.file, 'captures/' + e.id + '.png']) {
+    for (const p of ['examples/' + e.file, 'captures/' + e.id + '.png', 'captures/' + e.id + '.webp']) {
       if (!fs.existsSync(path.join(SITE, p))) problems.push(`docs: gallery needs ${p}`);
     }
   }

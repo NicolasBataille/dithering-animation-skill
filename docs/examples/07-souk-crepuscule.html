@@ -1,31 +1,31 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Souk au crépuscule — diorama tramé</title>
+<title>Souk at dusk — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Place du marché d'une médina du Maghreb au Moyen Âge, crépuscule de printemps, humeur animée :
-// fontaine à vasque au centre, étals sous auvents rayés, tapis qui sèchent au vent, lanternes et
-// fenêtres qui s'allument, marchands, passants, âne bâté, chats des terrasses, pigeons, fumée d'épices.
+// The market square of a North African medina in the Middle Ages, spring dusk, a busy mood:
+// basin fountain in the middle, stalls under striped awnings, rugs drying in the wind, lanterns and
+// windows coming on, merchants, passers-by, a pack donkey, rooftop cats, pigeons, spice smoke.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
-// Palette « désert » : chaque couleur de la scène vient d'ici.
+// "Desert" palette: every colour in the scene comes from it.
 const C = {
   ink: '#1b0f0b', umber: '#3d2016', brown: '#6b3a20', rust: '#9c5a2c', ochre: '#c7833c', sand: '#e2ac5a',
   wheat: '#f1cf8b', cream: '#fbedc7', white: '#fffaf0', sky: '#9cc3d5', blue: '#5e8fae', navy: '#35546f',
   olive: '#6f7d3a', moss: '#475226', red: '#a3402b', orange: '#e06d3b',
 };
 const PLAZA = 12.5;
-// Pas de bleu sous la lumière orangée du soir (il tournerait à l'olive) : rouges, orangés, olive.
+// No blue under the orange evening light (it would turn olive): reds, oranges, olive.
 const AWNINGS = [[C.red, C.cream], [C.orange, C.cream], [C.olive, C.wheat], [C.red, C.wheat], [C.rust, C.cream], [C.orange, C.wheat], [C.olive, C.cream], [C.red, C.white]];
 const GOODS = [C.red, C.orange, C.sand, C.olive, C.ochre, C.rust];
 
-// Pavés de la place : grandes dalles de grès, anneau clair autour de la fontaine.
+// Paving of the square: large sandstone slabs, a light ring round the fountain.
 function groundColor(x, y, z) {
   const r = Math.hypot(x, z), n = Dither.noise2(x * 0.45, z * 0.45, 5);
   if (r > 3.3 && r < 4.1) return C.cream;
@@ -33,13 +33,13 @@ function groundColor(x, y, z) {
   return n > 0.55 ? C.sand : C.wheat;
 }
 
-// Maison à toit-terrasse : murs, parapet, porte, fenêtres (dont certaines s'allumeront).
+// Flat-roofed house: walls, parapet, door, windows (some of which will light up).
 function building(still, windows, b, R, lights = true) {
   const [x, z, w, d, h, wall] = b, g = new THREE.Group();
   g.add(K.box(w, h, d, wall));
   const lip = wall === C.cream ? C.wheat : C.cream;
   for (const [px, pz, pw, pd] of [[0, d / 2 - 0.15, w, 0.3], [0, -d / 2 + 0.15, w, 0.3], [w / 2 - 0.15, 0, 0.3, d], [-w / 2 + 0.15, 0, 0.3, d]]) g.add(K.box(pw, 0.5, pd, lip, { x: px, y: h, z: pz }));
-  // façade tournée vers la place
+  // front facing the square
   const toX = Math.abs(x) > Math.abs(z), sgn = toX ? -Math.sign(x) : -Math.sign(z);
   const face = (u, v, dw, dh, mat) => {
     const m = toX ? K.box(0.08, dh, dw, null, { material: mat, x: sgn * (w / 2 + 0.03), y: v, z: u, cast: false })
@@ -55,7 +55,7 @@ function building(still, windows, b, R, lights = true) {
     face(u, h * 0.62, 0.55, 0.7, mat);
     if (lit) windows.push({ mat, on: R(), dur: 0.35 + R() * 0.45 });
   }
-  if (!lights) {                                        // toits du second rang : coupole, édicule, linge
+  if (!lights) {                                        // second-row roofs: dome, kiosk, washing
     const v = R();
     if (v < 0.3) g.add(K.sphere(1.1, C.white, { x: (R() - 0.5) * w * 0.4, y: h, z: (R() - 0.5) * d * 0.4, seg: 10, rings: 6 }));
     else if (v < 0.6) g.add(K.box(1.6, 1.4, 1.6, lip, { x: w * 0.2, y: h, z: -d * 0.2 }));
@@ -64,11 +64,11 @@ function building(still, windows, b, R, lights = true) {
   still.add(g);
 }
 
-// Étal : table, marchandises, auvent rayé sur quatre perches, lanterne sous l'auvent.
+// Stall: table, goods, striped awning on four poles, lantern under the awning.
 function stall(k, i, a, still, live) {
   const R = k.rng, g = new THREE.Group(), r = 7.6;
   g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-  g.rotation.y = Math.PI - a;                        // l'avant (+x) regarde la fontaine
+  g.rotation.y = Math.PI - a;                        // the front (+x) faces the fountain
   const fixed = new THREE.Group();
   fixed.add(K.box(1.3, 0.75, 2.6, C.brown));
   for (let j = 0; j < 4; j++) {
@@ -77,7 +77,7 @@ function stall(k, i, a, still, live) {
     else fixed.add(K.cone(0.27, 0.42, c, { x: 0.1, y: 0.75, z: zz, seg: 6 }));
   }
   for (const [px, pz] of [[0.85, 1.4], [0.85, -1.4], [-0.95, 1.4], [-0.95, -1.4]]) fixed.add(K.cyl(0.06, 0.06, px > 0 ? 2.15 : 2.55, C.umber, { x: px, z: pz, seg: 4 }));
-  fixed.add(K.box(0.8, 0.55, 1.2, C.rust, { x: -0.6, z: 0.2 }));            // jarres et ballots derrière
+  fixed.add(K.box(0.8, 0.55, 1.2, C.rust, { x: -0.6, z: 0.2 }));            // jars and bales at the back
   g.add(K.bake(fixed));
   const strips = new THREE.Group();
   strips.position.set(-0.95, 2.55, 0);
@@ -95,7 +95,7 @@ function stall(k, i, a, still, live) {
   return { g, awning, lamp, seller, seed: R() };
 }
 
-// Tapis suspendu (bordure, champ, médaillon) qui pivote autour de sa tringle.
+// Hanging rug (border, field, medallion) that swings about its rail.
 function carpet(c1, c2, c3) {
   const g = new THREE.Group();
   g.add(K.box(0.06, 1.9, 1.25, c1, { center: true, y: -0.95 }));
@@ -105,7 +105,7 @@ function carpet(c1, c2, c3) {
 }
 
 Dither.diorama({
-  title: 'Souk au crépuscule',
+  title: 'Souk at dusk',
   palette: 'desert',
   period: P,
   background: C.umber,
@@ -118,7 +118,7 @@ Dither.diorama({
     const R = k.rng, still = new THREE.Group(), live = new THREE.Group(), windows = [];
     k.add(K.terrain({ size: [110, 110], seg: [72, 72], height: () => 0, color: groundColor, cast: false }));
 
-    // Premier rang de maisons autour de la place, rues laissées ouvertes ; second rang au-delà.
+    // First row of houses round the square, streets left open; second row beyond.
     const ring = [
       [-14, -15.5, 7, 7, 5.5, C.cream], [-6.2, -16.5, 6, 6, 4.4, C.wheat], [12.5, -15.5, 6, 7, 4.8, C.cream],
       [-16.5, -7, 6, 6, 4.2, C.sand], [-16.5, 0.5, 6, 6, 5.2, C.cream], [-17, 9, 7, 6, 4, C.wheat],
@@ -132,9 +132,9 @@ Dither.diorama({
       building(still, windows, [x, z, 6 + R() * 1.6, 6 + R() * 1.6, 3.4 + R() * 3, [C.cream, C.wheat, C.sand, C.cream][Math.floor(R() * 4)]], R, false);
     }
 
-    // Faïence et eau non éclairées : la lumière orangée du soir sur du bleu donnerait un olive.
+    // Tiles and water unlit: orange evening light on blue would give olive.
     const tileMat = K.glow(C.blue, 1);
-    // Mosquée et minaret au nord : dôme blanc, bandeaux de faïence, lanterne au sommet.
+    // Mosque and minaret to the north: white dome, tile bands, lantern at the top.
     still.add(K.box(8, 6, 7, C.cream, { x: 2.8, z: -17 }));
     still.add(K.sphere(2.6, C.white, { x: 2.8, y: 6, z: -17, seg: 14, rings: 8 }));
     const minaret = new THREE.Group();
@@ -151,7 +151,7 @@ Dither.diorama({
     minaret.position.set(8.4, 0, -14.6);
     still.add(minaret);
 
-    // Fontaine : vasque à huit pans carrelée, colonne, bol, jet.
+    // Fountain: tiled eight-sided basin, column, bowl, jet.
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU, seg = K.box(0.4, 0.8, 2.05, i % 2 ? C.cream : C.white, { center: true, x: Math.cos(a) * 2.6, y: 0.4, z: Math.sin(a) * 2.6 });
       seg.rotation.y = -a;
@@ -174,7 +174,7 @@ Dither.diorama({
       drops.push(d);
     }
 
-    // Étals en couronne, avec deux brûle-parfums dont la fumée monte.
+    // Stalls in a ring, with two incense burners sending up smoke.
     const stalls = [];
     for (let i = 0; i < 8; i++) stalls.push(stall(k, i, (i / 8) * TAU + 0.39, still, live));
     const smokes = [1, 5].map((i, j) => {
@@ -185,7 +185,7 @@ Dither.diorama({
       return sm;
     });
 
-    // Tapis à sécher sur un portant, entre deux étals.
+    // Rugs drying on a rack, between two stalls.
     const carpets = [];
     const rack = new THREE.Group();
     rack.position.set(-9.6, 0, 3.2);
@@ -200,7 +200,7 @@ Dither.diorama({
     });
     live.add(rack);
 
-    // Guirlandes de lanternes au-dessus de la place.
+    // Strings of lanterns above the square.
     const lamps = [];
     const garland = (a, b, n) => {
       let prev = null;
@@ -229,14 +229,14 @@ Dither.diorama({
       return l;
     });
 
-    // Palmiers de la place.
+    // Palm trees on the square.
     const palms = [[-10.5, -9.5], [10.8, 8.4], [11.2, -9.6]].map(([x, z], i) => {
       const p = K.tree.palm({ x, z, h: 6 + i, lean: 0.18, seed: 4 + i, colors: [C.moss, C.olive], trunk: C.rust });
       k.add(p);
       return p;
     });
 
-    // Passants autour de la fontaine, dans les deux sens.
+    // Passers-by round the fountain, in both directions.
     const loop = K.path(Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * TAU, r = 4.95 + 0.35 * Math.sin(3 * a); return [Math.cos(a) * r, Math.sin(a) * r]; }), true);
     const walkers = [];
     const robes = [C.cream, C.white, C.red, C.wheat, C.olive, C.orange, C.rust];
@@ -246,7 +246,7 @@ Dither.diorama({
       k.add(f.group);
       walkers.push({ f, off: i / 7 + R() * 0.05, dir: i % 3 === 2 ? -1 : 1 });
     }
-    // Deux voisines qui bavardent, une enfant qui court entre elles et la fontaine.
+    // Two neighbours chatting, a child running between them and the fountain.
     const gossip = [[-3.4, 9.5, 0.2], [-1.9, 9.9, Math.PI + 0.3]].map(([x, z, ry], i) => {
       const f = K.figure({ h: 1.55, body: i ? C.red : C.olive, skin: C.ochre, robe: true, arms: i ? C.red : C.olive, hair: C.ink });
       f.group.position.set(x, 0, z); f.group.rotation.y = ry;
@@ -258,7 +258,7 @@ Dither.diorama({
     k.add(child.group);
     const run = K.path([[-2.6, 8.6], [0.6, 6.5], [3.2, 7.3], [1.2, 9.3]], true);
 
-    // Âne bâté mené par son maître dans la rue du sud.
+    // Pack donkey led by its owner in the south street.
     const donkey = K.quadruped({ size: 1.25, color: C.rust, color2: C.brown, legs: C.umber, ears: C.brown, tail: C.umber });
     donkey.group.add(K.box(0.7, 0.5, 0.9, C.orange, { center: true, y: 1.05 }));
     donkey.group.rotation.order = 'YXZ';
@@ -268,7 +268,7 @@ Dither.diorama({
     k.add(driver.group);
     const street = K.path([[2.2, 34], [2.1, 22], [1.4, 13.5], [-1.6, 9.8]], false);
 
-    // Chats : un qui longe un parapet, un qui guette au bord d'une terrasse.
+    // Cats: one walking along a parapet, one watching from the edge of a roof terrace.
     const cat = K.quadruped({ size: 0.55, color: C.ink, color2: C.ink, legs: C.ink, ears: C.ink, tail: C.ink, legH: 0.42 });
     cat.group.rotation.order = 'YXZ';
     k.add(cat.group);
@@ -277,7 +277,7 @@ Dither.diorama({
     cat2.group.position.set(13.65, 6.1, 1.8); cat2.group.rotation.y = Math.PI;
     k.add(cat2.group);
 
-    // Pigeons : une volée qui tourne, trois qui picorent près de la fontaine.
+    // Pigeons: a flock circling, three pecking near the fountain.
     const flock = Array.from({ length: 7 }, () => { const b = K.bird({ size: 0.75, color: C.white, wing: C.cream }); b.group.rotation.order = 'YXZ'; k.add(b.group); return b; });
     const peckers = [[3.3, 1.8], [2.9, 2.6], [-3.1, -1.6]].map(([x, z], i) => {
       const p = new THREE.Group();
@@ -299,11 +299,11 @@ Dither.diorama({
     const s = k.state, L = k.L, ph = t / P, E = k.ease.inOutSine;
     const c = new THREE.Color(), deep = new THREE.Color(C.navy), mid = new THREE.Color(C.blue), light = new THREE.Color(C.sky), foam = new THREE.Color(C.white);
 
-    // Vasque : ondes concentriques qui partent du bol.
+    // Basin: concentric ripples spreading from the bowl.
     const pos = s.pool.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const r = Math.hypot(pos.getX(i), pos.getZ(i)), w = Math.sin(TAU * (r * 0.9 - 6 * ph));
-      // couleurs continues (pas de seuil) : la trame fait les bandes, la boucle reste sans à-coup
+      // continuous colours (no threshold): the dither makes the bands, the loop stays smooth
       if (r < 1.1) c.copy(light).lerp(foam, k.smoothstep(-0.2, 0.6, w));
       else c.copy(deep).lerp(mid, k.smoothstep(-0.6, 0.1, w)).lerp(light, k.smoothstep(0.45, 0.95, w));
       s.poolCols[i * 3] = c.r; s.poolCols[i * 3 + 1] = c.g; s.poolCols[i * 3 + 2] = c.b;
@@ -315,7 +315,7 @@ Dither.diorama({
       d.scale.setScalar(Math.sin(Math.PI * u));
     });
 
-    // Auvents qui battent, tapis au vent, marchands qui vantent leurs produits.
+    // Awnings flapping, rugs in the wind, merchants crying their wares.
     s.stalls.forEach((st, i) => {
       st.awning.rotation.z = -0.2 + 0.035 * L.sin(t, 3 + (i % 3), st.seed);
       const call = L.wave(t, 2 + (i % 2), st.seed);
@@ -330,7 +330,7 @@ Dither.diorama({
     s.palms.forEach((p, i) => K.sway(p.userData.crown, t, L, 0.06, 2, i));
     s.smokes.forEach((m) => m.update(t));
 
-    // Lumières du soir : lanternes qui vacillent, fenêtres qui s'allument et s'éteignent, minaret.
+    // Evening lights: flickering lanterns, windows going on and off, minaret.
     s.lamps.forEach((l) => l.m.color.copy(l.base).multiplyScalar(1.3 + 0.6 * L.noise(t, l.seed, 6)));
     s.lights.forEach((l, i) => K.flicker(l, t, L, i ? 6 : 9, 0.3, i * 2.3, 5));
     const dark = new THREE.Color(C.umber), lit = new THREE.Color(C.sand);
@@ -341,7 +341,7 @@ Dither.diorama({
     const call = k.smoothstep(0.2, 0.3, ph) * k.smoothstep(0.95, 0.85, ph);
     s.minaretLamp.color.copy(dark).lerp(lit, call).multiplyScalar(1 + 0.8 * call);
 
-    // Passants : vitesse qui varie, pas comptés sur la distance.
+    // Passers-by: varying speed, steps counted along the distance.
     s.walkers.forEach((w, i) => {
       const v = ph + Math.sin(TAU * 2 * ph + i) * 0.5 / (TAU * 2), u = w.off + w.dir * v;
       K.follow(w.f.group, s.loop, u);
@@ -358,8 +358,8 @@ Dither.diorama({
     s.child.pose(cu * s.runSteps, 1);
     s.child.group.position.y = 0.12 * Math.abs(Math.sin(TAU * cu * s.runSteps / 2));
 
-    // Âne : entre sur la place, s'arrête, ressort ; le meneur marche devant.
-    // planning : entrer (0-38 %), s'arrêter et faire demi-tour, ressortir (55-93 %), demi-tour.
+    // Donkey: comes into the square, stops, goes out again; the driver walks in front.
+    // schedule: come in (0-38 %), stop and turn round, go out (55-93 %), turn round.
     let u, turn, rest = 0, lead;
     if (ph < 0.38) { u = E(ph / 0.38); turn = 0; lead = 1; }
     else if (ph < 0.55) { const q = (ph - 0.38) / 0.17; u = 1; turn = Math.PI * E(q); rest = Math.sin(Math.PI * q); lead = 1 - 2 * E(q); }
@@ -373,7 +373,7 @@ Dither.diorama({
     s.donkey.graze(0.6 * rest);
     s.driver.pose(ahead * s.streetSteps, 1);
 
-    // Chats : aller-retour sur le parapet ; l'autre remue la queue.
+    // Cats: back and forth on the parapet; the other one swishes its tail.
     const cp = L.pingpong(t, 1);
     K.follow(s.cat.group, s.ledgeB, cp, null, 4.7);
     s.cat.group.rotation.y += Math.PI * (k.smoothstep(0.46, 0.54, ph) + k.smoothstep(0.92, 1, ph));
@@ -382,7 +382,7 @@ Dither.diorama({
     s.cat2.parts.tail.rotation.z = 0.6 + 0.5 * L.sin(t, 6);
     s.cat2.graze(0.25 * L.wave(t, 2, 0.3));
 
-    // Pigeons : la volée tourne et plane ; les autres picorent.
+    // Pigeons: the flock circles and glides; the others peck.
     s.flock.forEach((b, i) => {
       const a = TAU * (ph * 2 + i / 7 * 0.35), r = 9 + 1.2 * Math.sin(i * 1.7), y = 8 + 0.8 * Math.sin(i) + 0.6 * L.sin(t, 3, i * 0.1);
       b.group.position.set(Math.cos(a) * r, y, Math.sin(a) * r);

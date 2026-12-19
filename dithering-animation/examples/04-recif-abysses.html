@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Récif des abysses — diorama tramé</title>
+<title>Deep reef — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Récif d'un océan tropical sous une surface qui ondule : coraux, anémones, éventails, algues,
-// banc de poissons, méduses, raie manta, plongeur et ses bulles, rais de lumière.
+// A tropical ocean reef under a rippling surface: corals, anemones, sea fans, weed,
+// school of fish, jellyfish, manta ray, a diver and his bubbles, light shafts.
 const K = Dither.kit, P = 30, TAU = Math.PI * 2;
 const C = {
   abyss: '#01040d', ink: '#021025', deep: '#04203f', navy: '#073059', blue: '#0b4878', sea: '#106a96', lagoon: '#1a92b5',
@@ -41,7 +41,7 @@ function seaFan(x, z, c, ry) {
   g.add(K.mesh(new THREE.CircleGeometry(1.7, 9, 0, Math.PI), K.mat(c, { side: THREE.DoubleSide }), { y: 0.1 }));
   return K.place(g, { x, y: H(x, z) - 0.15, z, ry });
 }
-// Algue : segments articulés qui ondulent, la courbure se propage vers la pointe.
+// Weed: jointed segments that sway, the bend travels towards the tip.
 function kelp(x, z, n, R) {
   const root = new THREE.Group(), joints = [];
   root.position.set(x, H(x, z) - 0.1, z);
@@ -74,8 +74,8 @@ function manta() {
 }
 
 Dither.diorama({
-  title: 'Récif des abysses',
-  palette: 'abysses',
+  title: 'Deep reef',
+  palette: 'abyss',
   period: P,
   background: C.blue,
   fog: { color: C.blue, near: 48, far: 135 },
@@ -93,7 +93,7 @@ Dither.diorama({
         return n > 0.7 ? C.foam : n > 0.42 ? C.aqua : C.lagoon;
       },
     }));
-    // Surface vue d'en dessous : faces arrière, non éclairée, reflets qui glissent.
+    // Surface seen from below: back faces, unlit, sliding highlights.
     const surf = K.water({
       size: [220, 220], seg: [100, 100], level: 16.5, period: P, depthAt: (x, z) => 1.4 + Math.hypot(x, z) * 0.09,
       deep: C.lagoon, mid: C.aqua, shallow: C.foam, spray: C.pearl, foam: C.pearl, foamDepth: 0.01, crest: 0.5, crestGrain: 0.6,
@@ -102,7 +102,7 @@ Dither.diorama({
     surf.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
     k.add(surf.mesh);
 
-    // Récif : rochers, coraux branchus, cerveaux, tables, éponges, éventails.
+    // Reef: rocks, branching corals, brain corals, table corals, sponges, sea fans.
     for (let i = 0; i < 36; i++) {
       const a = R() * TAU, r = R() * 8, x = Math.cos(a) * r, z = Math.sin(a) * r - 1;
       still.add(K.blob(1 + R() * 1.3, R() > 0.5 ? C.navy : C.blue, { jitter: 0.4, seed: i, squash: 0.7, x, y: H(x, z) - 0.3, z }));
@@ -127,13 +127,13 @@ Dither.diorama({
       k.add(kp.root);
       return kp;
     });
-    // Rais de lumière : colonnes translucides inclinées qui palpitent.
+    // Light shafts: slanted translucent columns that pulse.
     const rays = [[-8, -6, 3], [-2, -12, 2.2], [5, -8, 2.6], [12, -14, 3.2], [-16, -14, 2.4], [2, 2, 1.6]].map(([x, z, w], i) => {
       const m = K.glow(C.foam, 1, { opacity: 0.1 });
       k.add(K.box(w, 30, w * 0.6, null, { material: m, center: true, x, y: 9, z, rz: 0.28, rx: 0.12, cast: false, receive: false }));
       return m;
     });
-    // Banc de poissons : chacun garde sa place dans le banc, nage et ondule.
+    // School of fish: each keeps its place in the school, swims and wriggles.
     const school = K.path([[0, 9, 10.5], [11.5, 8.5, 4], [10.5, 10, -9], [-2, 9.5, -12.5], [-12.5, 8.5, -4], [-10.5, 9, 7]], true);
     const fish = Array.from({ length: 34 }, (_, i) => {
       const f = K.fish({ size: 0.68, color: i % 3 ? C.gold : C.pearl, fin: C.coral });
@@ -142,7 +142,7 @@ Dither.diorama({
       return { f, lag: R() * 0.06, off: [(R() - 0.5) * 3.4, (R() - 0.5) * 2, (R() - 0.5) * 3.4], seed: R() };
     });
     const clowns = [0, 1].map(() => { const f = K.fish({ size: 0.38, color: C.coral, fin: C.pearl }); k.add(f.group); return f; });
-    // Méduses : cloche qui pulse, tentacules, lente dérive.
+    // Jellyfish: pulsing bell, tentacles, slow drift.
     const jellies = [[8, 10.5, -5, C.rose], [-9, 11.5, 2, C.pearl], [3, 12.5, 7, C.violet]].map(([x, y, z, c], i) => {
       const g = new THREE.Group(), bell = new THREE.Group(), m = K.glow(c, 1.1, { opacity: 0.7 });
       bell.add(K.mesh(new THREE.SphereGeometry(0.7, 10, 5, 0, TAU, 0, Math.PI / 2), m, { cast: false }));
@@ -155,7 +155,7 @@ Dither.diorama({
     ray.group.scale.setScalar(1.6);
     k.add(ray.group);
     const rayPath = K.path([[-4, 10, 4], [8, 11, -4], [2, 12, -16], [-12, 10.5, -14], [-15, 9.5, -2]], true);
-    // Plongeur : nage jusqu'à l'anémone, observe, fait demi-tour ; ses bulles remontent.
+    // Diver: swims to the anemone, watches, turns back; his bubbles rise.
     const diver = K.figure({ h: 1.6, body: C.ink, skin: C.pearl, legs: C.ink, hair: C.ink, arms: C.ink });
     const holder = new THREE.Group();
     diver.group.rotation.z = -Math.PI / 2;
@@ -179,7 +179,7 @@ Dither.diorama({
     s.fans.forEach((f, i) => { f.rotation.x = 0.12 * L.sin(t, 2, i * 0.3); });
     s.anemones.forEach((a, i) => K.sway(a, t, L, 0.12, 3, i));
     s.kelps.forEach((kp, i) => kp.joints.forEach((j, n) => { j.rotation.z = 0.1 * L.sin(t, 2, kp.seed - n * 0.08); j.rotation.x = 0.06 * L.sin(t, 3, kp.seed + i * 0.1 - n * 0.07); }));
-    // banc : un tour par période, chaque poisson décalé, ondulation du banc
+    // school: one lap per period, each fish offset, the school ripples
     s.fish.forEach((o, i) => {
       const u = ph + o.lag, a = s.school.at(u), w = L.sin(t, 3, o.seed);
       o.f.group.position.set(a.p.x + o.off[0] * (1 + 0.3 * w), a.p.y + o.off[1] + 0.4 * L.sin(t, 5, u), a.p.z + o.off[2]);
@@ -197,11 +197,11 @@ Dither.diorama({
       j.bell.scale.set(1 + 0.15 * p, 1 - 0.22 * p, 1 + 0.15 * p);
       j.g.position.set(j.x + 0.6 * L.sin(t, 1, j.i * 0.4), j.y + 1.2 * L.sin(t, 1, j.i * 0.3 + 0.25) + 0.15 * p, j.z + 0.5 * L.cos(t, 1, j.i * 0.2));
     });
-    // raie : deux tours par période, battements amples, roulis dans les virages
+    // ray: two laps per period, wide wingbeats, roll in the turns
     K.follow(s.ray.group, s.rayPath, L.saw(t, 2));
     s.ray.group.rotation.x = 0.2 * L.sin(t, 4);
     s.ray.wings.forEach((w, i) => { w.rotation.x = (i ? 1 : -1) * 0.45 * L.sin(t, 12); });
-    // plongeur : aller (6-46 %), observation et demi-tour (46-58 %), retour, demi-tour
+    // diver: out (6-46 %), watching and turning (46-58 %), back, turn
     const dv = (tt) => {
       const q0 = k.fract(tt / P);
       if (q0 < 0.06) return { u: 0, turn: Math.PI * (1 - E(q0 / 0.06)), swim: 0 };
@@ -218,7 +218,7 @@ Dither.diorama({
     const kick = d.swim ? sm(0, 0.1, d.swim) * sm(1, 0.9, d.swim) : 0;
     s.diver.pose(L.saw(t, 15), 0.35 + 0.65 * kick);
     s.diver.parts.aL.rotation.z = s.diver.parts.aR.rotation.z = 0;
-    // bulles du détendeur : émises toutes les 2,5 s depuis la tête, remontent en oscillant
+    // regulator bubbles: released every 2.5 s from the head, rise while wobbling
     s.bubbles.forEach((b, i) => {
       const age = k.fract((t - (i + 0.5) * (P / 12)) / P) * P, life = 6.2, dd = dv(t - age), at = s.route.at(dd.u), yaw = at.yaw + dd.turn;
       const sc = sm(0, 0.3, age) * (1 - sm(life - 0.8, life, age));

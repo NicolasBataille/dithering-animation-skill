@@ -1,38 +1,38 @@
-# Performance (mobile compris)
+# Performance (phones included)
 
-Une trame à gros pixels est une chance : la scène se rend à basse résolution (un pixel de trame = 2 px CSS par défaut), puis s'agrandit sans lissage. Un diorama complet tient à 60 i/s sur un portable récent et à 30 i/s sur un téléphone milieu de gamme si l'on respecte ce budget.
+A dither with large pixels is a gift: the scene renders at low resolution (one dither pixel = 2 CSS px by default), then scales up without smoothing. A complete diorama holds 60 fps on a recent laptop and 30 fps on a mid-range phone within this budget.
 
-## Budget d'un diorama
+## Diorama budget
 
-| Poste | Budget conseillé | Moyen |
+| Item | Suggested budget | How |
 |---|---|---|
-| Triangles | ≤ 150 000 | `K.bake(groupe)` fusionne le décor statique par matériau ; formes à facettes (peu de segments) |
-| Appels de dessin | ≤ 150 | `bake` ; `K.tufts` et `K.particles` sont instanciés (un appel pour des milliers d'objets) |
-| Eau animée | ≤ 30 000 sommets | `seg` de `K.water` ; plan uni de la couleur de l'eau profonde au-delà |
-| Terrain | ≤ 120 × 120 segments | relief doux : 80 × 80 suffit |
-| Lumières ponctuelles | ≤ 6 | les feux lointains en `glow` (non éclairants) ; `K.flicker` sur deux ou trois seulement |
-| Ombres | une carte 2048, `light.sun.area` au plus juste | zone d'ombre trop grande = ombres floues et coûteuses |
-| `update(k, t)` | < 2 ms | pas d'allocation par image (réutiliser vecteurs et tableaux créés dans `build`) |
+| Triangles | ≤ 150,000 | `K.bake(group)` merges static scenery by material; faceted shapes (few segments) |
+| Draw calls | ≤ 150 | `bake`; `K.tufts` and `K.particles` are instanced (one call for thousands of objects) |
+| Animated water | ≤ 30,000 vertices | `seg` of `K.water`; a flat plane in the deep-water colour beyond it |
+| Terrain | ≤ 120 × 120 segments | gentle relief: 80 × 80 is enough |
+| Point lights | ≤ 6 | distant fires as `glow` (non-lighting); `K.flicker` on two or three only |
+| Shadows | one 2048 map, `light.sun.area` as tight as possible | a shadow area that is too large means blurry, costly shadows |
+| `update(k, t)` | < 2 ms | no allocation per frame (reuse vectors and arrays created in `build`) |
 
-## Réglages du moteur
+## Engine settings
 
-- `pixelSize` : 2 (défaut 3D) ; 3–4 pour un fond de page ou un mobile lent. Le nombre de pixels rendus baisse avec le carré.
-- `maxDpr` (2 par défaut) et `maxPixels` (2,4 Mpx) plafonnent la résolution des rendus non tramés (halftone, CRT, braille, ASCII) sur les écrans très denses.
-- `fps: 30` pour un fond ou une bannière : moitié moins de calcul, mouvement encore doux si les vitesses sont modérées.
-- `msaa` : automatique sous 1,6 Mpx ; `msaa: false` gagne un peu sur mobile.
-- `shadows: false` pour une scène sans soleil (nuit, sous-marin) : une passe de rendu de moins.
-- Les rendus Floyd-Steinberg et Atkinson se calculent sur le CPU (relecture GPU) : réservés aux images fixes et aux petites tailles.
-- Le moteur ne rend plus quand la scène sort de l'écran (IntersectionObserver) et ne redessine pas une image en pause ; le navigateur suspend l'animation d'un onglet caché, et l'horloge reprend sans saut au retour.
+- `pixelSize`: 2 (3D default); 3–4 for a page background or a slow phone. The number of rendered pixels falls with the square.
+- `maxDpr` (2 by default) and `maxPixels` (2.4 Mpx) cap the resolution of non-dithered renders (halftone, CRT, braille, ASCII) on very dense screens.
+- `fps: 30` for a background or a banner: half the work, motion still smooth at moderate speeds.
+- `msaa`: automatic below 1.6 Mpx; `msaa: false` saves a little on phones.
+- `shadows: false` for a scene without a sun (night, underwater): one render pass fewer.
+- Floyd–Steinberg and Atkinson are computed on the CPU (GPU readback): keep them for stills and small sizes.
+- The engine stops rendering when the scene leaves the screen (IntersectionObserver) and doesn't redraw a paused image; the browser suspends the animation of a hidden tab, and the clock resumes without a jump on return.
 
-## Scènes 2D
+## 2D scenes
 
-Le framebuffer CPU (`Dither.pixels`) redessine toute l'image à chaque frame : rester sous ~100 000 pixels logiques (320 × 180 = 57 600). Les halos (`glow`) et les ellipses pleines coûtent plus que les rectangles ; précalculer les sprites et les couches statiques dans `setup` (un `Raster` à part copié pixel par pixel).
+The CPU framebuffer (`Dither.pixels`) redraws the whole image every frame: stay under ~100,000 logical pixels (320 × 180 = 57,600). Glows (`glow`) and filled ellipses cost more than rectangles; precompute sprites and static layers in `setup` (a separate `Raster` copied pixel by pixel).
 
-## Une page, une scène vivante
+## One page, one live scene
 
-Les navigateurs limitent le nombre de contextes WebGL (8 à 16) et chaque scène tourne en continu : une galerie montre des images fixes et n'ouvre qu'une scène vivante à la fois (voir `index.html`).
+Browsers limit the number of WebGL contexts (8 to 16) and each scene runs continuously: a gallery shows pre-rendered images or loops and opens only one live scene at a time (see `index.html`).
 
-## Mesurer
+## Measuring
 
-- `node scripts/preview.mjs page.html` affiche le temps de rendu logiciel (indicatif) ; `node scripts/capture.mjs page.html` mesure le temps par image dans un vrai navigateur.
-- Dans le navigateur : l'onglet Performance, ou `renderer.info.render.triangles` et `renderer.info.render.calls` via `k.renderer` dans `update`.
+- `node scripts/preview.mjs page.html` prints the software render time (a rough guide); `node scripts/capture.mjs page.html` measures the time per frame in a real browser.
+- In the browser: the Performance tab, or `renderer.info.render.triangles` and `renderer.info.render.calls` through `k.renderer` in `update`.

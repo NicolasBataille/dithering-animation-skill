@@ -1,5 +1,5 @@
-// Charge le moteur (three + dither.js + scene-kit.js) dans Node, en mode sans tête,
-// et exécute le script inline d'un exemple pour récupérer sa spécification de scène.
+// Loads the engine (three + dither.js + scene-kit.js) into Node, in headless mode,
+// and runs an example's inline script to get its scene spec.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -10,7 +10,7 @@ const rel = (p) => path.join(SKILL_DIR, p);
 
 let loaded = false;
 
-/** @returns {any} l'API globale Dither */
+/** @returns {any} the global Dither API */
 export function loadEngine() {
   if (loaded) { globalThis.Dither.headless.reset(); return globalThis.Dither; }
   globalThis.DITHER_HEADLESS = true;
@@ -25,7 +25,7 @@ export function loadEngine() {
   return globalThis.Dither;
 }
 
-/** Scripts inline (sans attribut src) d'une page HTML. */
+/** Inline scripts (no src attribute) of an HTML page. */
 export function inlineScripts(html) {
   const out = [];
   const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
@@ -34,7 +34,7 @@ export function inlineScripts(html) {
   return out;
 }
 
-/** Scripts externes (attribut src) d'une page HTML. */
+/** External scripts (src attribute) of an HTML page. */
 export function externalScripts(html) {
   const out = [];
   const re = /<script[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
@@ -44,8 +44,8 @@ export function externalScripts(html) {
 }
 
 /**
- * Exécute un exemple en mode sans tête et renvoie les scènes déclarées.
- * @param {string} file chemin du .html
+ * Runs an example in headless mode and returns the scenes it declares.
+ * @param {string} file path of the .html
  * @returns {{kind: 'diorama'|'pixels', spec: any}[]}
  */
 export function loadExample(file) {
@@ -53,7 +53,7 @@ export function loadExample(file) {
   D.headless.reset();
   const html = fs.readFileSync(file, 'utf8');
   for (const code of inlineScripts(html)) {
-    // Portée propre à chaque exemple : évite les collisions de const entre fichiers.
+    // A scope per example: avoids const collisions between files.
     vm.runInThisContext('(function(){\n' + code + '\n})();', { filename: path.basename(file) });
   }
   return D.headless.registry.slice();

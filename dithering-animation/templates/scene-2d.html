@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ma scène — gabarit 2D</title>
+<title>My scene — 2D template</title>
 </head>
 <body>
-<!-- Gabarit : scène 2D sur framebuffer CPU (pixel art animé). three.min.js est facultatif :
-     il ne sert qu'aux rendus halftone / CRT / braille / blocs / ASCII ; sans lui, seule la trame reste. -->
+<!-- Template: 2D scene on a CPU framebuffer (animated pixel art). three.min.js is optional:
+     it is only needed for the halftone / CRT / braille / blocks / ASCII renders; without it, only the dither remains. -->
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
 const W = 320, H = 180, P = 10;
 
-// Sprite : une lettre par couleur, '.' = transparent. Deux images pour un cycle de marche.
+// Sprite: one letter per colour, '.' = transparent. Two frames for a walk cycle.
 const C = { a: '#3a2a3e', b: '#ffe4ee', c: '#b8467c', d: '#5b4636' };
 const walk = [
   Dither.sprite(['.aa.', '.ab.', 'cccc', '.cc.', '.dd.', 'd..d'], C),
@@ -21,38 +21,38 @@ const walk = [
 ];
 
 Dither.pixels({
-  title: 'Ma scène',
-  palette: 'printemps',
+  title: 'My scene',
+  palette: 'spring',
   period: P,
-  size: [W, H],          // taille fixe en pixels logiques ; agrandie en entier à l'écran
+  size: [W, H],          // fixed size in logical pixels; scaled up by a whole factor on screen
 
   setup(g, k) {
-    // Ce qui ne bouge pas se calcule une fois : positions d'étoiles, de nuages, etc.
+    // What doesn't move is computed once: positions of stars, clouds, etc.
     const R = k.rng;
     k.state.clouds = Array.from({ length: 5 }, () => ({ x: R() * W, y: 14 + R() * 40, w: 24 + R() * 30 }));
     k.state.petals = Array.from({ length: 40 }, () => ({ x: R() * W, p: R(), q: R() }));
   },
 
-  // draw(g, t, k) : redessine tout à chaque image, en fonction de t seulement.
+  // draw(g, t, k): redraws everything each frame, from t alone.
   draw(g, t, k) {
     const s = k.state, L = k.L, ph = t / P;
-    g.vgrad([[0, '#6fa3c7'], [0.7, '#c7e2f0'], [1, '#ffe4ee']], 0, 120);      // ciel
-    s.clouds.forEach((c) => {                                                  // nuages qui reviennent
+    g.vgrad([[0, '#6fa3c7'], [0.7, '#c7e2f0'], [1, '#ffe4ee']], 0, 120);      // sky
+    s.clouds.forEach((c) => {                                                  // clouds that come back round
       const x = ((c.x + ph * W) % (W + 80)) - 40;
       g.ellipse(x, c.y, c.w / 2, 5, '#fffaf7').ellipse(x + 8, c.y - 3, c.w / 3, 5, '#fffaf7');
     });
-    // Collines en parallaxe : chaque plan défile d'un nombre entier de largeurs par période.
+    // Parallax hills: each layer scrolls a whole number of widths per period.
     for (const [base, amp, col, speed] of [[118, 10, '#97bd6a', 1], [132, 7, '#5f8a4a', 2]]) {
       const pts = [];
       for (let x = 0; x <= W; x += 8) pts.push(x, base - amp * (0.5 + 0.5 * Math.sin((x / W) * k.TAU * 2 + ph * k.TAU * speed)));
       pts.push(W, H, 0, H);
       g.poly(pts, col);
     }
-    g.rect(0, 150, W, 30, '#3e5c3a');                                          // chemin
-    // Marcheuse : traverse l'écran une fois par période, 2 images de marche.
+    g.rect(0, 150, W, 30, '#3e5c3a');                                          // path
+    // Walker: crosses the screen once per period, 2 walk frames.
     const x = -10 + ph * (W + 20), frame = Math.floor(L.saw(t, 24) * 2);
     g.sprite(walk[frame], x, 140 - (frame ? 1 : 0), { scale: 2 });
-    // Pétales qui tombent en boucle.
+    // Petals falling on a loop.
     s.petals.forEach((p) => {
       const u = k.fract(ph * 2 + p.p);
       g.px(p.x + Math.sin(k.TAU * (u * 2 + p.q)) * 6, u * H, '#f2c4d6');

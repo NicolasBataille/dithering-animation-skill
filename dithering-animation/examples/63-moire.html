@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moiré — fond tramé abstrait en 1 bit</title>
+<title>Moiré — abstract 1-bit dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Moiré en 1 bit : deux réseaux d'anneaux concentriques, dont les centres dérivent lentement l'un
-// autour de l'autre, se multiplient ; leur battement dessine de grandes franges hyperboliques qui
-// glissent pendant que les anneaux s'écoulent vers l'extérieur (trois anneaux par boucle : raccord
-// exact). Anneaux nets (créneaux adoucis sur un pixel), contraste qui s'adoucit vers les bords.
-// Le pointeur saisit le second centre. 24 s.
+// Moiré in 1 bit: two gratings of concentric rings, whose centres drift slowly round
+// each other, are multiplied; their beat draws wide hyperbolic fringes that
+// slide while the rings flow outwards (three rings per loop: an exact
+// seam). Sharp rings (square waves softened over one pixel), contrast easing off towards the edges.
+// The pointer grabs the second centre. 24 s.
 const P = 24;
 
 Dither.pixels({
@@ -31,13 +31,13 @@ Dither.pixels({
     let bx = W * 0.5 - W * 0.13 * L.sin(t, 1, 0.08), by = H * 0.5 - H * 0.1 * L.cos(t, 1);
     if (k.pointer.active) { bx = k.pointer.x * W; by = k.pointer.y * H; }
     const flow = TAU * 3 * ph, ink = s.ink, paper = s.paper;
-    // Créneau adouci sur un pixel : anneaux nets, sans crénelage ni gris tramé au milieu des bandes.
+    // Square wave softened over one pixel: sharp rings, with no aliasing and no dithered grey in the middle of the bands.
     const sq = (a) => Math.max(-1, Math.min(1, Math.cos(a) * sharp));
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const r1 = Math.hypot(x - ax, y - ay), r2 = Math.hypot(x - bx, y - by);
-      // OU exclusif des deux réseaux : le battement trace les franges.
+      // Exclusive or of the two gratings: the beat draws the fringes.
       let v = 0.5 + 0.5 * sq(r1 * f - flow) * sq(r2 * f - flow);
-      // Bords : le contraste baisse doucement (fond calme derrière un texte en marge).
+      // Edges: the contrast drops gently (a calm background behind text in the margin).
       const e = 1 - 0.3 * k.smoothstep(0.25, 0.95, Math.hypot((x / W - 0.5) * W / H, y / H - 0.5) / (0.5 * W / H + 0.25));
       v = 0.5 + (v - 0.5) * e;
       const o = (y * W + x) * 3;

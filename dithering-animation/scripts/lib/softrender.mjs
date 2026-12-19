@@ -1,20 +1,20 @@
-// Rendu logiciel d'aperçu (sans WebGL) des dioramas de dither.js.
-// Approximation volontairement simple : z-buffer, Lambert à facettes (hémisphère, ambiante,
-// directionnelles, ponctuelles), ombre du soleil par carte de profondeur, brouillard,
-// matériaux de base, instanciation, couleurs par sommet, textures au plus proche voisin.
-// Il sert à regarder une scène quand aucun navigateur n'est disponible (bac à sable, CI) ;
-// la référence reste la capture WebGL de scripts/capture.mjs.
+// Software preview renderer (no WebGL) for dither.js dioramas.
+// A deliberately simple approximation: z-buffer, flat-shaded Lambert (hemisphere, ambient,
+// directional, point lights), sun shadow from a depth map, fog,
+// basic materials, instancing, vertex colours, nearest-neighbour textures.
+// It is there to look at a scene when no browser is available (sandbox, CI);
+// the reference is still the WebGL capture from scripts/capture.mjs.
 
 const INV_PI = 1 / Math.PI;
 const s2l = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 const l2s = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-// Attributs interpolés par sommet (prémultipliés par 1/w) :
-// 0-2 albédo, 3-5 éclairement indirect, 6-8 éclairement direct (ombrable), 9-11 position monde,
-// 12 profondeur de vue, 13-14 uv.
+// Per-vertex interpolated attributes (premultiplied by 1/w):
+// 0-2 albedo, 3-5 indirect light, 6-8 direct light (can be shadowed), 9-11 world position,
+// 12 view depth, 13-14 uv.
 const NA = 15;
-const STRIDE = 4 + NA; // sx, sy, z, iw, attributs
+const STRIDE = 4 + NA; // sx, sy, z, iw, attributes
 
 function collectLights(THREE, scene) {
   const out = { ambient: [0, 0, 0], hemis: [], dirs: [], points: [] };
@@ -44,7 +44,7 @@ function materialOf(mesh, group) {
   return m;
 }
 
-// Texture de données (sRGB, RGBA 8 bits) convertie en linéaire une fois pour toutes.
+// Data texture (sRGB, 8-bit RGBA) converted to linear once and for all.
 const texCache = new WeakMap();
 function texSampler(THREE, t) {
   if (!t || !t.image || !t.image.data) return null;
@@ -71,7 +71,7 @@ function sampleTex(s, u, v, out) {
   out[0] = s.lin[i]; out[1] = s.lin[i + 1]; out[2] = s.lin[i + 2];
 }
 
-/** Carte d'ombre de la lumière directionnelle (profondeur NDC ramenée à [0, 1]). */
+/** Shadow map of the directional light (NDC depth mapped to [0, 1]). */
 function buildShadowMap(THREE, dl, casters, size) {
   const sc = dl.light.shadow.camera;
   const cam = new THREE.OrthographicCamera(sc.left, sc.right, sc.top, sc.bottom, sc.near, sc.far);
@@ -106,7 +106,7 @@ function buildShadowMap(THREE, dl, casters, size) {
         const ax = P[a * 3], ay = P[a * 3 + 1], bx = P[b * 3], by = P[b * 3 + 1], cx = P[c * 3], cy = P[c * 3 + 1];
         let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
         if (area === 0) continue;
-        // écran y vers le bas : aire < 0 = sens trigonométrique = face avant
+        // screen y points down: area < 0 = counter-clockwise = front face
         const front = flip ? area > 0 : area < 0;
         if ((front && cullFront) || (!front && cullBack)) continue;
         rasterDepth(depth, size, ax, ay, P[a * 3 + 2], bx, by, P[b * 3 + 2], cx, cy, P[c * 3 + 2], area);
@@ -180,13 +180,13 @@ function irradiance(L, nx, ny, nz, px, py, pz, out, skipDir) {
 }
 
 /**
- * Rend la scène dans un tampon linéaire HDR (RVB flottant, ligne 0 en haut).
+ * Renders the scene into a linear HDR buffer (float RGB, row 0 at the top).
  * @param {any} THREE
  * @param {any} scene
  * @param {any} camera
  * @param {number} W
  * @param {number} H
- * @param {{ss?: number, shadowSize?: number}} [o] ss : suréchantillonnage (anticrénelage)
+ * @param {{ss?: number, shadowSize?: number}} [o] ss: supersampling (antialiasing)
  * @returns {{w: number, h: number, rgb: Float32Array}}
  */
 export function softRender(THREE, scene, camera, W, H, o = {}) {
@@ -247,7 +247,7 @@ function drawMesh(ctx, mesh, mat) {
   const side = mat.side;
   const alpha = mat.transparent ? (mat.opacity == null ? 1 : mat.opacity) : 1;
   if (alpha <= 0.002) return;
-  // Mélange additif (aurores, halos) : la couleur s'ajoute au fond, comme gl.blendFunc(SRC_ALPHA, ONE).
+  // Additive blending (auroras, glows): the colour adds to the background, like gl.blendFunc(SRC_ALPHA, ONE).
   const add = mat.transparent && mat.blending === THREE.AdditiveBlending;
   const fogOn = ctx.fog && mat.fog !== false;
   const recv = mesh.receiveShadow && ctx.sm;
@@ -292,7 +292,7 @@ function drawMesh(ctx, mesh, mat) {
         if (!gr || materialOf(mesh, gr) !== mat) continue;
       }
       const vi = idx ? [idx[s], idx[s + 1], idx[s + 2]] : [s, s + 1, s + 2];
-      // normale géométrique (monde)
+      // geometric normal (world)
       const a = vi[0] * 3, b = vi[1] * 3, c = vi[2] * 3;
       const e1x = W[b] - W[a], e1y = W[b + 1] - W[a + 1], e1z = W[b + 2] - W[a + 2];
       const e2x = W[c] - W[a], e2y = W[c + 1] - W[a + 1], e2z = W[c + 2] - W[a + 2];
@@ -307,7 +307,7 @@ function drawMesh(ctx, mesh, mat) {
         : fx * (ctx.camPos.x - mx) + fy * (ctx.camPos.y - my) + fz * (ctx.camPos.z - mz) >= 0;
       if (side === THREE.FrontSide && !facing) continue;
       if (side === THREE.BackSide && facing) continue;
-      // facettes : normale tournée vers la caméra (comme dFdx/dFdy dans three)
+      // flat shading: normal turned towards the camera (like dFdx/dFdy in three)
       if (!facing) { fx = -fx; fy = -fy; fz = -fz; }
       if (lit && flat) irradiance(ctx.L, fx, fy, fz, mx, my, mz, irr, ctx.shadowIdx);
       for (let k = 0; k < 3; k++) {
@@ -337,7 +337,7 @@ function drawMesh(ctx, mesh, mat) {
   }
 }
 
-// Découpe contre le plan proche (z + w >= 0) puis rastérise en éventail.
+// Clips against the near plane (z + w >= 0), then rasterises as a fan.
 function clipAndRaster(ctx, v, shade, tri) {
   const d = [v[0][2] + v[0][3], v[1][2] + v[1][3], v[2][2] + v[2][3]];
   if (d[0] >= 0 && d[1] >= 0 && d[2] >= 0) { project(ctx, v[0], tri[0]); project(ctx, v[1], tri[1]); project(ctx, v[2], tri[2]); raster(ctx, tri[0], tri[1], tri[2], shade); return; }
@@ -416,7 +416,7 @@ function raster(ctx, A, B, C, s) {
 }
 function smooth(a, b, x) { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 
-/** Flou de bascule (tilt-shift) identique au shader : disque d'or à 28 points, bande nette. */
+/** Tilt-shift blur identical to the shader: 28-point golden disc, sharp band. */
 export function tiltShift(src, w, h, o = {}) {
   const focus = o.focus == null ? 0.5 : o.focus, band = o.band == null ? 0.14 : o.band, fall = o.falloff == null ? 0.24 : o.falloff, blur = o.blurSrc == null ? 4.5 : o.blurSrc;
   const out = new Float32Array(src.length);
@@ -447,7 +447,7 @@ export function tiltShift(src, w, h, o = {}) {
   return out;
 }
 
-/** Étalonnage du shader (exposition, compression douce, contraste, saturation) -> sRGB [0, 1]. */
+/** The shader's grading (exposure, soft clip, contrast, saturation) -> sRGB [0, 1]. */
 export function gradeToSrgb(lin, o = {}) {
   const ex = o.exposure == null ? 1 : o.exposure, con = o.contrast == null ? 1 : o.contrast, sat = o.saturation == null ? 1 : o.saturation;
   const soft = o.softClip !== false;

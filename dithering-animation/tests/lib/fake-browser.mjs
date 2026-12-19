@@ -1,26 +1,26 @@
-// Navigateur simulé pour exécuter le chemin « page » du moteur dans Node : DOM minimal,
-// canvas 2D en mémoire, contexte WebGL2 factice (les appels GL ne dessinent rien, mais
-// Three.js et le moteur parcourent tout leur code : construction, passes, relectures).
-// Ce n'est pas une capture : ça attrape les exceptions JS, pas les erreurs de rendu GPU.
+// Simulated browser to run the engine's page path in Node: minimal DOM,
+// in-memory 2D canvas, fake WebGL2 context (GL calls draw nothing, but
+// Three.js and the engine run through all their code: setup, passes, read-backs).
+// It is not a capture: it catches JS exceptions, not GPU rendering errors.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-/** Message court d'une exception : texte et première position (sans recopier une ligne minifiée). */
+/** Short message for an exception: text and first position (without copying a minified line). */
 function brief(err) {
   if (!err || !err.stack) return String(err);
   const at = err.stack.split('\n').find((l) => /^\s+at /.test(l)) || '';
   return `${err.name}: ${err.message} ${at.trim().slice(0, 160)}`;
 }
 
-/** Contexte WebGL2 factice : constantes numérotées, fonctions muettes, réponses plausibles. */
+/** Fake WebGL2 context: numbered constants, silent functions, plausible answers. */
 function fakeGL(canvas) {
   const consts = new Map();
   const K = (name) => { if (!consts.has(name)) consts.set(name, 0x1000 + consts.size); return consts.get(name); };
   const nameOf = (v) => { for (const [k, n] of consts) if (n === v) return k; return ''; };
   let id = 1;
   const fns = {
-    // extensions courantes d'un navigateur de bureau ; les autres sont absentes (null)
+    // extensions common in a desktop browser; the others are absent (null)
     getExtension: (n) => (['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', 'EXT_float_blend', 'WEBGL_debug_renderer_info'].includes(n) ? {} : n === 'EXT_texture_filter_anisotropic' ? { MAX_TEXTURE_MAX_ANISOTROPY_EXT: 0x84ff, TEXTURE_MAX_ANISOTROPY_EXT: 0x84fe } : null),
     getSupportedExtensions: () => [],
     getContextAttributes: () => ({ alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false }),
@@ -67,7 +67,7 @@ function fakeGL(canvas) {
   });
 }
 
-/** Contexte 2D en mémoire : ImageData réels, le reste sans effet. */
+/** In-memory 2D context: real ImageData, everything else has no effect. */
 function fake2D(canvas) {
   let last = null;
   const mk = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
@@ -83,7 +83,7 @@ function fake2D(canvas) {
   });
 }
 
-/** Éléments du corps de page (balises simples, sans imbrication réelle) pour querySelector. */
+/** Elements of the page body (simple tags, no real nesting) for querySelector. */
 function parseBody(html) {
   const body = (html.match(/<body[^>]*>([\s\S]*)<\/body>/i) || [, ''])[1].replace(/<script[\s\S]*?<\/script>/gi, '');
   const out = [];
@@ -96,7 +96,7 @@ function parseBody(html) {
 }
 
 /**
- * Crée un navigateur simulé.
+ * Creates a simulated browser.
  * @param {{width?:number,height?:number,reduced?:boolean,search?:string}} o
  */
 export function makeBrowser(o = {}) {
@@ -194,11 +194,12 @@ export function makeBrowser(o = {}) {
     hidden: false,
     visibilityState: 'visible',
   };
+  const observers = [];
   const media = { matches: !!o.reduced, media: '(prefers-reduced-motion: reduce)', listeners: [], addEventListener(t, fn) { this.listeners.push(fn); }, removeEventListener() {} };
 
   const g = {
     document,
-    navigator: { userAgent: 'node-fake-browser', language: 'fr' },
+    navigator: { userAgent: 'node-fake-browser', language: 'en' },
     location: { search: o.search || '', href: 'file:///fake/page.html', protocol: 'file:' },
     devicePixelRatio: 1,
     innerWidth: W, innerHeight: H,
@@ -211,7 +212,13 @@ export function makeBrowser(o = {}) {
     cancelAnimationFrame: () => {},
     performance: { now: () => now },
     ResizeObserver: class { constructor(cb) { this.cb = cb; } observe() {} unobserve() {} disconnect() {} },
-    IntersectionObserver: class { constructor(cb) { this.cb = cb; } observe() {} unobserve() {} disconnect() {} },
+    // IntersectionObserver: records what it observes; a test calls b.intersect(el, true|false).
+    IntersectionObserver: class {
+      constructor(cb) { this.cb = cb; this.targets = new Set(); observers.push(this); }
+      observe(el) { this.targets.add(el); }
+      unobserve(el) { this.targets.delete(el); }
+      disconnect() { this.targets.clear(); }
+    },
     URLSearchParams,
     btoa: (s) => Buffer.from(String(s), 'latin1').toString('base64'),
     atob: (s) => Buffer.from(String(s), 'base64').toString('latin1'),
@@ -220,7 +227,7 @@ export function makeBrowser(o = {}) {
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     WebGL2RenderingContext: function WebGL2RenderingContext() {},
     HTMLCanvasElement: Canvas,
-    // <img> : src se lit et s'écrit ; le test déclenche lui-même onload / onerror.
+    // <img>: src can be read and written; the test fires onload / onerror itself.
     Image: class extends El { constructor() { super('img'); this.width = 0; this.height = 0; this.naturalWidth = 0; this.naturalHeight = 0; this.complete = false; } },
     console: {
       log() {}, info() {}, debug() {},
@@ -233,15 +240,19 @@ export function makeBrowser(o = {}) {
 
   return {
     window: g, document, media, errors,
+    /** Reports el entering (true) or leaving (false) the viewport to the observers watching it. */
+    intersect(el, on) {
+      for (const ob of observers) if (ob.targets.has(el)) ob.cb([{ target: el, isIntersecting: on }], ob);
+    },
     get dk() { return g.__DK; },
-    /** Évalue une expression dans la page et renvoie sa valeur (copie JSON). */
+    /** Evaluates an expression in the page and returns its value (JSON copy). */
     evaluate(src) { const v = vm.runInContext(src, ctx); return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
-    /** Exécute un script (source) dans la page. */
+    /** Runs a script (source) in the page. */
     run(src, filename) {
       try { vm.runInContext(src, ctx, { filename }); }
       catch (err) { errors.push(`${filename}: ${brief(err)}`); }
     },
-    /** Charge une page HTML : corps (éléments simples), scripts externes puis scripts inline, dans l'ordre. */
+    /** Loads an HTML page: body (simple elements), external then inline scripts, in order. */
     load(file) {
       for (const e of parseBody(fs.readFileSync(file, 'utf8'))) {
         const el = document.createElement(e.tag);
@@ -259,7 +270,7 @@ export function makeBrowser(o = {}) {
         } else this.run(m[2], path.basename(file) + ' (inline)');
       }
     },
-    /** Avance de n images (rAF) de dt millisecondes. */
+    /** Advances n frames (rAF) of dt milliseconds. */
     tick(n = 1, dt = 1000 / 60) {
       for (let i = 0; i < n; i++) {
         now += dt;

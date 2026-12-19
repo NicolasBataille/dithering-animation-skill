@@ -1,49 +1,49 @@
-# Algorithmes de trame et rendus
+# Dither algorithms and render modes
 
-Le moteur rend la scène en couleurs continues (HDR linéaire), applique le tilt-shift et l'étalonnage, puis l'un des six rendus. Le rendu DITHER ramène chaque pixel à la palette avec l'un des sept algorithmes. Tout se change à chaud : touches `1`–`6` (rendu) et `A` (algorithme), ou `?mode=` et `?algo=` dans l'URL.
+The engine renders the scene in continuous colour (linear HDR), applies the tilt-shift and the grading, then one of six render modes. The DITHER mode brings each pixel back to the palette with one of seven algorithms. Everything can be switched while running: keys `1`–`6` (render mode) and `A` (algorithm), or `?mode=` and `?algo=` in the URL.
 
-## Algorithmes (rendu DITHER)
+## Algorithms (DITHER mode)
 
-| Algorithme | Principe | Rendu | Pour |
+| Algorithm | How it works | Look | For |
 |---|---|---|---|
-| `bayer8` (défaut) | seuil ordonné, matrice 8×8 : 64 niveaux | trame fine et régulière, dégradés doux | animation, dioramas, tout ce qui bouge |
-| `bayer4` | matrice 4×4 : 16 niveaux | croisillons plus marqués, aspect « machine » | 1 bit, 4 couleurs, Game Boy, rétro franc |
-| `bayer2` | matrice 2×2 : 4 niveaux | damier grossier | très petites résolutions, effet affiche |
-| `blue` | seuil sur un bruit bleu 64×64 (construit au démarrage, méthode void-and-cluster) | grain organique sans motif répété | nuit, brume, féerie, matières naturelles |
-| `floyd` | diffusion d'erreur Floyd-Steinberg en serpentin (85 % de l'erreur, moins de pixels parasites) | le plus fidèle en image fixe | affiches, captures fixes |
-| `atkinson` | diffusion à six voisins, ne transmet que 6/8 de l'erreur | contrasté, blancs et noirs francs, look Macintosh | 1 bit, gravure, images fixes |
-| `none` | couleur de palette la plus proche, sans trame | aplats | vérifier une palette, style « flat » |
+| `bayer8` (default) | ordered threshold, 8×8 matrix: 64 levels | fine, regular pattern, soft gradients | animation, dioramas, anything that moves |
+| `bayer4` | 4×4 matrix: 16 levels | stronger crosshatch, a "machine" look | 1 bit, 4 colours, Game Boy, outright retro |
+| `bayer2` | 2×2 matrix: 4 levels | coarse checkerboard | very low resolutions, poster effect |
+| `blue` | threshold on a 64×64 blue-noise texture (built at start-up, void-and-cluster method) | organic grain with no repeating pattern | night, fog, fairy tale, natural materials |
+| `floyd` | Floyd–Steinberg error diffusion in serpentine order (85 % of the error, fewer stray pixels) | the most faithful for a still image | posters, still captures |
+| `atkinson` | diffusion to six neighbours, passing on only 6/8 of the error | contrasty, clean whites and blacks, Macintosh look | 1 bit, engraving, stills |
+| `none` | nearest palette colour, no dithering | flat areas | checking a palette, "flat" style |
 
-Les seuils ordonnés (Bayer, bruit bleu) sont **stables dans le temps** : un pixel immobile garde sa couleur, seule la matière qui bouge change. La diffusion d'erreur redistribue toute l'image à chaque frame et fait « grouiller » la trame : à réserver aux images fixes (le moteur la calcule sur le CPU).
+Ordered thresholds (Bayer, blue noise) are **stable over time**: a still pixel keeps its colour, only what moves changes. Error diffusion redistributes the whole image on every frame and makes the pattern crawl: keep it for stills (the engine computes it on the CPU).
 
-### Appariement des couleurs (OKLab)
+### Colour matching (OKLab)
 
-Pour chaque couleur, le moteur choisit la couleur de palette la plus proche et une **partenaire** vers laquelle la couleur s'écarte, puis la proportion du mélange ; le seuil (Bayer ou bruit bleu) décide pixel par pixel. Les distances se mesurent en OKLab (perceptuel), chroma pondérée ×1,6 pour préférer des nuances d'une même teinte.
+For each colour, the engine picks the nearest palette colour and a **partner** the colour leans towards, then the mixing ratio; the threshold (Bayer or blue noise) decides pixel by pixel. Distances are measured in OKLab (perceptual), with chroma weighted ×1.6 to prefer shades of the same hue.
 
-- **Pénalité de contraste** (`penalty`, 0,3) : une paire très contrastée ne sert que si le mélange l'exige vraiment ; plus bas = plus de trame, plus haut = plus d'aplats.
-- **Garde de teinte** : une couleur franche ne se trame jamais avec une teinte à plus de ~70° ; deux teintes opposées (bleu et ocre, rouge et vert) ne forment jamais une paire. C'est ce qui évite les gris boueux.
-- **Fondu** : entre deux nuances d'une même teinte, la trame commence dès quelques points (dégradés continus) ; entre couleurs éloignées, il faut un mélange réel (pas de points isolés).
-- **Aplats exacts** : une couleur exactement prise dans la palette (pixel art dessiné avec `k.pal(i)`) reste un aplat, sans un point de la voisine.
+- **Contrast penalty** (`penalty`, 0.3): a high-contrast pair is used only if the mix really calls for it; lower = more dithering, higher = more flat areas.
+- **Hue guard**: a saturated colour is never dithered with a hue more than ~70° away; two opposite hues (blue and ochre, red and green) never form a pair. This is what prevents muddy greys.
+- **Fade**: between two shades of the same hue, dithering starts from a few dots (continuous gradients); between distant colours it needs a real mix (no isolated dots).
+- **Exact flat colours**: a colour taken exactly from the palette (pixel art drawn with `k.pal(i)`) stays flat, without a single dot of its neighbour.
 
-La même règle tourne en GLSL (navigateur) et en JavaScript (table de 32 768 entrées pour le CPU) : les deux chemins donnent la même image.
+The same rule runs in GLSL (browser) and in JavaScript (a 32,768-entry table for the CPU): both paths give the same image.
 
-## Rendus
+## Render modes
 
-| Rendu | Touche | Principe | Réglages (`spec`) |
+| Mode | Key | How it works | Settings (`spec`) |
 |---|---|---|---|
-| DITHER | `1` | trame à la palette, gros pixels nets (`pixelSize` px CSS, 2 par défaut en 3D, 3 en 2D) | `dither`, `pixelSize`, `palette`, `penalty` |
-| HALFTONE | `2` | quatre trames CMJN tournées (C 15°, M 75°, J 0°, N 45°), points dont la surface suit l'encre, sur papier crème grainé | `halftoneCell` |
-| CRT | `3` | faisceau gaussien par ligne (plus épais sur les clairs), masque RVB à triades, halo (bloom), courbure, vignettage, léger scintillement | `crtPixel` |
-| BRAILLE | `4` | caractères braille 2×4 : chaque point s'allume selon la luminance et la trame, couleur de palette, fond sombre | `braillePitch` |
-| BLOCS | `5` | demi-blocs (▀▄) : deux pixels verticaux par cellule, couleurs de palette | `block` |
-| ASCII | `6` | glyphes choisis par la luminance, colorés à la palette | (taille de cellule automatique) |
+| DITHER | `1` | dithered to the palette, large sharp pixels (`pixelSize` CSS px, 2 by default in 3D, 3 in 2D) | `dither`, `pixelSize`, `palette`, `penalty` |
+| HALFTONE | `2` | four rotated CMYK screens (C 15°, M 75°, Y 0°, K 45°), dots whose area follows the ink, on grainy cream paper | `halftoneCell` |
+| CRT | `3` | Gaussian beam per line (thicker on light areas), RGB triad mask, bloom, curvature, vignette, slight flicker | `crtPixel` |
+| BRAILLE | `4` | 2×4 braille characters: each dot lights up from luminance and the dither threshold, palette colour, dark background | `braillePitch` |
+| BLOCKS | `5` | half blocks (▀▄): two vertical pixels per cell, palette colours | `block` |
+| ASCII | `6` | glyphs chosen by luminance, coloured from the palette | (automatic cell size) |
 
-Tous les rendus partent de la même image tilt-shiftée : une scène pensée pour DITHER reste lisible dans les autres. Les dioramas très sombres gagnent à monter `grade.exposure` pour les rendus BRAILLE et ASCII.
+All modes start from the same tilt-shifted image: a scene designed for DITHER stays readable in the others. Very dark dioramas benefit from raising `grade.exposure` for the BRAILLE and ASCII modes.
 
 ## Tilt-shift
 
-Flou de profondeur de champ simulé en espace écran : une bande nette horizontale (`focus`, `band`), une transition (`falloff`), un flou disque à 28 échantillons (angle d'or) dont le rayon croît avec l'écart à la bande (`blur`, en px CSS). Appliqué avant la trame : la trame elle-même reste nette, seule l'image floute. C'est lui qui donne l'échelle « maquette ».
+Depth-of-field blur simulated in screen space: a sharp horizontal band (`focus`, `band`), a transition (`falloff`), and a 28-sample disc blur (golden angle) whose radius grows with the distance from the band (`blur`, in CSS px). Applied before dithering: the dither pattern itself stays sharp, only the image blurs. This is what gives the "scale model" look.
 
-## Étalonnage
+## Grading
 
-`grade: { exposure, contrast, saturation, strength }`, appliqué avant la trame : exposition, compression douce des hautes lumières (au-delà de 0,8, en 3D), passage en sRGB, contraste, saturation. `strength` < 1 adoucit la trame (moins de mélange).
+`grade: { exposure, contrast, saturation, strength }`, applied before dithering: exposure, soft highlight compression (above 0.8, in 3D), conversion to sRGB, contrast, saturation. `strength` < 1 softens the dithering (less mixing).

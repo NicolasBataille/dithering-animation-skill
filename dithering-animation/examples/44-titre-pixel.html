@@ -1,22 +1,22 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Titre en pixels — scène 2D, quatre couleurs CGA</title>
+<title>Pixel title — 2D scene, four CGA colours</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Écran-titre CGA 320×200 : grandes lettres en relief bâties sur la police du moteur, qui ondulent,
-// éclat qui les traverse, étincelles, damier en perspective qui défile avec le reflet du titre. 8 s.
+// A CGA 320×200 title screen: large embossed letters built on the engine's font, rippling,
+// a glint passing through them, sparkles, and a perspective checkerboard scrolling under the title's reflection. 8 s.
 const W = 320, H = 200, P = 8, B = 6, HZ = 118, TOP = 30, WORD = 'PIXEL';
 const X0 = Math.round((W - (WORD.length * 6 - 1) * B) / 2);
 const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 Dither.pixels({
-  title: 'Titre en pixels',
+  title: 'Pixel title',
   palette: 'cga',
   period: P,
   still: 3.2,
@@ -48,7 +48,7 @@ Dither.pixels({
       if (tw > -0.2) g.px(st.x, st.y, tw > 0.75 ? C.w : C.c);
     }
 
-    // Damier en perspective : une case par seconde vers le spectateur, fondu au noir vers l'horizon.
+    // Perspective checkerboard: one square per second towards the viewer, fading to black at the horizon.
     const Bf = g.buf, M = Dither.parseColor(C.m), scroll = ph * 8;
     for (let y = HZ + 1; y < H; y++) {
       const dy = y - HZ, z = 479.3 / dy + scroll + 0.37, fade = k.clamp((dy - 3) / 34), zr = Math.floor(z) & 1;
@@ -58,7 +58,7 @@ Dither.pixels({
         Bf[i] = M[0] * v; Bf[i + 1] = M[1] * v; Bf[i + 2] = M[2] * v;
       }
     }
-    // Reflet : titre retourné, tassé et ridé, en pointillé cyan (transparence à la grille).
+    // Reflection: the title flipped, squashed and rippled, in dotted cyan (transparency on the grid).
     for (const b of s.blocks) {
       const bx = X0 + b.x, by = b.y + lift(b.i);
       for (let dy = 0; dy < B; dy++) {
@@ -68,7 +68,7 @@ Dither.pixels({
       }
     }
 
-    // Titre : contour noir, relief magenta, face cyan éclairée par le haut, éclat blanc qui passe.
+    // Title: black outline, magenta relief, cyan face lit from above, a passing white glint.
     for (const b of s.blocks) g.rect(X0 + b.x - 1, TOP + b.y + lift(b.i) - 1, B + 5, B + 5, C.k);
     for (const b of s.blocks) for (let d = 1; d <= 3; d++) g.rect(X0 + b.x + d, TOP + b.y + lift(b.i) + d, B, B, C.m);
     const gp = k.fract(ph * 2 + 0.6) * 300 - 60;
@@ -83,7 +83,7 @@ Dither.pixels({
         g.px(x, y, col);
       }
     }
-    // Étincelles à quatre branches sur les coins des lettres.
+    // Four-pointed sparkles on the corners of the letters.
     for (const sp of s.sparks) {
       const u = k.fract(ph * sp.n + sp.p);
       if (u > 0.3) continue;
@@ -95,7 +95,7 @@ Dither.pixels({
       }
       g.px(x, y, C.w);
     }
-    if (k.fract(ph * 8 + 0.3) < 0.62) g.text('APPUYEZ SUR ENTRÉE', 160, 94, C.w, { align: 'center', outline: C.k });
+    if (k.fract(ph * 8 + 0.3) < 0.62) g.text('PRESS ENTER', 160, 94, C.w, { align: 'center', outline: C.k });
   },
 });
 </script>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 · 2026-12-19
+
+- The skill is now in English: SKILL.md, references, catalog, example titles, comments and on-screen text, engine and tool messages, gallery.
+- Palette names are English (`spring`, `snow`, `embers`, `mist`…). The former names are still accepted, as is `?intensite=` next to the new `?intensity=`.
+- The gallery previews are animated: each card plays its scene's whole loop as an animated WebP while it is on screen, and stays on a still frame with reduced motion. `tools/gallery-loops.mjs` makes them.
+
 ## 1.0.0 · 2026-12-18
 
 First public release.

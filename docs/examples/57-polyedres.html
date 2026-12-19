@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Polyèdres duaux — fond tramé abstrait</title>
+<title>Dual polyhedra — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Composé dual : un icosaèdre à faces pleines (acier, ombré face par face) tourne dans un
-// dodécaèdre en fil de laiton qui tourne en sens inverse ; un anneau de points orbite autour.
-// Rendu 3D logiciel en 2D (projection, tri des faces, arêtes avant et arrière). Le pointeur
-// incline l'ensemble. Tours entiers par boucle : raccord exact. 30 s.
+// Dual compound: a solid icosahedron (steel, shaded face by face) turns inside a
+// brass-wire dodecahedron turning the other way; a ring of dots orbits around them.
+// Software 3D drawn in 2D (projection, face sorting, front and back edges). The pointer
+// tilts the whole thing. Whole turns per loop: an exact seam. 30 s.
 const P = 30, PHI = (1 + Math.sqrt(5)) / 2;
 
-/** Icosaèdre : 12 sommets, 20 faces (triplets de sommets voisins deux à deux). */
+/** Icosahedron: 12 vertices, 20 faces (triples of pairwise neighbouring vertices). */
 function icosahedron() {
   const v = [];
   for (const a of [-1, 1]) for (const b of [-PHI, PHI]) v.push([0, a, b], [a, b, 0], [b, 0, a]);
@@ -28,14 +28,14 @@ function icosahedron() {
   for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) if (adj(i, j) && adj(j, k) && adj(i, k)) faces.push([i, j, k]);
   return { v: n, faces };
 }
-/** Dodécaèdre dual : un sommet au centre de chaque face, une arête entre faces qui partagent une arête. */
+/** Dual dodecahedron: a vertex at the centre of each face, an edge between faces that share an edge. */
 function dualEdges(ico) {
   const v = ico.faces.map((f) => { const c = [0, 1, 2].map((a) => f.reduce((s, i) => s + ico.v[i][a], 0) / 3), l = Math.hypot(...c); return c.map((x) => x / l); });
   const edges = [];
   ico.faces.forEach((a, i) => ico.faces.forEach((b, j) => { if (j > i && a.filter((x) => b.includes(x)).length === 2) edges.push([i, j]); }));
   return { v, edges };
 }
-/** Dégradé radial (rampe de couleurs du centre vers les bords). */
+/** Radial gradient (colour ramp from the centre to the edges). */
 function radial(g, cx, cy, r, ramp) {
   const B = g.buf, n = ramp.length - 1;
   for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
@@ -52,8 +52,8 @@ const rot = (p, ax, ay, az) => {
 };
 
 Dither.pixels({
-  title: 'Polyèdres',
-  palette: 'acier',
+  title: 'Polyhedra',
+  palette: 'steel',
   period: P,
   still: 4,
   pixelSize: 3,
@@ -64,7 +64,7 @@ Dither.pixels({
   },
   draw(g, t, k) {
     const { w: W, h: H, TAU } = k, s = k.state, ph = t / P;
-    // Fond : nuit d'acier, halo doux derrière l'objet.
+    // Background: steel night, a soft halo behind the object.
     const cx = W * 0.64, cy = H * 0.52, R = Math.min(W, H) * 0.34;
     radial(g, cx, cy, Math.hypot(W, H) * 0.62, s.bg);
     const tx = k.pointer.active ? (k.pointer.y - 0.5) * 0.6 : 0, ty = k.pointer.active ? (k.pointer.x - 0.5) * 0.8 : 0;
@@ -72,7 +72,7 @@ Dither.pixels({
     const proj = (p, sc) => { const z = p[2] * sc + 4.2, f = 4.2 / z; return [cx + p[0] * sc * f * R, cy + p[1] * sc * f * R, p[2]]; };
     const L = [-0.5, -0.65, -0.6], ll = Math.hypot(...L);
 
-    // Anneau de points en orbite, derrière puis devant.
+    // Orbiting ring of dots, behind and then in front.
     const ring = [];
     for (let i = 0; i < 72; i++) {
       const a = TAU * (i / 72 + ph), p = rot([Math.cos(a) * 1.55, 0.04 * Math.sin(3 * a), Math.sin(a) * 1.55], 1.15 + tx, 0.3 + ty, 0.25);
@@ -81,7 +81,7 @@ Dither.pixels({
     const dots = (front) => ring.forEach((q, i) => { const r = i % 6 ? 2 : 3; if ((q[2] < 0) === front) g.rect(q[0] - r / 2, q[1] - r / 2, r, r, front ? k.pal(12) : k.pal(10), front ? 1 : 0.7); });
     dots(false);
 
-    // Dodécaèdre en fil : arêtes arrière d'abord, sombres.
+    // Wire dodecahedron: back edges first, dark.
     const dv = s.dod.v.map((p) => proj(rot(p, swayX + tx, -TAU * ph + ty, 0.2), 1.18));
     const edge = (front) => s.dod.edges.forEach(([a, b]) => {
       const z = (dv[a][2] + dv[b][2]) / 2;
@@ -90,7 +90,7 @@ Dither.pixels({
     });
     edge(false);
 
-    // Icosaèdre à faces pleines, tri du plus loin au plus proche, ombrage par face.
+    // Solid icosahedron, sorted from farthest to nearest, shaded per face.
     const iv = s.ico.v.map((p) => rot(p, 0.3 + tx, TAU * 2 * ph + ty, k.L.sin(t, 1, 0.25) * 0.35));
     const faces = s.ico.faces.map((f) => {
       const [a, b, c] = f.map((i) => iv[i]);
@@ -109,7 +109,7 @@ Dither.pixels({
       g.line(pts[0], pts[1], pts[2], pts[3], k.pal(2), 0.5).line(pts[2], pts[3], pts[4], pts[5], k.pal(2), 0.5).line(pts[4], pts[5], pts[0], pts[1], k.pal(2), 0.5);
     }
 
-    // Arêtes avant du dodécaèdre, sommets en perles de laiton, puis l'anneau devant.
+    // Front edges of the dodecahedron, vertices as brass beads, then the ring in front.
     edge(true);
     dv.forEach((q) => { if (q[2] < 0.05) g.rect(q[0] - 1, q[1] - 1, 2, 2, k.pal(12)); });
     dots(true);

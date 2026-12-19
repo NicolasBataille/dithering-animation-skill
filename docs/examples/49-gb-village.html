@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Village Game Boy — scène 2D tramée</title>
+<title>Game Boy village — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Village de jeu de rôle vu de dessus, 160×144 en quatre verts : tuiles, maisons qui fument,
-// étang animé, pêcheur, parterre de fleurs, deux habitants qui marchent, oiseau et son ombre.
+// A role-playing game village seen from above, 160×144 in four greens: tiles, smoking houses,
+// an animated pond, an angler, a flower bed, two villagers walking, a bird and its shadow.
 const W = 160, H = 144, P = 12;
 const C = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'];
 const spr = (rows) => Dither.sprite(rows, { k: C[0], d: C[1], l: C[2], w: C[3] });
@@ -23,7 +23,7 @@ const TREE = spr([
   'kddddddkdddddkdk', 'kdddkddddddkdddk', '.kddddddkdddddk.', '.kkddddddddddkk.',
   '...kkkddddkkk...', '......kddk......', '......kddk......', '.....kkkkkk.....']);
 
-// Habitants : têtes (face, dos, profil) et corps (debout, pas) assemblés en poses.
+// Villagers: heads (front, back, profile) and bodies (standing, stepping) assembled into poses.
 const KID = {
   d: ['..kkkkkk..', '.kddddddk.', 'kddwwddddk', 'kkkkkkkkkk', 'kwwwwwwwwk', 'kwkwwwwkwk', '.kwwwwwwk.', '..kkkkkk..'],
   u: ['..kkkkkk..', '.kddddddk.', 'kddddddddk', 'kddddddddk', 'kkddddddkk', 'kllkkkkllk', '.kllllllk.', '..kkkkkk..'],
@@ -51,8 +51,8 @@ const BIRD = [
 const FLY = [spr(['k.k', '.d.', 'k.k']), spr(['...', 'kdk', '...'])];
 const FLOWER = [spr(['.www.', 'wwkww', '.www.', '..l..', '.lll.']), spr(['w.w.w', '.wkw.', 'w.w.w', '..l..', '.lll.'])];
 
-// Parcours fermé en lignes droites, avec arrêts [x, y, pause, regard] ; la boucle se referme
-// au milieu du premier arrêt. Renvoie position, direction et image de marche (un pas tous les 4 px).
+// Closed route in straight lines, with stops [x, y, pause, facing]; the loop closes
+// in the middle of the first stop. Returns position, direction and walk frame (one step every 4 px).
 function walker(pts) {
   const segs = pts.map((a, i) => {
     const b = pts[(i + 1) % pts.length];
@@ -97,7 +97,7 @@ function house(g, x, y, w, roofH, wallH, door, wins, chim) {
 }
 
 Dither.pixels({
-  title: 'Village Game Boy',
+  title: 'Game Boy village',
   palette: 'gameboy',
   period: P,
   size: [W, H],
@@ -110,7 +110,7 @@ Dither.pixels({
     for (let x = -4; x < W; x += 16) g.sprite(TREE, x, -7);
     house(g, 14, 16, 40, 18, 18, 38, [18], 20);
     house(g, 100, 14, 48, 20, 20, 110, [123, 135], 136);
-    // Étang : masque, berge foncée, ponton.
+    // Pond: mask, dark bank, jetty.
     const inPond = (x, y) => ((x - 32) / 27) ** 2 + ((y - 106) / 17) ** 2 < 1 || ((x - 46) / 18) ** 2 + ((y - 119) / 11) ** 2 < 1;
     s.water = []; s.foam = [];
     for (let y = 80; y < 136; y++) for (let x = 0; x < 72; x++) {
@@ -122,7 +122,7 @@ Dither.pixels({
     g.rect(24, 80, 12, 21, C[0]);
     for (let y = 81; y < 100; y += 3) g.rect(25, y, 10, 2, C[2]).hline(25, 34, y + 2, C[1]);
     g.rect(24, 100, 2, 4, C[0]).rect(34, 100, 2, 4, C[0]);
-    // Parterre clôturé.
+    // Fenced flower bed.
     g.rect(98, 84, 50, 28, C[1]);
     for (let i = 0; i < 40; i++) g.px(99 + R() * 48, 85 + R() * 26, C[0]);
     for (const fy of [80, 112]) {
@@ -131,7 +131,7 @@ Dither.pixels({
     }
     s.flowers = [];
     for (let r = 0; r < 3; r++) for (let x = 101; x < 143; x += 7) s.flowers.push({ x: x + (r % 2) * 3, y: 87 + r * 8, p: R() });
-    // Panneau et arbres du bas.
+    // Signpost and trees at the bottom.
     g.rect(61, 76, 2, 8, C[0]).rect(56, 70, 12, 8, C[0]).rect(57, 71, 10, 6, C[2]).hline(58, 65, 73, C[1]).hline(58, 63, 75, C[1]);
     for (const [x, y] of [[100, 120], [116, 126], [132, 118], [148, 128], [-6, 132], [88, 134]]) g.sprite(TREE, x, y);
     s.bg = g.buf.slice();
@@ -142,7 +142,7 @@ Dither.pixels({
   draw(g, t, k) {
     const s = k.state, L = k.L, TAU = k.TAU, ph = t / P;
     g.buf.set(s.bg);
-    // Eau : crêtes qui glissent d'un pixel à la fois, écume du bord qui respire.
+    // Water: crests sliding one pixel at a time, foam along the edge that breathes.
     const off = Math.floor(ph * 48 + 0.5), foamOn = Math.floor(ph * 12 + 0.5) % 2;
     const bite = L.wave(t, 2, 0.3) ** 6, bx = 52, by = 108 + Math.round(bite * 2);
     const rings = [0, 1].map((r) => { const u = k.fract(ph * 2 + 0.2 + r * 0.25); return u < 0.8 ? 2 + u * 9 : -9; });
@@ -153,20 +153,20 @@ Dither.pixels({
       g.px(x, y, ring ? C[3] : crest ? C[2] : C[1]);
     }
     for (let i = 0; i < s.foam.length; i += 2) g.px(s.foam[i], s.foam[i + 1], (s.foam[i] + s.foam[i + 1] + foamOn) % 2 ? C[3] : C[2]);
-    // Pêcheur : la canne frémit, le bouchon plonge deux fois par boucle et fait des ronds.
+    // Angler: the rod quivers, the float dips twice per loop and makes rings.
     g.sprite(FISHER, 26, 87);
     const tipY = 80 + Math.round(L.sin(t, 3) * 1 + bite * 3);
     g.line(34, 96, 46, tipY, C[0]).line(46, tipY, bx + 1, by, C[1]);
     g.rect(bx, by, 3, 3, C[0]).px(bx + 1, by, C[3]);
-    // Fleurs du parterre : les pétales tournent au vent, par vagues.
+    // Flower-bed flowers: the petals turn in the wind, in waves.
     for (const f of s.flowers) g.sprite(FLOWER[Math.floor(ph * 6 - f.x / 40 + f.p * 0.6 + 0.5 + 60) % 2], f.x, f.y);
-    // Papillon au-dessus des fleurs.
+    // Butterfly above the flowers.
     const bfx = 122 + 16 * Math.sin(TAU * ph * 2), bfy = 94 + 8 * Math.sin(TAU * ph * 3 + 1);
     g.sprite(FLY[Math.floor(ph * 40 + 0.5) % 2], bfx, bfy);
-    // Habitants, triés par profondeur.
+    // Villagers, sorted by depth.
     const people = [[s.sets.kid, s.kid(t)], [s.sets.girl, s.girl(t)]].sort((a, b) => a[1].y - b[1].y);
     for (const [set, st] of people) drawWalker(g, set, st);
-    // Fumée des cheminées.
+    // Chimney smoke.
     for (const [cx, cy, o] of [[23, 8, 0], [139, 6, 0.4]]) {
       for (let i = 0; i < 4; i++) {
         const u = k.fract(ph * 2 + o + i / 4), r = 1.5 + 3.5 * Math.sin(Math.PI * Math.min(1, u * 1.15));
@@ -175,7 +175,7 @@ Dither.pixels({
         g.circle(x, y, r + 1, C[0]).circle(x, y, r, C[3]).circle(x + r * 0.35, y + r * 0.35, r * 0.5, C[2]);
       }
     }
-    // Oiseau : traverse le ciel du village, son ombre glisse sur le sol.
+    // Bird: crosses the sky over the village, its shadow sliding across the ground.
     const u = k.fract(ph + 0.35), ox = -12 + u * 184, oy = 26 + u * 26 + Math.sin(TAU * u * 2) * 4;
     g.ellipse(ox + 2, oy + 30, 4, 1.5, C[1]);
     g.sprite(BIRD[Math.floor(ph * 30 + 0.5) % 2], ox - 4, oy - 3);

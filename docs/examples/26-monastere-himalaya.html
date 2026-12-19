@@ -1,33 +1,33 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monastère de l'Himalaya — diorama tramé</title>
+<title>Himalayan monastery — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Monastère accroché à une falaise de l'Himalaya, aujourd'hui, à l'aube d'automne, humeur recueillie :
-// bâtiments blancs à bandeau rouge et toits dorés sur des corniches, drapeaux de prière qui claquent,
-// moulins à prières qui tournent, moines sur les escaliers taillés, deux moines qui sonnent la longue
-// trompe sur le toit, yacks qui broutent, encens qui fume, aigle qui tournoie, mer de nuages dans la vallée
-// et sommets enneigés qui rosissent.
+// A monastery clinging to a Himalayan cliff, today, at an autumn dawn, a prayerful mood:
+// white buildings with a red band and gilded roofs on ledges, prayer flags snapping,
+// prayer wheels turning, monks on the rock-cut stairs, two monks sounding the long
+// horn on the roof, grazing yaks, smoking incense, a circling eagle, a sea of clouds in the valley
+// and snowy peaks turning pink.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
-// Palette « himalaya » : chaque couleur de la scène vient d'ici.
+// "Himalaya" palette: every colour in the scene comes from it.
 const C = {
   ink: '#070a12', night: '#151d30', slate: '#26334f', steel: '#3b4d70', mist: '#5a7096', haze: '#8299bd', ice: '#b4c6de', snow: '#e8eff8',
   white: '#ffffff', maroon: '#8a2f2a', red: '#c9472f', saffron: '#e8a03a', gold: '#f2d27a', pine: '#3a5a3e', moss: '#5f8458', wood: '#6b4a35',
 };
 const sm = Dither.smoothstep, TOP = 28;
-// Corniches où s'accrochent les bâtiments : x0, x1, y (dessus), profondeur, épaisseur.
+// Ledges the buildings cling to: x0, x1, y (top), depth, thickness.
 const LEDGES = [
   { x0: 0, x1: 12, y: 12, d: 7.5, h: 3 }, { x0: 14, x1: 22, y: 19, d: 6, h: 2 }, { x0: 17, x1: 37, y: 5, d: 8.5, h: 3 },
   { x0: 1, x1: 10, y: 26.5, d: 4.5, h: 2 }, { x0: -11, x1: -4, y: 16.5, d: 4.5, h: 2 },
 ];
-// Profondeur de la falaise (vers la caméra) en chaque point de la paroi.
+// Depth of the cliff (towards the camera) at each point of the face.
 function D(x, y) {
   let z = 3.6 * (Dither.fbm2(x * 0.05, y * 0.05, 4, 2) - 0.5) + 0.9 * (Dither.fbm2(x * 0.22, y * 0.16, 2, 5) - 0.5);
   z += 0.35 * Math.sin(x * 0.85 + 2.5 * Dither.fbm2(x * 0.1, y * 0.1, 2, 8));
@@ -45,7 +45,7 @@ function rockColor(x, y, z, ny) {
   return n > 0.62 ? C.ice : n < 0.34 ? C.mist : C.haze;
 }
 
-// Bâtiment tibétain : murs blanchis légèrement en talus, bandeau rouge, avant-toit, toit doré, fenêtres.
+// Tibetan building: whitewashed walls with a slight batter, red band, eaves, gilded roof, windows.
 function gompa(still, lamps, o) {
   const g = new THREE.Group();
   const wall = K.cyl(0.47 * Math.SQRT2, 0.5 * Math.SQRT2, o.h, C.snow, { seg: 4 });
@@ -74,7 +74,7 @@ function gompa(still, lamps, o) {
   still.add(g);
   return g;
 }
-// Place un bâtiment sur une corniche : son dos dans la paroi, sa façade au bord.
+// Places a building on a ledge: its back in the face, its front at the edge.
 function onLedge(L, x, w) {
   const back = D(x, L.y + 1.5), front = D(x, L.y - 0.8);
   const d = Math.max(2.5, front - back - 0.6);
@@ -82,7 +82,7 @@ function onLedge(L, x, w) {
 }
 
 Dither.diorama({
-  title: 'Monastère de l\'Himalaya',
+  title: 'Himalayan monastery',
   palette: 'himalaya',
   period: P,
   still: 7,
@@ -95,7 +95,7 @@ Dither.diorama({
   build(k) {
     const R = k.rng, still = new THREE.Group(), lamps = [];
 
-    // La paroi : un plan vertical creusé en profondeur, couleurs selon la pente et les strates.
+    // The face: a vertical plane hollowed in depth, colours by slope and strata.
     const geo = new THREE.PlaneGeometry(120, 62, 120, 104);
     geo.translate(15, 9, 0);
     const p = geo.attributes.position;
@@ -109,13 +109,13 @@ Dither.diorama({
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     k.add(K.mesh(geo, K.mat('#ffffff', { vertexColors: true }), {}));
 
-    // Sommets enneigés au loin, qui prennent la lumière de l'aube.
+    // Snowy peaks in the distance, catching the light of dawn.
     for (const [x, z, r, h] of [[-330, -420, 80, 150], [-210, -470, 70, 135], [-120, -400, 58, 115], [-420, -360, 70, 120], [30, -480, 80, 150]]) {
       const ry = R();
       still.add(K.cone(r, h, C.mist, { seg: 7, x, y: -40, z, ry }));
       still.add(K.cone(r * 0.42, h * 0.42, C.white, { seg: 7, x, y: -40 + h * 0.58, z, ry }));
     }
-    // Cascade qui tombe de la crête, le long de la paroi, jusque dans les nuages (bandes qui défilent).
+    // Waterfall dropping from the ridge, down the face, into the clouds (scrolling bands).
     const fallGeo = new THREE.PlaneGeometry(1.8, 38, 2, 60), fp = fallGeo.attributes.position;
     for (let i = 0; i < fp.count; i++) {
       const x = 39.5 + fp.getX(i) * (1 + 0.012 * (19 - fp.getY(i))), y = 8 + fp.getY(i);
@@ -125,7 +125,7 @@ Dither.diorama({
     const fall = new THREE.Mesh(fallGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     k.add(fall);
 
-    // Monastère : temple principal, chapelle haute, salle sur la corniche B, quartiers des moines, ermitage.
+    // Monastery: main temple, upper chapel, hall on ledge B, monks' quarters, hermitage.
     const A = LEDGES[0], Bl = LEDGES[1], Cl = LEDGES[2], T = LEDGES[3], Dl = LEDGES[4];
     const pa = onLedge(A, 6, 10);
     const tz = pa.z - 1.0, td = pa.d - 2.6;
@@ -139,7 +139,7 @@ Dither.diorama({
     const pd = onLedge(Dl, -7.5, 4);
     gompa(still, lamps, { x: -7.5, y: Dl.y, z: pd.z, w: 4, d: pd.d, h: 3, rows: 1, roof: 1.2, seed: 5 });
 
-    // Galerie des moulins à prières devant le temple principal, sous un auvent de bois.
+    // Gallery of prayer wheels in front of the main temple, under a wooden canopy.
     const wheelsZ = tz + td / 2 + 0.75, wheels = [];
     still.add(K.box(10.6, 0.2, 1.4, C.wood, { x: 6, y: A.y + 2, z: wheelsZ }));
     for (let i = 0; i < 9; i++) {
@@ -152,7 +152,7 @@ Dither.diorama({
       wheels.push(w);
     }
 
-    // Chorten blanc sur la corniche C, encens qui fume.
+    // White chorten on ledge C, smoking incense.
     const chx = 29.5, chz = onLedge(Cl, chx, 3).z;
     still.add(K.box(2.4, 1.2, 2.4, C.snow, { x: chx, y: Cl.y, z: chz }));
     still.add(K.box(1.8, 0.6, 1.8, C.snow, { x: chx, y: Cl.y + 1.2, z: chz }));
@@ -162,7 +162,7 @@ Dither.diorama({
     still.add(K.box(0.8, 0.8, 0.8, C.wood, { x: chx - 2.0, y: Cl.y, z: chz + 0.6 }));
     k.add(incense.group);
 
-    // Escaliers taillés dans la paroi : du fond de la vallée à la corniche C, de C au temple, du temple à B.
+    // Stairs cut into the face: from the valley floor to ledge C, from C to the temple, from the temple to B.
     const trail = (pts) => {
       const dense = [];
       for (let i = 0; i < pts.length - 1; i++) {
@@ -178,7 +178,7 @@ Dither.diorama({
     const t2 = trail([[20, 5], [16.5, 8.5], [12.5, 12]]);
     const t3 = trail([[12.5, 12], [15, 15.5], [16, 19]]);
 
-    // Drapeaux de prière : guirlandes entre les toits et les rochers, cinq couleurs.
+    // Prayer flags: strings between the roofs and the rocks, five colours.
     const FLAG = [C.steel, C.white, C.red, C.moss, C.gold], flags = [];
     const flagGeo = new THREE.PlaneGeometry(1.1, 1.3);
     flagGeo.translate(0, -0.68, 0);
@@ -200,7 +200,7 @@ Dither.diorama({
     line([-14, -1, D(-14, 0) + 2.5], [-3, 4, D(-3, 4) + 3], 12, 1.0, 3.7);
     still.add(K.cyl(0.08, 0.1, 7, C.wood, { seg: 5, x: 26.5, y: Cl.y, z: pc.z + 2.2 }));
 
-    // Pins sur les corniches et la crête.
+    // Pines on the ledges and the ridge.
     for (let i = 0; i < 18; i++) {
       const x = -12 + R() * 58;
       if (x > 2 && x < 9) continue;
@@ -212,7 +212,7 @@ Dither.diorama({
     }
     k.add(K.bake(still));
 
-    // Moines : deux sur les escaliers, un qui longe les moulins, deux qui sonnent la trompe sur le toit.
+    // Monks: two on the stairs, one walking along the wheels, two sounding the horn on the roof.
     const monk = () => {
       const f = K.figure({ h: 1.6, body: C.maroon, skin: C.wood, arms: C.maroon, robe: true });
       f.group.add(K.box(0.3, 0.12, 0.5, C.saffron, { center: true, y: 1.15 }));
@@ -236,7 +236,7 @@ Dither.diorama({
       horns.push(pivot);
     }
 
-    // Yacks qui broutent au bout de la corniche C.
+    // Yaks grazing at the end of ledge C.
     const yaks = [[33, 0.5], [35.6, -2.4]].map(([x, ry], i) => {
       const q = K.quadruped({ size: 1.35, color: C.ink, color2: i ? C.white : C.night, legs: C.ink, horns: C.snow, long: 1.35, legH: 0.42 });
       q.group.add(K.box(1.35 * 1.25, 0.35, 0.62, C.night, { x: 0, y: 0.32 }));
@@ -246,7 +246,7 @@ Dither.diorama({
       return q;
     });
 
-    // Aigle qui tournoie devant la falaise ; mer de nuages et voiles de brume.
+    // Eagle circling in front of the cliff; sea of clouds and veils of mist.
     const eagle = K.bird({ size: 3.2, color: C.wood, wing: C.night });
     eagle.group.rotation.order = 'YXZ';
     k.add(eagle.group);
@@ -277,14 +277,14 @@ Dither.diorama({
     s.lamps.forEach((l) => l.m.color.copy(K.col(C.saffron)).multiplyScalar(1.1 + 0.4 * L.noise(t, l.seed * 10, 12)));
     s.wheels.forEach((w, i) => { w.rotation.y = TAU * (3 * ph + i * 0.11); });
 
-    // Drapeaux : chaque drapeau bat autour de la corde, onde qui court le long de la guirlande.
+    // Flags: each flag flaps about the rope, a wave running along the string.
     s.flags.forEach((f) => {
       const a = L.sin(t, 7, f.userData.seed) * 0.55 + L.sin(t, 11, f.userData.seed * 1.7) * 0.25;
       f.rotation.x = 0.5 + a;
       f.rotation.y = f.userData.base + 0.15 * L.sin(t, 5, f.userData.seed * 0.5);
     });
 
-    // Moines sur les escaliers (aller-retour, demi-tour doux aux paliers).
+    // Monks on the stairs (back and forth, gentle turns at the landings).
     const turn = Math.PI * (sm2(0.44, 0.56, ph) + sm2(0.92, 1, ph));
     s.walkers.forEach((f, i) => {
       const path = i < 2 ? s.paths[i] : s.rowPath, u = L.pingpong(t, 1);
@@ -293,18 +293,18 @@ Dither.diorama({
       f.pose(u * (i < 2 ? 2 * Math.round(path.length / 1.6) : 8), 0.6);
     });
 
-    // Trompes : les deux moines soufflent, la trompe se lève un peu à chaque souffle.
+    // Horns: the two monks blow, the horn lifts a little with each breath.
     const blow = 0.5 - 0.5 * Math.cos(TAU * 2 * ph);
     s.horns.forEach((h, i) => { h.rotation.x = -0.04 - 0.07 * blow + 0.01 * i; });
     s.hornists.forEach((f, i) => { f.parts.torso.rotation.z = -0.1 * blow; f.group.scale.y = 1 + 0.02 * L.sin(t, 2, i * 0.3); });
 
-    // Yacks : broutent, relèvent la tête, fouettent de la queue.
+    // Yaks: graze, lift their heads, flick their tails.
     s.yaks.forEach((q, i) => {
       q.graze(0.55 + 0.45 * L.wave(t, 2, i * 0.4));
       q.parts.tail.rotation.z = 0.6 + 0.35 * L.sin(t, 4, i * 0.2);
     });
 
-    // Aigle : un grand cercle par boucle, ailes en vol plané avec deux salves de battements.
+    // Eagle: one wide circle per loop, gliding with two bursts of wingbeats.
     const th = TAU * ph, ex = -6 + 13 * Math.cos(th), ez = 15 + 7 * Math.sin(th);
     s.eagle.group.position.set(ex, 23 + 1.5 * Math.sin(2 * th), ez);
     s.eagle.group.rotation.y = Math.atan2(-7 * Math.cos(th), -13 * Math.sin(th));

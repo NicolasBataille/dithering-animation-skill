@@ -1,29 +1,29 @@
 ---
 name: dithering-animation
-description: Produit vite des animations en dithering (tramage) qui bouclent sans raccord, en pages HTML autonomes : dioramas 3D vivants en tilt-shift façon maquette (village, port, temple, île, forêt…), scènes pixel art 2D animées, fonds de page et bannières, fonds de site abstraits et procéduraux (champ de flux, polyèdres, métaballes, Truchet, réaction-diffusion, automates, moiré, attracteurs, gradients maillés), rendus Bayer, bruit bleu, Game Boy, PICO-8, halftone, CRT, braille, ASCII. À utiliser dès qu'on demande une animation tramée, du pixel art animé, une miniature ou un diorama, un fond rétro, une scène 8 ou 16 bits, ou un rendu « dithering ».
+description: Makes dithered animations that loop without a seam, as standalone HTML pages: living tilt-shift 3D dioramas in the style of a scale model (village, harbour, temple, island, forest…), animated 2D pixel-art scenes, page backgrounds and banners, abstract procedural site backgrounds (flow field, polyhedra, metaballs, Truchet tiles, reaction–diffusion, cellular automata, moiré, attractors, mesh gradients), with Bayer, blue noise, Game Boy, PICO-8, halftone, CRT, braille and ASCII renders. Use it whenever someone asks for a dithered animation, animated pixel art, a miniature or diorama, a retro background, an 8- or 16-bit scene, or a "dithering" look.
 ---
 
-# Animations en dithering
+# Dithered animation
 
-Produire vite une animation tramée soignée : diorama 3D vivant en tilt-shift (façon maquette), scène 2D en pixel art, fond de page ou bannière. Tout tient dans des pages HTML autonomes qui bouclent sans raccord, marchent en `file://` et n'appellent rien d'externe.
+Make a polished dithered animation quickly: a living tilt-shift 3D diorama (like a scale model), a 2D pixel-art scene, a page background or a banner. Everything fits in standalone HTML pages that loop without a seam, work from `file://` and call nothing external.
 
-À utiliser pour : dithering, tramage, Bayer, pixel art animé, diorama, miniature tilt-shift, rendu Game Boy, PICO-8, halftone, CRT, braille, ASCII, fond animé rétro.
+Use for: dithering, Bayer, animated pixel art, diorama, tilt-shift miniature, Game Boy, PICO-8, halftone, CRT, braille or ASCII renders, retro animated backgrounds.
 
-## Démarrer en 3 minutes
+## Start in three minutes
 
-1. Copier un gabarit de `templates/` à côté de `engine/` (ou garder les chemins `../engine/…`) :
+1. Copy a template from `templates/` next to `engine/` (or keep the `../engine/…` paths):
 
-   | Gabarit | Pour |
+   | Template | For |
    |---|---|
-   | `diorama-3d.html` | maquette 3D vivante (relief, eau, maisons, personnages) |
-   | `scene-2d.html` | scène pixel art dessinée image par image (framebuffer CPU) |
-   | `page-background.html` | fond animé fixe derrière une page HTML (titres en police pixel) |
-   | `banner.html` | bandeau animé dans un conteneur |
+   | `diorama-3d.html` | a living 3D scale model (terrain, water, houses, people) |
+   | `scene-2d.html` | a pixel-art scene drawn frame by frame (CPU framebuffer) |
+   | `page-background.html` | a fixed animated background behind an HTML page (headings in the pixel font) |
+   | `banner.html` | an animated strip inside a container |
 
-2. Écrire la phrase du lieu : lieu, époque, échelle, saison, heure, humeur. Elle guide tout le reste.
-3. Choisir la palette (`references/palettes.md`) et, pour un diorama, l'archétype de composition (`references/diorama.md`).
-4. Construire dans `build(k)` (3D) ou `setup(g, k)` (2D), animer dans `update(k, t)` ou `draw(g, t, k)`.
-5. Vérifier : `node scripts/preview.mjs ma-page.html` (affiche, planche et mouvement sans navigateur), puis `node scripts/capture.mjs ma-page.html` dans un vrai navigateur.
+2. Write the sentence of the place: place, period, scale, season, time of day, mood. It guides everything else.
+3. Pick the palette (`references/palettes.md`) and, for a diorama, the composition archetype (`references/diorama.md`).
+4. Build in `build(k)` (3D) or `setup(g, k)` (2D), animate in `update(k, t)` or `draw(g, t, k)`.
+5. Check: `node scripts/preview.mjs my-page.html` (poster, contact sheet and motion, no browser), then `node scripts/capture.mjs my-page.html` in a real browser.
 
 ```html
 <script src="../engine/vendor/three.min.js"></script>
@@ -32,7 +32,7 @@ Produire vite une animation tramée soignée : diorama 3D vivant en tilt-shift (
 <script>
 const K = Dither.kit;
 Dither.diorama({
-  title: 'Mon diorama', palette: 'printemps', period: 20,
+  title: 'My diorama', palette: 'spring', period: 20,
   camera: { fov: 24, distance: 60, pitch: 38, yaw: 30, sweep: 7, target: [0, 2, 0] },
   tilt: { focus: 0.45, band: 0.16, falloff: 0.25, blur: 8 },
   build(k) {
@@ -44,65 +44,65 @@ Dither.diorama({
     k.state = { H, walker, ring: K.path([[8, 0], [0, 8], [-8, 0], [0, -8]], true) };
   },
   update(k, t) {
-    const s = k.state, u = k.L.saw(t, 1);         // un tour par période : boucle parfaite
-    K.follow(s.walker.group, s.ring, u, s.H);     // au sol, tourné vers sa route
-    s.walker.pose(u * 24, 1);                     // 24 pas par tour : pas de glissade
+    const s = k.state, u = k.L.saw(t, 1);         // one lap per period: a perfect loop
+    K.follow(s.walker.group, s.ring, u, s.H);     // on the ground, facing its path
+    s.walker.pose(u * 24, 1);                     // 24 steps per lap: no sliding feet
   },
 });
 </script>
 ```
 
-## Règles qui font la qualité
+## Rules that make the quality
 
-1. **Tout est fonction de `t`**, périodique : cycles entiers (`k.L.sin(t, 3)`), chemins fermés ou allers-retours, aucun état accumulé, aucun `Math.random()` dans l'animation (`k.rng()` dans `build`/`setup`). La boucle se rejoue sans couture et la capture peut sauter dans le temps.
-2. **Les couleurs viennent de la palette** (ou entre deux nuances voisines d'une même rampe) ; une couleur d'accent rare guide l'œil. Hémisphère presque neutre, brouillard de la famille de teinte de ce qu'il recouvre.
-3. **Un sujet net** : `tilt.focus` sur lui, flou en haut et en bas, sujet sur 20 à 40 % de la largeur, décor qui déborde du cadre.
-4. **Au moins quatre petites vies de natures différentes** (élément, végétal, animal, humain, machine, lumière), chacune à son rythme, lisibles (6 à 10 pixels, couleur qui tranche).
-5. **Mouvement doux** : `ease.inOutSine`, pauses, vitesses variables, pas comptés sur la distance, cap qui suit la trajectoire.
-6. **Bayer ou bruit bleu pour l'animation**, Floyd-Steinberg et Atkinson pour les images fixes (leur trame grouille d'une image à l'autre).
-7. **Texte en police pixel** (`Dither.pixelText()` ou `g.text()`), jamais de police fine sur du pixel art ; rien d'externe (ni CDN ni police web).
-8. **Accessibilité gérée par le moteur** : `prefers-reduced-motion` fige l'image à l'instant `still` avec un bouton « ▶ ANIMER » ; le texte reste lisible par les lecteurs d'écran.
+1. **Everything is a function of `t`**, and periodic: whole cycles (`k.L.sin(t, 3)`), closed paths or back-and-forth, no accumulated state, no `Math.random()` in the animation (`k.rng()` in `build`/`setup`). The loop replays without a seam and the capture can jump in time.
+2. **Colours come from the palette** (or sit between two neighbouring shades of one ramp); a rare accent colour leads the eye. Keep the hemisphere light almost neutral, and the fog in the hue family of what it covers.
+3. **One sharp subject**: `tilt.focus` on it, blur at the top and bottom, the subject across 20 to 40 % of the width, scenery that runs off the frame.
+4. **At least four small signs of life of different kinds** (element, plant, animal, person, machine, light), each at its own pace, and readable (6 to 10 pixels, a colour that stands out).
+5. **Gentle motion**: `ease.inOutSine`, pauses, varying speeds, steps counted from the distance, heading that follows the path.
+6. **Bayer or blue noise for animation**, Floyd–Steinberg and Atkinson for stills (their pattern crawls from one frame to the next).
+7. **Text in the pixel font** (`Dither.pixelText()` or `g.text()`), never a thin font over pixel art; nothing external (no CDN, no web font).
+8. **Accessibility is handled by the engine**: `prefers-reduced-motion` freezes the image at the `still` instant with a play button; the text stays readable by screen readers.
 
-## Fonds de site
+## Site backgrounds
 
-Pour un fond derrière du texte (héros, section, page d'accueil) : partir des exemples 56 à 67 et de `references/backgrounds.md`. En bref : `backdrop: true` (page entière) ou `container` + `ui: false` (section), boucle lente de 20 à 40 s, `pixelSize` 3–4, `fps: 30`, `intensity` (ou `?intensite=`) pour baisser le contraste, `k.scroll` et `k.pointer` pour réagir, simulations calculées une fois dans `setup` puis animées par une phase.
+For a background behind text (hero, section, home page), start from examples 56 to 67 and `references/backgrounds.md`. In short: `backdrop: true` (whole page) or `container` + `ui: false` (one section), a slow 20 to 40 s loop, `pixelSize` 3–4, `fps: 30`, `intensity` (or `?intensity=`) to lower the contrast, `k.scroll` and `k.pointer` to react, simulations computed once in `setup` and then animated by a phase.
 
-## Le moteur en bref
+## The engine in brief
 
-- `engine/dither.js` (global `Dither`) : `Dither.diorama(spec)` pour la 3D, `Dither.pixels(spec)` pour la 2D. Rendus commutables à chaud : DITHER, HALFTONE (CMJN sur crème), CRT, BRAILLE, BLOCS (demi-blocs), ASCII ; algorithmes Bayer 8/4/2, bruit bleu, Floyd-Steinberg, Atkinson ; 37 palettes ; tilt-shift ; barre de rendu, touches `1`–`6`, `A`, `P`, `Espace`.
-- `engine/scene-kit.js` (`Dither.kit`) : terrain, eau animée avec écume, arbres, maisons, temples, bateaux, personnages et quadrupèdes articulés, oiseaux, poissons, feu, fumée, particules (pluie, neige, lucioles, pétales…), nuages, chemins, `bake` pour fusionner le décor.
-- `engine/vendor/three.min.js` : Three.js r180 (MIT), local.
+- `engine/dither.js` (global `Dither`): `Dither.diorama(spec)` for 3D, `Dither.pixels(spec)` for 2D. Render modes switchable while running: DITHER, HALFTONE (CMYK on cream), CRT, BRAILLE, BLOCKS (half blocks), ASCII; algorithms Bayer 8/4/2, blue noise, Floyd–Steinberg, Atkinson; 37 palettes; tilt-shift; render bar, keys `1`–`6`, `A`, `P`, `Space`.
+- `engine/scene-kit.js` (`Dither.kit`): terrain, animated water with foam, trees, houses, temples, boats, articulated people and quadrupeds, birds, fish, fire, smoke, particles (rain, snow, fireflies, petals…), clouds, paths, `bake` to merge the scenery.
+- `engine/vendor/three.min.js`: Three.js r180 (MIT), local.
 
-Détails : `references/api.md`.
+Details: `references/api.md`.
 
-## Références
+## References
 
-| Fichier | Contenu |
+| File | Contents |
 |---|---|
-| `references/api.md` | toutes les options, le contexte `k`, le raster 2D, le kit, les crochets de test |
-| `references/diorama.md` | composer un diorama : caméra de maquette, archétypes, lumière, vies, échelle |
-| `references/loops.md` | boucles parfaites et mouvement doux |
-| `references/algorithms.md` | Bayer, bruit bleu, diffusion d'erreur, halftone, CRT, braille, ASCII : quand et comment |
-| `references/palettes.md` | les 37 palettes, leurs usages, créer la sienne |
-| `references/performance.md` | budget mobile, taille de trame, `bake`, images par seconde |
-| `references/accessibility.md` | mouvement réduit, texte accessible, contrastes, photosensibilité |
-| `references/backgrounds.md` | procédural et fonds de site : placement, intensité, défilement, pointeur, simulations animées en fonction pure du temps |
-| `references/pitfalls.md` | symptômes fréquents et remèdes |
+| `references/api.md` | every option, the `k` context, the 2D raster, the kit, the test hooks |
+| `references/diorama.md` | composing a diorama: scale-model camera, archetypes, light, signs of life, scale |
+| `references/loops.md` | perfect loops and gentle motion |
+| `references/algorithms.md` | Bayer, blue noise, error diffusion, halftone, CRT, braille, ASCII: when and how |
+| `references/palettes.md` | the 37 palettes, what they suit, making your own |
+| `references/performance.md` | mobile budget, dither pixel size, `bake`, frame rate |
+| `references/accessibility.md` | reduced motion, accessible text, contrast, photosensitivity |
+| `references/backgrounds.md` | procedural site backgrounds: placement, intensity, scroll, pointer, simulations animated as a pure function of time |
+| `references/pitfalls.md` | common symptoms and fixes |
 
-## Exemples
+## Examples
 
-`examples/` : 67 pages autonomes, dont 32 dioramas tous différents (lieu, époque, échelle, saison, humeur, composition), 23 scènes de météo, eau, feu, personnages, interface, typographie, génératif, Game Boy, halftone, CRT, braille, ASCII et interactif, et 12 fonds abstraits pour site (56 à 67, dont une vraie page avec titre, texte et boutons devant son fond). `index.html` les présente en galerie ; `CATALOG.md` les décrit. Partir de l'exemple le plus proche est souvent le plus rapide.
+`examples/`: 67 standalone pages, including 32 dioramas that all differ (place, period, scale, season, mood, composition), 23 scenes of weather, water, fire, characters, interface, type, generative art, Game Boy, halftone, CRT, braille, ASCII and interaction, and 12 abstract site backgrounds (56 to 67, one of them a real page with a heading, text and buttons in front of its background). `index.html` shows them as a gallery; `CATALOG.md` describes them. Starting from the closest example is often the fastest route.
 
-## Vérifier
+## Check
 
 ```sh
-node scripts/preview.mjs examples/xx.html --gif           # affiche, GIF, mesure du mouvement (sans navigateur)
-node scripts/preview.mjs examples/xx.html --modes all     # planche des six rendus (DITHER, HALFTONE, CRT…)
-node scripts/preview.mjs examples/xx.html --times 1,4.5,9  # planche des instants choisis : relire le déroulé
-node scripts/preview.mjs examples/xx.html --points "0,5,0" --at 6   # où tombe un point à l'écran
-node --test tests/                                         # moteur, exemples, chemin navigateur simulé
-node scripts/capture.mjs examples/xx.html --gif            # vrai navigateur : erreurs console, temps réel, mouvement, images
-node scripts/check-shaders.mjs                             # compile les shaders (macOS ou glslangValidator)
+node scripts/preview.mjs examples/xx.html --gif           # poster, GIF, motion measure (no browser)
+node scripts/preview.mjs examples/xx.html --modes all     # sheet of the six render modes (DITHER, HALFTONE, CRT…)
+node scripts/preview.mjs examples/xx.html --times 1,4.5,9  # sheet of chosen instants: read through the sequence
+node scripts/preview.mjs examples/xx.html --points "0,5,0" --at 6   # where a point lands on screen
+node --test tests/                                         # engine, examples, simulated browser path
+node scripts/capture.mjs examples/xx.html --gif            # real browser: console errors, real time, motion, images
+node scripts/check-shaders.mjs                             # compiles the shaders (macOS or glslangValidator)
 ```
 
-L'aperçu sans navigateur rend la 2D exactement et approche la 3D par un rendu logiciel (mêmes scènes, Lambert, ombres, brouillard, mélange additif) ; HALFTONE, CRT, BRAILLE, BLOCS et ASCII y sont émulés. Il ne compile pas les shaders WebGL et ne voit pas la console : la capture dans un vrai navigateur (`scripts/capture.mjs`) reste la référence avant de livrer.
+The browserless preview renders 2D exactly and approximates 3D with a software renderer (same scenes, Lambert, shadows, fog, additive blending); HALFTONE, CRT, BRAILLE, BLOCKS and ASCII are emulated. It does not compile the WebGL shaders and does not see the console: the capture in a real browser (`scripts/capture.mjs`) remains the reference before shipping.

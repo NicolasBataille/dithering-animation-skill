@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Observatoire du pic — diorama tramé</title>
+<title>Peak observatory — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Observatoire sur l'arête d'un pic des Alpes, 1890, nuit d'été étoilée, humeur contemplative :
-// coupole qui tourne, astronome à la lanterne, chouette, étoiles filantes au-dessus d'une mer de nuages.
+// An observatory on the ridge of an Alpine peak, 1890, a starry summer night, a contemplative mood:
+// turning dome, astronomer with a lantern, owl, shooting stars above a sea of clouds.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
 const C = {
   ink: '#04050d', night: '#0b1029', navy: '#141d45', blue: '#1f2e63', steel: '#2d4682', slate: '#46659f',
@@ -20,11 +20,11 @@ const C = {
 };
 const DOME = [-1.6, 0.2], ANNEX = [3.6, 0.6], PLAT = 12.4;
 const CAM = { type: 'ortho', height: 34, distance: 100, pitch: 30, yaw: 30, sweep: 5, push: 0, target: [-1, 10, 1] };
-// Caméra ortho : ses rayons ne montent jamais vers le ciel. Le ciel est une toile peinte
-// attachée à la caméra ; la mer de nuages (y = 0) passe derrière elle à la hauteur HORIZON.
+// Orthographic camera: its rays never rise towards the sky. The sky is a painted backdrop
+// attached to the camera; the sea of clouds (y = 0) passes behind it at height HORIZON.
 const SKY_D = 128, HORIZON = (SKY_D * 0.5 - CAM.target[1] - CAM.distance * 0.5) / Math.cos(Math.PI / 6);
 
-// Arête est-ouest, terrasse aplanie pour l'observatoire, dent rocheuse à l'est.
+// East-west ridge, a levelled terrace for the observatory, a rocky tooth to the east.
 function H(x, z) {
   let h = 21 * Math.exp(-((x / 1.6) ** 2 + z * z) / 120) - 6.5 + 4.5 * K.bump(x, z, 8, -2.4, 5, 3);
   h += (Dither.fbm2(x * 0.22, z * 0.22, 3, 7) - 0.5) * 4;
@@ -32,8 +32,8 @@ function H(x, z) {
   return h + (PLAT - h) * Dither.smoothstep(1.15, 0.9, d);
 }
 
-// Toile de fond : dégradé de nuit, Voie lactée en écharpe, étoiles qui scintillent, étoiles filantes.
-// Coordonnées de la toile = coordonnées écran de la caméra (x à droite, y vers le haut).
+// Backdrop: night gradient, a sash of Milky Way, twinkling stars, shooting stars.
+// Backdrop coordinates = the camera's screen coordinates (x to the right, y up).
 function skyCloth(k, R) {
   const root = new THREE.Group(), geo = new THREE.PlaneGeometry(240, 46, 60, 23), pos = geo.attributes.position, col = [];
   const ramp = [C.blue, C.steel, C.navy, C.night, C.ink].map((c) => new THREE.Color(c)), c = new THREE.Color(), milky = new THREE.Color(C.slate);
@@ -41,7 +41,7 @@ function skyCloth(k, R) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), u = Math.max(0, (y - HORIZON) / 22) * 4, j = Math.min(3, Math.floor(u));
     c.copy(ramp[j]).lerp(ramp[j + 1], Math.min(1, u - j));
-    const d = (x - 25) * 0.37 + (y - HORIZON) * 0.93;   // distance à l'axe de la Voie lactée
+    const d = (x - 25) * 0.37 + (y - HORIZON) * 0.93;   // distance to the axis of the Milky Way
     c.lerp(milky, Math.min(1, Math.exp(-d * d / 30) * (0.45 + Dither.fbm2(x * 0.12, y * 0.12, 3, 5)) * Dither.smoothstep(HORIZON, HORIZON + 3, y)));
     col.push(c.r, c.g, c.b);
   }
@@ -71,7 +71,7 @@ function skyCloth(k, R) {
     });
     stars.instanceMatrix.needsUpdate = true;
   };
-  // Étoiles filantes : tête vive, traîne qui s'allonge puis s'efface.
+  // Shooting stars: bright head, a tail that lengthens then fades.
   const meteors = [[0.12, -26, 9, -37, 3], [0.41, 8, 10, -4, 4], [0.71, 30, 11, 20, 4]].map(([at, x0, y0, x1, y1]) => {
     const g = new THREE.Group(), tail = new THREE.Group();
     g.add(K.box(0.55, 0.28, 0.2, null, { material: K.glow(C.snow, 2.5, { fog: false }), center: true, cast: false }));
@@ -90,7 +90,7 @@ function skyCloth(k, R) {
   return { twinkle, shoot };
 }
 
-// Mer de nuages : houle lente, facettes éclairées par la lune, teinte selon la hauteur.
+// Sea of clouds: slow swell, facets lit by the moon, tint by height.
 function cloudSea() {
   const geo = new THREE.PlaneGeometry(150, 110, 94, 70).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, n = pos.count, lump = new Float32Array(n), col = new Float32Array(n * 3);
@@ -112,7 +112,7 @@ function cloudSea() {
   return { mesh: K.mesh(geo, K.mat('#ffffff', { vertexColors: true }), { cast: false }), update };
 }
 
-// Chouette : corps, disque facial, yeux qui brillent ; la tête pivote, les ailes s'ouvrent.
+// Owl: body, facial disc, glowing eyes; the head turns, the wings open.
 function owl() {
   const g = new THREE.Group(), head = new THREE.Group(), wings = [];
   const body = K.blob(0.42, C.rust, { detail: 1, jitter: 0.1, seed: 4, y: 0.5 });
@@ -136,8 +136,8 @@ function owl() {
 }
 
 Dither.diorama({
-  title: 'Observatoire du pic',
-  palette: 'nuit',
+  title: 'Peak observatory',
+  palette: 'night',
   period: P,
   still: 10.6,
   background: C.ink,
@@ -161,12 +161,12 @@ Dither.diorama({
         return n > 0.62 ? C.pale : n > 0.4 ? C.steel : C.moss;
       },
     }));
-    // Sommets voisins qui percent la mer de nuages, estompés par la distance.
+    // Neighbouring peaks piercing the sea of clouds, faded by distance.
     for (const [x, z, s] of [[-34, -9, 0.6], [-22, -21, 0.45], [20, -34, 0.7], [34, -24, 0.5]]) {
       still.add(K.cone(7 * s, 10 * s, C.blue, { x, y: -1.5, z, seg: 7 }));
       still.add(K.cone(2.7 * s, 3.9 * s, C.pale, { x, y: -1.5 + 6.1 * s, z, seg: 7 }));
     }
-    // Observatoire : socle, tambour de pierre, corniche, fenêtres allumées ; logis et sa cheminée.
+    // Observatory: base, stone drum, cornice, lit windows; the lodge and its chimney.
     const [ox, oz] = DOME;
     still.add(K.cyl(3, 3.2, 0.6, C.slate, { x: ox, y: PLAT - 0.3, z: oz, seg: 16 }));
     still.add(K.cyl(2.45, 2.6, 3.1, C.mist, { x: ox, y: PLAT + 0.3, z: oz, seg: 16 }));
@@ -178,7 +178,7 @@ Dither.diorama({
     const annex = K.house({ x: ANNEX[0], y: PLAT, z: ANNEX[1], w: 4.4, d: 3, h: 2.4, wall: C.mist, roofColor: C.wine, lit: C.gold, doorColor: C.night, chimney: true, chimneyColor: C.slate, sideWindows: true });
     still.add(annex);
     still.add(K.lantern({ x: ANNEX[0] + 1.5, y: PLAT, z: ANNEX[1] + 1.9, h: 1.8, light: C.gold, k: 2.2, pole: C.navy, cap: C.navy }));
-    // Lunette sur trépied au bout de la terrasse.
+    // Telescope on a tripod at the end of the terrace.
     const scope = new THREE.Group();
     for (let i = 0; i < 3; i++) { const l = K.cyl(0.04, 0.05, 1.5, C.navy, { seg: 4, x: Math.cos(i * 2.1) * 0.35, z: Math.sin(i * 2.1) * 0.35 }); l.rotation.set(Math.sin(i * 2.1) * 0.25, 0, -Math.cos(i * 2.1) * 0.25); scope.add(l); }
     scope.add(K.cyl(0.12, 0.17, 1.7, C.amber, { center: true, y: 1.55, rz: 0.9, seg: 6 }));
@@ -187,7 +187,7 @@ Dither.diorama({
     still.add(scope);
     k.add(K.bake(still));
 
-    // Coupole tournante : fuseau sombre de la fente, lunette de laiton qui en sort.
+    // Turning dome: the dark gore of the slit, a brass telescope poking out.
     const dome = new THREE.Group(), tube = new THREE.Group();
     dome.position.set(ox, PLAT + 3.7, oz);
     dome.add(K.mesh(new THREE.SphereGeometry(2.55, 18, 9, 0, TAU, 0, Math.PI / 2), K.mat(C.snow)));
@@ -203,7 +203,7 @@ Dither.diorama({
     const smoke = K.smoke({ x: chimney.x, y: chimney.y, z: chimney.z, period: P, cycles: 2, count: 7, rise: 4, drift: [-1.6, -0.8], size: 0.32, color: C.pale, opacity: 0.45 });
     k.add(lampLight, smoke.group);
 
-    // Astronome : lanterne à la main, de la porte du logis à la lunette, aller et retour.
+    // Astronomer: lantern in hand, from the lodge door to the telescope and back.
     const astro = K.figure({ h: 1.7, body: C.rust, legs: C.navy, skin: C.amber, hat: C.navy, arms: C.rust });
     astro.group.rotation.order = 'YXZ';
     const lamp = K.box(0.24, 0.3, 0.24, null, { material: K.glow(C.gold, 2.3), center: true, y: -0.62, cast: false });
@@ -214,11 +214,11 @@ Dither.diorama({
     const walk = K.path([[3.4, 2.4], [1.4, 3.6], [-1.6, 4], [-4.6, 3.4]], false);
 
     const bird = owl();
-    bird.group.position.set(ANNEX[0] - 1.75, PLAT + 3.6, ANNEX[1] + 0.1);   // sur le faîte du logis
+    bird.group.position.set(ANNEX[0] - 1.75, PLAT + 3.6, ANNEX[1] + 0.1);   // on the ridge of the lodge roof
     bird.group.rotation.y = -1.05;
     k.add(bird.group);
 
-    // Nuages bas accrochés aux flancs : ils respirent et dérivent sur place.
+    // Low clouds clinging to the slopes: they breathe and drift in place.
     const puffs = [[-17, 4, 1.2], [13, 7, 1.4], [-10, -9, 1.6], [18, -5, 1.3], [-21, -1, 1.1], [5, 11.5, 1]].map(([x, z, s], i) => {
       const g = new THREE.Group();
       for (let j = 0; j < 4; j++) g.add(K.blob(s * (1.6 + R() * 1.2), j % 2 ? C.mist : C.pale, { detail: 1, jitter: 0.3, seed: i * 7 + j, squash: 0.32, x: (j - 1.5) * s * 2.2, y: R() * 0.3, z: (R() - 0.5) * s * 2.4, cast: false }));
@@ -237,11 +237,11 @@ Dither.diorama({
     s.sky.shoot(ph);
     s.smoke.update(t);
     K.flicker(s.lampLight, t, L, 5, 0.3, 2, 7);
-    // coupole : deux quarts de tour réglés, pauses entre les deux ; la lunette suit
+    // dome: two timed quarter turns, pauses in between; the telescope follows
     s.dome.rotation.y = 0.6 + 0.8 * (ss(0.1, 0.3, ph) - ss(0.62, 0.86, ph));
     s.tube.rotation.z = 0.55 + 0.25 * (ss(0.3, 0.4, ph) - ss(0.86, 0.96, ph));
 
-    // astronome : sort (6-34 %), observe (34-58 %), se retourne, rentre (64-92 %), se retourne
+    // astronomer: comes out (6-34 %), observes (34-58 %), turns round, goes in (64-92 %), turns round
     const a = s.astro;
     let u, turn = 0, go = 0, q;
     if (ph < 0.06) { u = 0; }
@@ -257,7 +257,7 @@ Dither.diorama({
     a.pose(u * s.steps, go ? ss(0, 0.1, go) * ss(1, 0.9, go) : 0);
     a.parts.aR.rotation.z += 0.5 * look;
 
-    // chouette : tourne la tête, cligne, ouvre les ailes une fois
+    // owl: turns its head, blinks, opens its wings once
     const b = s.bird;
     b.head.rotation.y = 1.1 * (ss(0.08, 0.13, ph) - ss(0.3, 0.35, ph)) - 1.2 * (ss(0.5, 0.55, ph) - ss(0.7, 0.75, ph));
     const blink = Math.abs(ph - 0.22) < 0.008 || Math.abs(ph - 0.63) < 0.008 ? 0.15 : 1;

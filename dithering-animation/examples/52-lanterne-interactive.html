@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lanterne — scène 2D tramée interactive</title>
+<title>Lantern — interactive dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Grotte d'une mine naine éclairée par une lanterne : elle suit le pointeur, sinon elle explore
-// seule (arrêts, balancement). Galerie étayée, cristaux qui pulsent, chauves-souris, gouttes qui
-// tombent dans la mare et la font onduler, reflets de la flamme, poussières dans la lumière.
+// A dwarf-mine cave lit by a lantern: it follows the pointer, otherwise it explores
+// on its own (stops, swaying). A propped gallery, pulsing crystals, bats, drops
+// falling into the pool and rippling it, reflections of the flame, dust in the light.
 const W = 240, H = 135, P = 16, WATER = 112;
 const hex = (h) => Dither.parseColor(h), mix = Dither.mixColor;
 const RAMP = ['#050406', '#120e10', '#221b1c', '#382d2a', '#54443a', '#76604c', '#9c8263', '#c9ab80', '#f0dcb0'].map(hex);
 const CYAN = [hex('#1b7f9e'), hex('#2bd4e0')], VIOLET = hex('#7a3fbf'), MOSS = hex('#3b5c3a');
 const LANTERN = Dither.sprite(['...nnn...', '..n...n..', '...nnn...', '..mmmmm..', '.mnnnnnm.', '.m.ooo.m.', '.m.oyo.m.', '.m.oyo.m.', '.m.ryr.m.', '.m..r..m.', '.mnnnnnm.', '..mmmmm..'],
   { m: '#382d2a', n: '#9c8263', o: '#ffae3d', y: '#ffe38a', r: '#ff6a1a' });
-// Tournée de la lanterne sans pointeur : [x, y, arrêt en s] ; la boucle se referme au milieu du premier arrêt.
+// Lantern tour without a pointer: [x, y, stop in s]; the loop closes in the middle of the first stop.
 const TOUR = [[46, 70, 1.2], [96, 44, 0], [150, 40, 1.2], [204, 70, 1.0], [176, 92, 0], [133, 92, 1.6], [72, 98, 0.6]];
 function tour(t) {
   const segs = TOUR.map((a, i) => { const b = TOUR[(i + 1) % TOUR.length]; return { a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
@@ -36,7 +36,7 @@ function tour(t) {
 const ramp = (v) => { const p = 1 + Math.max(0, Math.min(1, v)) * 7, i = Math.floor(p); return mix(RAMP[i], RAMP[Math.min(8, i + 1)], p - i); };
 
 Dither.pixels({
-  title: 'Lanterne',
+  title: 'Lantern',
   palette: 'mine',
   period: P,
   still: 11,
@@ -65,14 +65,14 @@ Dither.pixels({
       if (y >= WATER && x > 100 && x < 166 && y <= fl) m = 4;
       M[i] = m; A[i] = a;
     }
-    // Contours : arête sombre sous la roche, rebord clair (parfois moussu) sur le sol.
+    // Edges: dark ridge under the rock, pale lip (sometimes mossy) on the floor.
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
       const i = y * W + x;
       if (M[i] !== 1) continue;
       if (M[i - W] === 0 || M[i - W] === 7) { M[i] = f(x * 0.1, 0, 2, 11) > 0.52 ? 6 : 9; A[i] = 1; }
       else if (M[i + W] === 0 || M[i - 1] === 0 || M[i + 1] === 0) M[i] = 8;
     }
-    // Cristaux : éclats en éventail, face claire et face sombre, halo précalculé.
+    // Crystals: shards in a fan, a light face and a dark face, precomputed halo.
     s.glow = [new Float32Array(W * H), new Float32Array(W * H)];
     s.spark = [];
     for (const [cx, up, kind, n] of [[210, 1, 0, 7], [56, 0, 0, 5], [105, 1, 0, 4], [16, 1, 1, 5], [190, 0, 1, 5]]) {
@@ -96,13 +96,13 @@ Dither.pixels({
   },
   draw(g, t, k) {
     const s = k.state, L = k.L, TAU = k.TAU, ph = t / P, B = g.buf, ptr = k.pointer;
-    // Lanterne : au pointeur s'il est là, sinon en tournée ; balancement selon la vitesse.
+    // Lantern: at the pointer if there is one, otherwise on tour; sway depends on speed.
     const a = tour(t), b = tour((t + 0.15) % P);
     const lx = ptr.active ? ptr.x * W : a[0], ly = ptr.active ? ptr.y * H : a[1];
     const sway = (ptr.active ? 0 : k.clamp((a[0] - b[0]) * 0.12, -2.5, 2.5)) + 0.6 * L.sin(t, 5);
     const flick = 0.92 + 0.1 * L.noise(t, 3, 24) + 0.04 * L.sin(t, 37);
     const pulse = [0.6 + 0.4 * L.wave(t, 3), 0.55 + 0.45 * L.wave(t, 2, 0.4)];
-    // Gouttes : gonflent au bout des stalactites, tombent, font des ronds.
+    // Drops: swell at the tip of the stalactites, fall, make rings.
     const drops = s.tips.map((tp, j) => {
       const u = k.fract(ph * (3 + j) + j * 0.37), fall = k.clamp((u - 0.55) / 0.12);
       return { x: tp.x, y: tp.y + fall * fall * (WATER - tp.y), on: u < 0.67, ring: u >= 0.67 ? (u - 0.67) / 0.33 : -1, swell: u < 0.55 ? u / 0.55 : 1 };
@@ -132,33 +132,33 @@ Dither.pixels({
       }
       B[o] = c[0]; B[o + 1] = c[1]; B[o + 2] = c[2];
     }
-    // Surface de la mare : ligne claire et reflet tremblant de la flamme.
+    // Pool surface: a pale line and a shaky reflection of the flame.
     for (let x = 101; x < 166; x++) if (s.mat[WATER * W + x] === 4) g.px(x, WATER, ramp(0.3 + 0.12 * Math.sin(x * 0.7 + TAU * ph * 3) + 0.8 * Math.max(0, 1 - Math.abs(x - lx) / 50)));
     if (lx > 96 && lx < 170 && ly < WATER) for (let y = WATER + 1; y < WATER + 14; y += 2) { const w = 1 + (y - WATER) * 0.25, ox = Math.sin(TAU * ph * 5 + y) * 1.5; g.hline(lx - w + ox, lx + w + ox, y, '#ffae3d', 0.75 - (y - WATER) * 0.04); }
-    // Étincelles des cristaux.
+    // Crystal sparkles.
     for (const sp of s.spark) if (L.wave(t, 3 + Math.floor(sp.p * 3), sp.p) > 0.88) g.px(sp.x, sp.y, '#f0dcb0');
-    // Gouttes et éclaboussures.
+    // Drops and splashes.
     for (const dr of drops) {
       if (dr.on) g.rect(dr.x, dr.y, 1, dr.swell > 0.6 ? 2 : 1, '#2bd4e0');
       if (dr.ring >= 0 && dr.ring < 0.2) { const h = Math.sin(Math.PI * dr.ring / 0.2) * 4; g.px(dr.x - 2, WATER - h, '#2bd4e0').px(dr.x + 2, WATER - h, '#2bd4e0').px(dr.x, WATER - h * 1.5, '#f0dcb0'); }
     }
-    // Poussières dans la lumière.
+    // Dust in the light.
     for (const mo of s.motes) {
       const x = mo.x + 6 * Math.sin(TAU * (ph + mo.p)), y = mo.y + 4 * Math.sin(TAU * (ph * 2 + mo.q)), d = Math.hypot(x - lx, y - ly);
       if (d < 46 && L.wave(t, 3, mo.q) > 0.3) g.px(x, y, d < 22 ? '#ffe38a' : '#c9ab80', 1 - d / 46);
     }
-    // Chauves-souris : vol en boucle, ailes qui battent, silhouette noire, yeux qui brillent.
+    // Bats: looping flight, flapping wings, black silhouette, glinting eyes.
     for (const bt of s.bats) {
       const x = bt.cx + bt.ax * Math.sin(TAU * (ph * bt.n + bt.p)), y = bt.cy + bt.ay * Math.sin(TAU * (ph * bt.m + bt.p * 2));
       const tip = Math.sin(TAU * (ph * 36 + bt.p)) * 5, col = Math.hypot(x - lx, y - ly) < 40 ? '#221b1c' : '#050406';
       g.tri(x - 1, y - 1, x - 11, y - 1 - tip, x - 5, y + 3, col).tri(x + 1, y - 1, x + 11, y - 1 - tip, x + 5, y + 3, col);
       g.rect(x - 2, y - 2, 4, 4, col).px(x - 2, y - 3, col).px(x + 1, y - 3, col).px(x - 1, y - 1, '#ff6a1a').px(x, y - 1, '#ff6a1a');
     }
-    // Chauve-souris endormie, tête en bas : elle s'étire une fois par boucle.
+    // Sleeping bat, upside down: it stretches once per loop.
     const hx = s.hang.x, hy = s.hang.y, st = L.wave(t, 1, 0.55) ** 4 * 5;
     g.rect(hx, hy, 4, 7, '#050406').px(hx + 1, hy + 7, '#050406').px(hx + 2, hy + 7, '#050406');
     if (st > 0.6) g.tri(hx, hy + 1, hx - 5 - st, hy + 4 + st, hx, hy + 6, '#050406').tri(hx + 4, hy + 1, hx + 9 + st, hy + 4 + st, hx + 4, hy + 6, '#050406');
-    // La lanterne et son halo.
+    // The lantern and its halo.
     g.blend('add').glow(lx, ly, 22 * flick, '#ff6a1a', 0.35).glow(lx, ly, 9, '#ffae3d', 0.5).blend('normal');
     const bx = Math.round(lx + sway);
     g.line(lx, ly - 12, bx, ly - 7, '#54443a');

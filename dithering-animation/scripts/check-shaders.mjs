@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Compile les shaders des passes du moteur avec un vrai compilateur GLSL, sans navigateur.
-// glslangValidator (Khronos, GLSL ES 3.00 strict) s'il est installé ; sinon, sur macOS, l'OpenGL du
-// système (GLSL 4.10, un peu plus permissif). Code de sortie : 0 tout compile, 1 erreur, 2 pas de compilateur.
+// Compiles the engine's shader passes with a real GLSL compiler, without a browser.
+// glslangValidator (Khronos, strict GLSL ES 3.00) if it is installed; otherwise, on macOS, the system's
+// OpenGL (GLSL 4.10, a little more lenient). Exit code: 0 all compile, 1 error, 2 no compiler.
 //
 //   node scripts/check-shaders.mjs
-//   node scripts/check-shaders.mjs --dump <dossier>    écrit aussi les sources assemblées
+//   node scripts/check-shaders.mjs --dump <dir>    also writes the assembled sources
 import fs from 'node:fs';
 import path from 'node:path';
 import { extractShaders, findCompiler, compileShaders } from './lib/glsl.mjs';
@@ -20,18 +20,18 @@ function main() {
   }
   const compiler = findCompiler();
   if (!compiler) {
-    process.stdout.write('Aucun compilateur GLSL : installer glslangValidator (Khronos), ou lancer sur macOS avec clang.\n');
+    process.stdout.write('No GLSL compiler: install glslangValidator (Khronos), or run on macOS with clang.\n');
     process.exitCode = 2;
     return;
   }
-  process.stdout.write(`compilateur : ${compiler.label}\n`);
+  process.stdout.write(`compiler: ${compiler.label}\n`);
   const res = compileShaders(list, compiler);
   for (const r of res) {
-    process.stdout.write(`${r.ok ? 'ok    ' : 'ÉCHEC '} ${r.name}.${r.stage}\n`);
+    process.stdout.write(`${r.ok ? 'ok    ' : 'FAIL  '} ${r.name}.${r.stage}\n`);
     if (!r.ok && r.log) process.stdout.write(r.log.split('\n').map((l) => '         ' + l).join('\n') + '\n');
   }
   const bad = res.filter((r) => !r.ok).length;
-  process.stdout.write(`${res.length - bad}/${res.length} étapes compilées\n`);
+  process.stdout.write(`${res.length - bad}/${res.length} stages compiled\n`);
   process.exitCode = bad ? 1 : 0;
 }
 
