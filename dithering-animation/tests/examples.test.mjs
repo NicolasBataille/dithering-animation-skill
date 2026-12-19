@@ -22,7 +22,7 @@ function lint(html) {
   if (/https?:\/\//i.test(html)) errs.push('external URL (http/https)');
   if (/@import|@font-face|url\(\s*['"]?(?!data:)/i.test(html)) errs.push('external CSS resource (@import, @font-face, url())');
   for (const m of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) {
-    if (!/^\.\.\/engine\/(vendor\/three\.min|dither|scene-kit)\.js$/.test(m[1])) errs.push('script outside the engine: ' + m[1]);
+    if (!/^\.\.\/engine\/(vendor\/three\.min|dither|glyphs|scene-kit)\.js$/.test(m[1])) errs.push('script outside the engine: ' + m[1]);
   }
   const code = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
   for (const bad of ['Math.random', 'Date.now', 'performance.now', 'new Date', 'setInterval', 'setTimeout', 'requestAnimationFrame']) {

@@ -1,4 +1,4 @@
-// Loads the engine (three + dither.js + scene-kit.js) into Node, in headless mode,
+// Loads the engine (three + dither.js + glyphs.js + scene-kit.js) into Node, in headless mode,
 // and runs an example's inline script to get its scene spec.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +19,8 @@ export function loadEngine() {
     vm.runInThisContext(three + '\n;globalThis.THREE = THREE;', { filename: 'three.min.js' });
   }
   vm.runInThisContext(fs.readFileSync(rel('engine/dither.js'), 'utf8'), { filename: 'dither.js' });
+  const glyphs = rel('engine/glyphs.js');
+  if (fs.existsSync(glyphs)) vm.runInThisContext(fs.readFileSync(glyphs, 'utf8'), { filename: 'glyphs.js' });
   const kit = rel('engine/scene-kit.js');
   if (fs.existsSync(kit)) vm.runInThisContext(fs.readFileSync(kit, 'utf8'), { filename: 'scene-kit.js' });
   loaded = true;

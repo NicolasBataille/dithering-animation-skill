@@ -37,6 +37,26 @@
     inCubic: (t) => t * t * t,
     outBack: (t) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
     smoother: (t) => t * t * t * (t * (t * 6 - 15) + 10),
+    // Ease-out family for things that are thrown and brake (bursts, sparks, a sliding title).
+    outQuad: (t) => 1 - (1 - t) * (1 - t),
+    outQuart: (t) => 1 - Math.pow(1 - t, 4),
+    outQuint: (t) => 1 - Math.pow(1 - t, 5),
+    outExpo: (t) => (t >= 1 ? 1 : (1 - Math.pow(2, -10 * t)) / (1 - Math.pow(2, -10))),
+    outCirc: (t) => Math.sqrt(Math.max(0, 1 - (t - 1) * (t - 1))),
+    // Air drag: speed falls as e^(-k t). brake(k) is that path, rescaled to end at 1.
+    brake: (k = 5) => (k <= 1e-6 ? (t) => t : (t) => (1 - Math.exp(-k * t)) / (1 - Math.exp(-k))),
+  };
+  // Motion with linear drag (a spark, a star of a burst), as a pure function of the age t.
+  const motion = {
+    // Distance covered at unit starting speed with drag k: (1 - e^(-k t)) / k, never past 1/k.
+    drag: (t, k) => (k <= 1e-9 ? t : (1 - Math.exp(-k * t)) / k),
+    // Offset [dx, dy] after t seconds, launched at (vx, vy), drag k, gravity g (y points down).
+    // The fall tends to the terminal speed g / k: a burst opens fast, brakes, then drifts down.
+    flight(t, vx, vy, k = 0, g = 0) {
+      if (k <= 1e-9) return [vx * t, vy * t + 0.5 * g * t * t];
+      const d = (1 - Math.exp(-k * t)) / k;
+      return [vx * d, vy * d + (g / k) * (t - d)];
+    },
   };
 
   function rng(seed = 1) {
@@ -174,6 +194,8 @@
     venice: { label: 'Venice', colors: ['#140c10', '#2b1a1f', '#4a2c2c', '#73423a', '#a35d45', '#cf8657', '#e8b77d', '#f6e3c2', '#fffaf0', '#123c40', '#1f6466', '#3d9690', '#8cc7b8', '#7a1f2e', '#c4a14a', '#3b3f6e'] },
     mine: { label: 'Dwarf mine', colors: ['#050406', '#120e10', '#221b1c', '#382d2a', '#54443a', '#76604c', '#9c8263', '#c9ab80', '#f0dcb0', '#ff6a1a', '#ffae3d', '#ffe38a', '#2bd4e0', '#1b7f9e', '#7a3fbf', '#3b5c3a'] },
     fjord: { label: 'Midnight sun', colors: ['#0a0f1a', '#16233a', '#24375a', '#3a4f7a', '#5c6f96', '#8d97b3', '#c3c3d3', '#f3ecec', '#ffd9a0', '#ffb070', '#f27f5b', '#c95a5a', '#1d4a48', '#2f7069', '#6a4a3a', '#e8c25a'] },
+    champagne: { label: 'Champagne night', colors: ['#020308', '#070b17', '#0e1628', '#18233b', '#283650', '#3e4c66', '#5d3d1c', '#8f6428', '#c4913c', '#e8c070', '#f7e2ad', '#fffaf0', '#c23a52', '#f08aa0', '#3fb8a8', '#7fd6ff'] },
+    tide: { label: 'Tide (cyan)', colors: ['#000203', '#010a0e', '#021619', '#032428', '#05373c', '#074e54', '#0a6b70', '#0f8c8f', '#19adad', '#2fcfcb', '#62e8e0', '#a6f6ef', '#e6fffb'] },
     greenhouse: { label: 'Greenhouse', colors: ['#08100c', '#102418', '#1b3a26', '#285536', '#3a7448', '#56955a', '#86ba6e', '#c4e09a', '#f2f8e8', '#a8dcd8', '#5fb5c0', '#e4e9ec', '#b85a3c', '#e07a9a', '#f2c94c', '#6a3f8c'] },
   };
   // Names used before 1.1.0, still accepted so older pages keep working.
@@ -623,6 +645,44 @@
         const f = k * (1 - d) * (1 - d);
         const i = (y * this.w + x) * 3;
         B[i] += r * f; B[i + 1] += g * f; B[i + 2] += b * f;
+      }
+      return this;
+    }
+    // Light with a core and a halo: a bright disc of radius `core` that may go past 1 (it is
+    // brought back by expose()), in a wide soft halo of radius `rad`. Meant for blend('add'):
+    // where two lights overlap, they add up.
+    halo(cx, cy, core, rad, c, k = 1) {
+      const [r, g, b] = parseColor(c);
+      const R = Math.max(rad, core * 3), B = this.buf;
+      const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(this.h - 1, Math.ceil(cy + R));
+      const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(this.w - 1, Math.ceil(cx + R));
+      const ic = 1 / Math.max(1e-3, core * core), ir = 1 / Math.max(1e-3, rad);
+      const add = this.mode === 'add';
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d2 = dx * dx + dy * dy;
+        const h = 1 - Math.sqrt(d2) * ir;
+        const f = k * (1.6 * Math.exp(-d2 * ic) + (h > 0 ? 0.45 * h * h * h : 0));
+        if (f < 1e-3) continue;
+        const i = (y * this.w + x) * 3;
+        if (add) { B[i] += r * f; B[i + 1] += g * f; B[i + 2] += b * f; }
+        else this._put(i, r, g, b, Math.min(1, f));
+      }
+      return this;
+    }
+    // Soft shoulder for added light: values under `knee` are kept, brighter ones are rolled
+    // off towards 1 and, past 1, spill into the other channels, so that overlapping lights
+    // burn to white instead of clipping to a flat saturated colour.
+    expose(opts = {}) {
+      const knee = clamp(opts.knee == null ? 0.8 : opts.knee, 0, 0.99), spill = clamp(opts.spill == null ? 0.85 : opts.spill);
+      const span = 1 - knee, B = this.buf;
+      for (let i = 0; i < B.length; i += 3) {
+        const r = B[i], g = B[i + 1], b = B[i + 2];
+        const m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (m <= knee) continue;
+        const f = knee + span * (1 - Math.exp(-(m - knee) / span));
+        const w = m > 1 ? spill * (1 - Math.exp(-(m - 1) * 1.2)) : 0;
+        const s = (f / m) * (1 - w), add = f * w;
+        B[i] = Math.max(0, r) * s + add; B[i + 1] = Math.max(0, g) * s + add; B[i + 2] = Math.max(0, b) * s + add;
       }
       return this;
     }
@@ -1913,7 +1973,7 @@ void main(){
     const r = rng(spec.seed || 1);
     return {
       w: g.w, h: g.h, period, L: makeLoop(period), palette: P, pal: P.color, rng: r, random: r,
-      noise2, fbm2, loopNoise, ease, clamp, lerp, smoothstep, fract, TAU, font, sprite, mix: mixColor, hex: toHex,
+      noise2, fbm2, loopNoise, ease, motion, clamp, lerp, smoothstep, fract, TAU, font, sprite, mix: mixColor, hex: toHex,
       pointer: { x: 0.5, y: 0.5, active: false, down: false, clicks: 0 }, scroll: { y: 0, p: 0 }, state: {}, t: 0, phase: 0,
     };
   }
@@ -2020,7 +2080,7 @@ void main(){
     palette, addPalette, parseColor, toHex, mixColor, srgbToOklab, linToOklab,
     thresholdMap, bayerValue, blueNoise, paletteLUT, ditherBuffer, fadeBuffer,
     font, Raster, sprite, pixelText,
-    rng, hash2, noise2, fbm2, loopNoise, makeLoop, ease, clamp, lerp, smoothstep, fract,
+    rng, hash2, noise2, fbm2, loopNoise, makeLoop, ease, motion, clamp, lerp, smoothstep, fract,
     cameraSpec, placeCamera, layoutFor,
     headless, kit: (root.Dither && root.Dither.kit) || {},
     glsl: { common: GLSL_COMMON, tilt: FRAG_TILT, dither: FRAG_DITHER, halftone: FRAG_HALFTONE, crt: FRAG_CRT, braille: FRAG_BRAILLE, blocks: FRAG_BLOCKS, ascii: FRAG_ASCII, bloom: FRAG_BLOOM, grade: FRAG_GRADE, vert: GLSL_VERT },
