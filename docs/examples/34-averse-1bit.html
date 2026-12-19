@@ -1,30 +1,30 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Averse en 1 bit — scène 2D tramée</title>
+<title>Downpour in 1 bit — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Toits de Paris, années 1930, un soir d'averse d'automne : humeur mélancolique et tendre,
-// en noir et blanc tramé (Bayer 4). Vies : pluie en deux plans, ronds dans les flaques,
-// parapluies (un passant pressé, une passante qui s'abrite, un enfant qui saute dans la flaque),
-// gouttières qui gouttent et descentes qui crachent, éclair qui découpe la tour au loin.
+// Paris rooftops in the 1930s, an autumn evening downpour: a wistful, tender mood,
+// in dithered black and white (Bayer 4). Life: rain in two layers, rings in the puddles,
+// umbrellas (a man in a hurry, a woman taking shelter, a child jumping in the puddle),
+// dripping gutters and spouting downpipes, lightning outlining the tower in the distance.
 const W = 320, H = 180, P = 12;
 
-// Paliers de trame mesurés sur la palette 1 bit : gris sRGB -> part de blanc sur 16.
-// Sous 4/16 et au-dessus de 12/16, la trame rend un aplat noir ou blanc.
+// Dither levels measured on the 1-bit palette: sRGB grey -> share of white out of 16.
+// Below 4/16 and above 12/16 the dither gives flat black or white.
 const INK = { 0: '#000000', 4: '#414141', 5: '#4e4e4e', 6: '#5a5a5a', 7: '#676767', 8: '#787878', 9: '#888888', 10: '#949494', 11: '#a0a0a0', 12: '#b1b1b1', 16: '#ffffff' };
 const N = INK[0], B = INK[16];
 const grey = (v) => { const c = Math.max(0, Math.min(1, v)); return [c, c, c]; };
 
-// Repères verticaux (pixels logiques) : rez-de-chaussée, trottoir, bordure ; l'horizon lointain.
+// Vertical marks (logical pixels): ground floor, pavement, kerb; the far horizon.
 const SHOP = 128, WALK = 148, CURB = 153, FAR = 64;
 
-// Immeubles : corniche (gouttière), hauteur du brisis, travées, lucarnes, souches [x, largeur, hauteur, mitrons].
+// Buildings: cornice (gutter), mansard height, bays, dormers, chimney stacks [x, width, height, pots].
 const BLDG = [
   { x0: -12, x1: 76, cy: 100, roof: 24, bays: [2, 15, 28, 41, 54, 67], dorm: [8, 32, 56], stacks: [[16, 12, 12, 5], [62, 8, 8, 3]] },
   { x0: 76, x1: 160, cy: 95, roof: 26, bays: [83, 96, 109, 122, 135, 148], dorm: [88, 112, 136], stacks: [[98, 16, 13, 6], [148, 9, 9, 3]] },
@@ -32,12 +32,12 @@ const BLDG = [
   { x0: 206, x1: 334, cy: 98, roof: 24, bays: [212, 225, 238, 251, 264, 277, 290, 303, 316], dorm: [216, 242, 268, 294, 320], stacks: [[230, 12, 11, 4], [284, 18, 13, 6], [318, 10, 9, 3]] },
 ];
 
-// Sprites : k = noir, w = blanc, g = gris moyen (tramé).
+// Sprites: k = black, w = white, g = mid grey (dithered).
 const C = { k: N, w: B, g: INK[8] };
 const S = (rows) => Dither.sprite(rows, C);
 const DORMER = S(['..www..', '.wkkkw.', 'wwwwwww', 'wkkkkkw', 'wkkwkkw', 'wkkwkkw', 'wkkkkkw', 'wkkwkkw', 'wkkkkkw', 'wwwwwww']);
 const DORMER_LIT = S(['..www..', '.wkkkw.', 'wwwwwww', 'wwwwwww', 'wwwkwww', 'wwwkwww', 'wkkkkkw', 'wwwkwww', 'wwwkwww', 'wwwwwww']);
-// Passant pressé sous un grand parapluie noir lustré de pluie (4 images de marche).
+// Man in a hurry under a large black umbrella shining with rain (4 walk frames).
 const MAN_TOP = ['.......w.......', '....wwkkkkk....', '..wwkkkkkkkkk..', '.wkkkkkkkkkkkk.', 'wkkkkkkkkkkkkkk', 'k.k.k.k.k.k.k.k', '.......k.......', '......kkk......', '......kkw......', '.....kkkkk.....', '.....kkkkkk....', '.....kkkkw.....', '.....kkkkw.....', '.....kkkk......', '.....kkkk......'];
 const MAN = [
   S(MAN_TOP.concat(['.....k..k......', '....k....k.....', '...kk.....kk...'])),
@@ -45,7 +45,7 @@ const MAN = [
   S(MAN_TOP.concat(['......kk.......', '......kk.......', '.....kkk.......'])),
   S(MAN_TOP.concat(['......k.k......', '.....k...k.....', '....kk...kk....'])),
 ];
-// Passante au parapluie blanc à baleines noires, manteau cintré.
+// Woman with a white umbrella and black ribs, fitted coat.
 const LADY_TOP = ['......k......', '...wwkwkww...', '..wwwkwkwww..', '.wwwkwwwkwww.', 'wkwwkwwwkwwkw', 'k.k.k.k.k.k.k', '......k......', '.....kkk.....', '.....kkw.....', '....kkkkk....', '....kkkkkk...', '.....kkkw....', '....kkkkkw...', '...kkkkkkk...'];
 const LADY = [
   S(LADY_TOP.concat(['....k...k....', '...kk...kk...'])),
@@ -53,22 +53,22 @@ const LADY = [
   S(LADY_TOP.concat(['......k......', '.....kk......'])),
   S(LADY_TOP.concat(['.....k..k....', '....kk..kk...'])),
 ];
-// Enfant en ciré blanc, petit parapluie à damier, bottes noires ; image au sol et en l'air.
+// Child in a white raincoat, small checked umbrella, black boots; one frame on the ground, one in the air.
 const KID = S(['....k....', '..wkwkw..', '.kwkwkwk.', 'k.k.k.k.k', '....k....', '...kkk...', '...kkw...', '..wwwww..', '..wwwwwk.', '..wwwww..', '..wwwww..', '...k.k...', '..kk.kk..']);
 const KID_AIR = S(['....k....', '..wkwkw..', '.kwkwkwk.', 'k.k.k.k.k', '....k....', '...kkk...', '...kkw...', '..wwwww..', '.kwwwwwk.', '..wwwww..', '..wwwww..', '..k...k..', '.kk...kk.']);
-// Dauphin de descente d'eau (bouche en fonte).
+// Downpipe shoe (cast-iron spout).
 const DAUPHIN = S(['kk...', 'kk...', 'kkk..', 'kkkk.', '.kkkk', '..kkw']);
 
-/** Impulsion d'éclair : montée brève puis décroissance exponentielle. */
+/** Lightning pulse: short rise, then exponential decay. */
 function pulse(t, t0, rise, decay) {
   const d = t - t0;
   if (d < -rise || d > decay * 6) return 0;
   return d < 0 ? 1 + d / rise : Math.exp(-d / decay);
 }
-/** Éclat de l'éclair (0..1) : deux coups vers 7,1 s, loin du raccord de la boucle. */
+/** Lightning flash (0..1): two strikes around 7.1 s, away from the loop seam. */
 const flashAt = (t) => Math.max(0.55 * pulse(t, 7.05, 0.05, 0.08), pulse(t, 7.32, 0.04, 0.35));
 
-/** Anneau elliptique d'une ride, limité à l'intérieur de la flaque. */
+/** Elliptical ring of a ripple, clipped to the inside of the puddle. */
 function ripple(g, cx, cy, r, ink, pool) {
   const ry = r * 0.3;
   for (let a = 0; a < 72; a++) {
@@ -79,7 +79,7 @@ function ripple(g, cx, cy, r, ink, pool) {
 }
 
 Dither.pixels({
-  title: 'Averse en 1 bit',
+  title: 'Downpour in 1 bit',
   palette: 'macintosh',
   dither: 'bayer4',
   period: P,
@@ -88,22 +88,22 @@ Dither.pixels({
 
   setup(g, k) {
     const R = k.rng, s = k.state;
-    // Éclair : canal principal en zigzag et deux branches, tirés une fois.
+    // Lightning: main zigzag channel and two branches, drawn once.
     const bolt = [[214, 0]];
     for (let y = 6; y <= FAR; y += 6) bolt.push([bolt[bolt.length - 1][0] + (R() - 0.5) * 12, y]);
     const branch = (i, dir, n) => { const pts = [bolt[i]]; for (let j = 1; j <= n; j++) pts.push([pts[j - 1][0] + dir * (3 + R() * 5), pts[j - 1][1] + 4 + R() * 3]); return pts; };
     s.bolt = [bolt, branch(3, 1, 5), branch(6, -1, 4)];
-    // Fenêtres allumées sur deux étages (les autres restent dans le noir), sauf derrière l'enseigne du café.
+    // Lit windows on two floors (the rest stay dark), except behind the cafe sign.
     s.win = [];
     BLDG.forEach((b) => b.bays.forEach((x) => { for (let f = 0; f < 2; f++) if (R() < 0.42 && !(f === 1 && x > 14 && x < 56)) s.win.push({ x, y: b.cy + 4 + f * 12 }); }));
     s.win[3].toggle = true;
     s.win[9].shadow = true;
-    // Pluie : plan lointain (derrière les toits) et plan proche ; chaque goutte proche éclabousse au sol.
+    // Rain: far layer (behind the roofs) and near layer; each near drop splashes on the ground.
     s.far = Array.from({ length: 80 }, () => ({ x: R() * W, p: R(), len: 2 + Math.floor(R() * 2) }));
     s.near = Array.from({ length: 70 }, () => ({ x: R() * W, p: R(), len: 5 + Math.floor(R() * 4), land: CURB + 2 + Math.floor(R() * (H - CURB - 3)) }));
-    // Gouttes qui tombent des gouttières (x, corniche, cycles par boucle).
+    // Drops falling from the gutters (x, cornice, cycles per loop).
     s.drips = [[30, 100, 3], [52, 100, 5], [104, 95, 4], [131, 95, 7], [236, 98, 5], [262, 98, 3], [300, 98, 4]].map(([x, y, c], i) => ({ x, y, c, o: R() + i * 0.13 }));
-    // Flaques sur la chaussée, chacune avec des points d'impact à rythmes premiers entre eux.
+    // Puddles on the road, each with impact points at coprime rhythms.
     s.pools = [{ x: 48, y: 166, rx: 20, ry: 3.8 }, { x: 170, y: 170, rx: 27, ry: 4.6 }, { x: 274, y: 164, rx: 17, ry: 3.3 }];
     s.pools.forEach((pl) => { pl.drops = [3, 5, 7, 2].map((c) => ({ c, o: R(), dx: (R() - 0.5) * pl.rx * 1.1 })); });
   },
@@ -111,9 +111,9 @@ Dither.pixels({
   draw(g, t, k) {
     const s = k.state, L = k.L, TAU = k.TAU, ph = t / P;
     const fl = flashAt(t);
-    g.clear(N);   // tout l'écran repart du noir : aucun pixel ne garde l'image précédente
+    g.clear(N);   // the whole screen starts again from black: no pixel keeps the previous frame
 
-    // 1. Ciel d'orage : nuit noire en haut, nuages accrochant la lueur de la ville, halo clair à l'horizon.
+    // 1. Storm sky: black night at the top, clouds catching the glow of the city, pale halo on the horizon.
     const ox = Math.cos(TAU * ph) * 1.1, oy = Math.sin(TAU * ph) * 0.35;
     const bb = s.bolt[0];
     const boltX = (y) => { const i = Math.min(bb.length - 2, Math.max(0, Math.floor(y / 6))); return bb[i][0] + (bb[i + 1][0] - bb[i][0]) * ((y - bb[i][1]) / 6); };
@@ -126,20 +126,20 @@ Dither.pixels({
         g.px(x, y, grey(v));
       }
     }
-    // 2. Éclair : zigzag blanc, branches plus fines.
+    // 2. Lightning: white zigzag, thinner branches.
     if (fl > 0.3) s.bolt.forEach((pts, bi) => { for (let i = 1; i < pts.length; i++) g.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], B, 1, bi === 0 ? 2 : 1); });
 
-    // 3. Pluie lointaine, derrière les toits.
+    // 3. Far rain, behind the roofs.
     for (const d of s.far) {
       const u = k.fract(ph * 9 + d.p), y = -4 + u * 96, x = ((d.x + y * 0.32) % W + W) % W;
       g.line(x, y, x + d.len * 0.32, y + d.len, INK[10]);
     }
 
-    // 4. Horizon lointain en ombre chinoise sur la lueur : toits, souches, coupole, la tour au fond.
+    // 4. Far horizon in silhouette against the glow: roofs, chimney stacks, a dome, the tower at the back.
     const far = N;
     g.poly([0, 90, 0, FAR - 2, 10, FAR - 2, 10, FAR - 7, 16, FAR - 7, 16, FAR - 2, 40, FAR - 2, 46, FAR - 5, 70, FAR - 5, 74, FAR, 90, FAR, 90, FAR - 8, 96, FAR - 8, 100, FAR - 2, 124, FAR - 2, 130, FAR - 7, 150, FAR - 7, 150, FAR, 178, FAR, 182, FAR - 4, 196, FAR - 4, 200, FAR + 1, 236, FAR + 1, 240, FAR - 3, 300, FAR - 3, 304, FAR + 2, 320, FAR + 2, 320, 90], far);
     g.ellipse(140, FAR - 8, 7, 6, far).line(140, FAR - 14, 140, FAR - 18, far);
-    // Tour de fer : silhouette effilée, deux plateformes ; son phare clignote.
+    // Iron tower: slender silhouette, two platforms; its beacon blinks.
     const tx = 262, ttop = 22;
     for (let y = ttop; y <= FAR + 6; y++) {
       const f = (y - ttop) / (FAR + 6 - ttop), hw = 0.6 + 12 * Math.pow(f, 2.3);
@@ -148,7 +148,7 @@ Dither.pixels({
     g.hline(tx - 4, tx + 4, ttop + 22, far).hline(tx - 7, tx + 7, ttop + 37, far);
     if (L.saw(t, 23, 0.35) < 0.35) g.rect(tx, ttop - 2, 1, 2, B);
 
-    // 5. Immeubles : façades noires, brisis de zinc, lucarnes, souches et mitrons, corniches.
+    // 5. Buildings: black facades, zinc mansards, dormers, chimney stacks and pots, cornices.
     BLDG.forEach((b) => drawBuilding(g, b, t, k));
     for (const w of s.win) {
       if (w.toggle && L.saw(t, 1, 0.42) < 0.3) continue;
@@ -156,10 +156,10 @@ Dither.pixels({
       if (w.shadow) { const sx = w.x + 1 + Math.round(1.5 + 1.5 * L.sin(t, 2, 0.1)); g.rect(sx, w.y + 4, 2, 4, N).px(sx, w.y + 3, N); }
     }
 
-    // 6. Rez-de-chaussée : café à store rayé, porte cochère, pharmacie, épicerie, réverbère.
+    // 6. Ground floor: cafe with a striped awning, carriage entrance, pharmacy, grocer's, street lamp.
     drawShops(g, t, k);
 
-    // 7. Descentes d'eau et dauphins qui crachent ; gouttes des gouttières ; trop-plein d'angle.
+    // 7. Downpipes with spouting shoes; drops from the gutters; corner overflow.
     for (const dx of [76, 206]) drawDownpipe(g, dx, t, k);
     for (const d of s.drips) {
       const u = k.fract(ph * d.c + d.o), form = 0.45;
@@ -171,7 +171,7 @@ Dither.pixels({
       if (i < 15 || k.fract(ph * 11 - i * 0.07) < 0.5) g.px(x, y, B);
     }
 
-    // 8. Trottoir, chaussée noire et mouillée, reflets des vitrines et du réverbère, caniveau qui file.
+    // 8. Pavement, black wet road, reflections of the shop windows and the street lamp, running gutter.
     g.rect(0, WALK, W, CURB - WALK, INK[6]).hline(0, W, CURB - 1, B);
     g.rect(0, CURB, W, H - CURB, N);
     for (const [x0, x1] of [[8, 64], [134, 146], [220, 270]]) for (let x = x0 + 1; x < x1; x += 3) {
@@ -180,7 +180,7 @@ Dither.pixels({
     }
     for (let x = 0; x < W; x++) if (k.fract(x / 9 - ph * 8) < 0.3) g.px(x, CURB, B);
 
-    // 9. Flaques : miroirs de la lueur du ciel (trame), bord clair, reflets tremblés, ronds de pluie qui s'élargissent et s'estompent.
+    // 9. Puddles: mirrors of the sky glow (dithered), pale rim, shaky reflections, rain rings that widen and fade.
     for (const pl of s.pools) {
       g.ellipse(pl.x, pl.y, pl.rx, pl.ry, INK[5]);
       for (let a = 0; a < 40; a++) { const th = Math.PI * (1.08 + 0.84 * a / 39); g.px(Math.round(pl.x + Math.cos(th) * pl.rx * 0.98), Math.round(pl.y + Math.sin(th) * pl.ry * 0.98), B); }
@@ -192,7 +192,7 @@ Dither.pixels({
       }
     }
 
-    // 10. Passants : le pressé (gauche -> droite, ralentit sous le réverbère), la passante (droite -> gauche, s'abrite sous le store).
+    // 10. Passers-by: the man in a hurry (left -> right, slows under the street lamp), the woman (right -> left, shelters under the awning).
     const um = ph + Math.sin(TAU * ph) * 0.12, xm = -22 + (W + 44) * k.fract(um + 0.08);
     g.sprite(MAN[Math.floor(xm / 4) & 3], Math.round(xm), WALK - 15);
     umbrellaDrips(g, Math.round(xm), WALK - 15, 15, t, k, 0.1);
@@ -205,7 +205,7 @@ Dither.pixels({
     g.sprite(LADY[moving ? Math.floor(xl / 4) & 3 : 2], Math.round(xl), WALK - 13, { flipX: true });
     umbrellaDrips(g, Math.round(xl), WALK - 13, 13, t, k, 0.6);
 
-    // 11. Enfant qui saute dans la grande flaque : deux sauts par boucle, gerbe à l'atterrissage.
+    // 11. Child jumping in the big puddle: two jumps per loop, a splash on landing.
     const pk = s.pools[1], hops = [0.18, 0.64];
     let air = 0, land = -1;
     hops.forEach((h0) => { const d = (ph - h0) * P; if (d > 0 && d < 0.5) air = Math.sin(Math.PI * d / 0.5); if (d >= 0.5 && d < 1.3) land = d - 0.5; });
@@ -221,7 +221,7 @@ Dither.pixels({
       }
     }
 
-    // 12. Pluie proche, devant tout ; éclaboussures en couronne quand la goutte touche le sol.
+    // 12. Near rain, in front of everything; crown splashes when a drop hits the ground.
     for (const d of s.near) {
       const u = k.fract(ph * 15 + d.p), y = -10 + u * (d.land + 10), x = ((d.x + y * 0.32) % W + W) % W;
       if (u < 0.97) g.line(x, y - d.len, x + d.len * 0.32, y, B);
@@ -230,7 +230,7 @@ Dither.pixels({
   },
 });
 
-/** Gouttes qui tombent du bord d'un parapluie (pointes des baleines). */
+/** Drops falling from the edge of an umbrella (rib tips). */
 function umbrellaDrips(g, x, y, w, t, k, off) {
   for (let i = 0; i < 3; i++) {
     const u = k.fract(k.L.saw(t, 4) + off + i / 3), ex = x + (i === 0 ? 0 : i === 1 ? w - 1 : Math.round(w / 2) - 4);
@@ -238,7 +238,7 @@ function umbrellaDrips(g, x, y, w, t, k, off) {
   }
 }
 
-/** Un immeuble : façade noire, balcon filant, brisis de zinc, lucarnes, souches et mitrons, corniche. */
+/** A building: black facade, running balcony, zinc mansard, dormers, chimney stacks and pots, cornice. */
 function drawBuilding(g, b, t, k) {
   const cy = b.cy;
   g.rect(b.x0, cy, b.x1 - b.x0, SHOP - cy, N);
@@ -246,7 +246,7 @@ function drawBuilding(g, b, t, k) {
   g.hline(x0, x1, yb, B);
   for (let x = x0; x < x1; x += 3) g.px(x, yb + 1, INK[8]).px(x, yb + 2, INK[8]);
   if (b.dome) {
-    // rotonde d'angle : tambour à oculi, dôme à côtes, lanternon et flèche
+    // corner rotunda: drum with oculi, ribbed dome, lantern and spire
     const cx = (b.x0 + b.x1) / 2;
     g.ellipse(cx, cy - 16, 21, 24, N);
     g.rect(b.x0 + 2, cy - 16, b.x1 - b.x0 - 4, 16, N).hline(b.x0 + 2, b.x1 - 2, cy - 16, B);
@@ -261,12 +261,12 @@ function drawBuilding(g, b, t, k) {
     g.hline(b.x0, b.x1, cy, B);
     return;
   }
-  // brisis : trapèze noir, joints debout qui accrochent la lueur, arête claire (zinc mouillé)
+  // mansard: black trapezoid, standing seams catching the glow, pale ridge (wet zinc)
   const top = cy - b.roof, inset = 4;
   g.poly([b.x0, cy, b.x0 + inset, top, b.x1 - inset, top, b.x1, cy], N);
   for (let x = b.x0 + inset + 2; x < b.x1 - inset; x += 4) g.line(x, top + 2, x, top + 6, INK[8]);
   g.hline(b.x0 + inset, b.x1 - inset, top, B);
-  // souches de cheminée, mitrons, fumée rabattue par l'averse
+  // chimney stacks, pots, smoke beaten down by the rain
   for (const [x, w, h, n] of b.stacks || []) {
     const y0 = top - h;
     g.rect(x, y0, w, h + 1, N).hline(x - 1, x + w, y0, B).rect(x, y0 + 1, 1, h, INK[8]);
@@ -279,17 +279,17 @@ function drawBuilding(g, b, t, k) {
       if (u < 0.85) g.ellipse(fx, fy, 1.5 + u * 2.5, 1 + u * 1.2, grey(0.42 - u * 0.12));
     }
   }
-  // lucarnes à fronton, certaines éclairées
+  // pedimented dormers, some lit
   for (const x of b.dorm || []) g.sprite(((x * 13) % 7) < 2 ? DORMER_LIT : DORMER, x, cy - 14);
-  // corniche et gouttière (ligne claire, modillons)
+  // cornice and gutter (pale line, modillions)
   g.hline(b.x0, b.x1, cy, B);
   for (let x = b.x0; x < b.x1; x += 2) g.px(x, cy + 1, INK[8]);
 }
 
-/** Rez-de-chaussée : café (store rayé, enseigne), porte cochère, rideau de fer, pharmacie, épicerie, réverbère. */
+/** Ground floor: cafe (striped awning, sign), carriage entrance, iron shutter, pharmacy, grocer's, street lamp. */
 function drawShops(g, t, k) {
   const L = k.L;
-  // café : vitrines éclairées, clients en ombres chinoises, store à festons, enseigne
+  // cafe: lit windows, customers in silhouette, scalloped awning, sign
   g.rect(6, SHOP + 7, 58, WALK - SHOP - 7, B);
   for (const x of [20, 34, 48]) g.rect(x, SHOP + 7, 2, WALK - SHOP - 7, N);
   g.ellipse(13, WALK - 5, 3, 4, N).ellipse(27, WALK - 4, 2.5, 3.5, N).rect(39, WALK - 6, 7, 1, N).px(42, WALK - 5, N).px(42, WALK - 4, N);
@@ -298,33 +298,33 @@ function drawShops(g, t, k) {
     g.rect(x, SHOP, 1, 6, stripe ? N : B);
     if (((x - 2) % 4) < 2) g.px(x, SHOP + 6, stripe ? N : B);
   }
-  g.text('CAFÉ', 24, SHOP - 10, B);
-  // porte cochère
+  g.text('CAFE', 24, SHOP - 10, B);
+  // carriage entrance
   g.rect(104, SHOP + 1, 20, WALK - SHOP - 1, INK[4]).line(114, SHOP + 1, 114, WALK - 1, N);
   g.rect(103, SHOP, 1, WALK - SHOP, B).rect(124, SHOP, 1, WALK - SHOP, B).hline(103, 124, SHOP, B);
-  // boutique fermée : rideau de fer à lames
+  // closed shop: slatted iron shutter
   g.rect(132, SHOP + 3, 24, WALK - SHOP - 3, INK[6]);
   for (let y = SHOP + 4; y < WALK; y += 2) g.hline(132, 155, y, N);
-  // pharmacie : croix en potence qui s'allume en chenillard
+  // pharmacy: cross on a bracket lighting up in sequence
   g.line(171, SHOP - 6, 178, SHOP - 6, B);
   const step = Math.floor(L.saw(t, 6, 0.13) * 4);
   [[0, 0], [0, -2], [2, 0], [0, 2], [-2, 0]].forEach(([dx, dy], i) => { const on = i === 0 || step === 3 || i <= step; g.rect(179 + dx, SHOP - 7 + dy, 2, 2, on ? B : INK[6]); });
   g.rect(166, SHOP + 4, 32, WALK - SHOP - 4, INK[10]).hline(166, 197, SHOP + 4, B);
   g.rect(180, SHOP + 6, 6, WALK - SHOP - 6, N);
-  // épicerie : vitrine éclairée, auvent, cageots
+  // grocer's: lit window, awning, crates
   g.rect(222, SHOP + 5, 48, WALK - SHOP - 5, B);
   for (const x of [238, 254]) g.rect(x, SHOP + 5, 2, WALK - SHOP - 5, N);
   for (const x of [226, 242, 258]) { g.rect(x, WALK - 6, 10, 6, N).hline(x, x + 9, WALK - 6, B); for (let i = 0; i < 4; i++) g.px(x + 1 + i * 2, WALK - 7, B); }
   for (let x = 218; x < 274; x++) g.px(x, SHOP + 3, ((x >> 1) & 1) ? B : N);
   g.hline(218, 273, SHOP + 2, B);
-  // réverbère : fût de fonte, lanterne, halo tramé qui respire
+  // street lamp: cast-iron post, lantern, breathing dithered halo
   const lx = 140, ly = 104;
   g.blend('add').glow(lx, ly + 4, 30, '#ffffff', 0.5 + 0.04 * L.sin(t, 7)).blend('normal');
   g.rect(lx - 1, ly + 9, 2, WALK + 2 - ly - 9, N).rect(lx - 2, WALK - 1, 4, 3, N);
   g.rect(lx - 3, ly, 7, 8, N).rect(lx - 2, ly + 1, 5, 6, B).tri(lx - 4, ly, lx + 4, ly, lx, ly - 5, N).px(lx, ly - 6, N);
 }
 
-/** Descente d'eau le long de la façade, colliers, dauphin qui crache, gerbe sur le trottoir. */
+/** Downpipe along the facade, brackets, spouting shoe, splash on the pavement. */
 function drawDownpipe(g, x, t, k) {
   const ph = t / P, y0 = 96, y1 = WALK - 10;
   g.rect(x - 1, y0, 2, y1 - y0, INK[8]).rect(x, y0, 1, y1 - y0, N);

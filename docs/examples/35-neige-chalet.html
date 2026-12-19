@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Neige sur le chalet — scène 2D tramée</title>
+<title>Snow on the chalet — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Heure bleue dans les Alpes : un chalet aux fenêtres dorées au bord d'une forêt de sapins.
-// La neige tombe en trois plans, un cerf traverse la clairière et broute, la cheminée fume,
-// les fenêtres vacillent à la bougie, des paquets de neige glissent des branches.
+// Blue hour in the Alps: a chalet with golden windows at the edge of a fir forest.
+// Snow falls in three layers, a stag crosses the clearing and grazes, the chimney smokes,
+// the windows flicker with candlelight, clumps of snow slide off the branches.
 const W = 320, H = 180, P = 24;
 const C = {
   ink: '#0a0f1a', night: '#17233a', dusk: '#2a3d5e', blue: '#40618c', mid: '#6589b5', pale: '#94b4d6',
@@ -19,10 +19,10 @@ const C = {
   fir: '#263d30', moss: '#41614b', red: '#b23a32', gold: '#e7b65a',
 };
 const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-const on = (x, y, d) => B4[((y & 3) << 2) | (x & 3)] < d;   // trame à la main, couleurs exactes
+const on = (x, y, d) => B4[((y & 3) << 2) | (x & 3)] < d;   // hand-made dither, exact colours
 const roofY = (x) => 66 + Math.abs(x - 204) * 0.6;
 
-// Cerf tourné vers la droite : tête haute, tête à mi-hauteur, tête au sol (les pattes sont tracées à part).
+// Stag facing right: head up, head halfway, head down (the legs are drawn separately).
 const DC = { a: C.bark, b: C.wood, c: C.oak, w: C.ice, k: C.ink };
 const DEER = [
   ['.............a..a..', '............a.aa.a.', '.............aaa...', '............aabb...', '.............bkbb..', '.............bbbbk.',
@@ -32,7 +32,7 @@ const DEER = [
     '..............bkbb.', '..............bbbbb', '...............bbk.'],
 ].map((rows) => Dither.sprite(rows, DC));
 
-/** Couche fixe peinte une fois sur fond magenta, recopiée avec son masque. */
+/** Fixed layer painted once on a magenta ground, copied with its mask. */
 function layer(paint) {
   const r = new Dither.Raster(W, H).clear('#ff00ff');
   paint(r);
@@ -41,7 +41,7 @@ function layer(paint) {
   return { w: W, h: H, px: b, mask };
 }
 
-/** Sapin à étages : neige sur le bord de chaque jupe, ombre portée dessous, côté droit tramé dans l'ombre. */
+/** Tiered fir: snow on the edge of each skirt, shadow underneath, right side dithered into shade. */
 function pine(r, cx, base, h, hw, tiers, tree, shade, snow, snow2) {
   r.rect(cx - 1, base - h * 0.14, 3, h * 0.14, C.bark);
   const sp = (h * 0.8) / tiers;
@@ -79,7 +79,7 @@ function paintBack(r, k) {
 }
 
 function paintChalet(r, k) {
-  // champ de neige, ombre sous la forêt, bosses claires vers l'avant
+  // snowfield, shadow under the forest, pale bumps towards the front
   for (let x = 0; x < W; x++) {
     const top = Math.round(121 + 2 * Math.sin(x * 0.03) + Math.sin(x * 0.11));
     for (let y = top; y < H; y++) {
@@ -88,10 +88,10 @@ function paintChalet(r, k) {
     }
   }
   for (let y = 142; y < 150; y++) for (let x = 146; x < 266; x++) if (on(x, y, 0.6 - (y - 142) / 10)) r.px(x, y, C.pale);
-  // cheminée (derrière le pignon)
+  // chimney (behind the gable)
   r.rect(225, 58, 10, 26, C.blue).rect(223, 55, 14, 3, C.dusk).rect(223, 52, 14, 3, C.ice).hline(225, 233, 51, C.white);
   for (let y = 62; y < 82; y += 4) r.hline(225, 234, y, C.dusk).px(228 + (y & 4), y + 2, C.dusk);
-  // soubassement de pierre, murs de rondins, angles croisés
+  // stone base, log walls, crossed corners
   r.rect(166, 134, 76, 8, C.blue);
   for (let y = 136; y < 142; y += 3) for (let x = 166 + (y % 2) * 4; x < 242; x += 8) r.px(x, y, C.dusk).hline(x, x + 6, y + 2, C.dusk);
   r.rect(168, 98, 72, 36, C.wood);
@@ -99,10 +99,10 @@ function paintChalet(r, k) {
     r.hline(168, 239, y, C.oak).hline(168, 239, y + 3, C.bark);
     r.rect(165, y, 3, 3, C.oak).rect(240, y, 3, 3, C.oak).px(166, y + 1, C.wood).px(241, y + 1, C.wood);
   }
-  // pignon en planches verticales
+  // gable in vertical boards
   r.poly([168, 99, 168, roofY(168), 204, 66, 240, roofY(240), 240, 99], C.wood);
   for (let x = 171; x < 240; x += 4) r.line(x, roofY(x) + 2, x, 98, C.bark);
-  // toit : rive sombre, épaisse couche de neige, stalactites
+  // roof: dark eave, thick layer of snow, icicles
   for (let x = 146; x <= 262; x++) {
     const y = Math.round(roofY(x)), th = Math.round(6 + 1.5 * Math.sin(x * 0.35) - Math.abs(x - 204) * 0.03);
     if (x >= 150 && x <= 258) r.rect(x, y, 1, 3, C.bark).px(x, y + 3, C.wood);
@@ -110,27 +110,27 @@ function paintChalet(r, k) {
     if ((x < 166 || x > 242) && x % 5 === 0) r.line(x, y + 3, x, y + 4 + (x * 7) % 5, C.ice);
   }
   r.ellipse(147, roofY(147) + 1, 4, 3, C.ice).ellipse(261, roofY(261) + 1, 4, 3, C.ice);
-  // balcon : garde-corps découpé, neige sur la main courante
+  // balcony: cut-out railing, snow on the handrail
   r.rect(158, 104, 92, 2, C.bark).rect(160, 94, 88, 2, C.oak).rect(160, 92, 88, 2, C.ice);
   for (let x = 161; x < 248; x += 3) r.rect(x, 96, 2, 8, C.wood).px(x, 99, C.bark).px(x + 1, 100, C.bark);
   for (let x = 162; x < 248; x += 7) r.px(x, 91, C.white);
-  // fenêtres dorées, volets rouges, jardinières enneigées
+  // golden windows, red shutters, snowy window boxes
   for (const [x, y, w, h] of [[175, 110, 14, 12], [219, 110, 14, 12], [198, 74, 12, 14]]) {
     r.rect(x - 1, y - 1, w + 2, h + 2, C.bark).rect(x, y, w, h, C.gold);
     r.rect(x + (w >> 1), y, 1, h, C.bark).rect(x, y + (h >> 1), w, 1, C.bark);
     for (const sx of [x - 6, x + w + 2]) { r.rect(sx, y - 1, 4, h + 2, C.red); for (let yy = y; yy < y + h; yy += 2) r.hline(sx, sx + 3, yy, C.bark); }
     r.rect(x - 2, y + h + 1, w + 4, 1, C.ice).rect(x - 2, y + h + 2, w + 4, 2, C.oak);
   }
-  // porte, couronne, lanterne, marches
+  // door, wreath, lantern, steps
   r.rect(197, 109, 14, 25, C.bark).rect(198, 110, 12, 24, C.wood);
   for (let x = 200; x < 210; x += 3) r.line(x, 110, x, 133, C.bark);
   r.ring(204, 119, 3, 2, C.moss).px(203, 122, C.red).px(205, 122, C.red).px(204, 123, C.red);
   r.px(214, 110, C.bark).rect(213, 111, 3, 1, C.bark).rect(213, 112, 3, 3, C.gold);
   r.rect(195, 134, 18, 3, C.pale).rect(195, 134, 18, 1, C.ice).rect(193, 137, 22, 3, C.pale).rect(193, 137, 22, 1, C.ice);
-  // bûcher sous l'avant-toit
+  // woodpile under the eaves
   for (let row = 0; row < 4; row++) for (let c = 0; c < 3; c++) r.circle(152 + c * 4 + (row & 1) * 2, 139 - row * 4, 2, C.oak).px(152 + c * 4 + (row & 1) * 2, 139 - row * 4, C.wood);
   r.ellipse(158, 124, 9, 2, C.ice);
-  // congères au pied des murs, traces de pas vers la forêt
+  // drifts at the foot of the walls, footprints towards the forest
   r.ellipse(167, 142, 9, 3, C.ice).ellipse(242, 142, 11, 3, C.ice);
   for (let i = 0; i < 16; i++) {
     const u = i / 15, x = 202 - u * 70 - Math.sin(u * 3) * 12, y = 142 + u * 36;
@@ -144,7 +144,7 @@ function paintFront(r) {
   r.ellipse(8, 182, 44, 10, C.snow).ellipse(8, 183, 42, 9, C.ice).ellipse(316, 182, 40, 9, C.snow).ellipse(316, 183, 38, 8, C.ice);
 }
 
-/** Pattes du cerf : quatre segments genou/sabot, six poses par foulée (ou droites à l'arrêt). */
+/** Stag legs: four knee/hoof segments, six poses per stride (or straight when standing). */
 function legs(g, x, y, wp) {
   [[3, 0.5, C.bark], [11, 0.75, C.bark], [4, 0, C.wood], [12, 0.25, C.wood]].forEach(([hx, o, col]) => {
     const a = wp == null ? 0 : Math.PI * 2 * (wp + o), dh = wp == null ? 0 : Math.round(2 * Math.sin(a));
@@ -168,7 +168,7 @@ function drawDeer(g, t, k) {
   g.sprite(DEER[pose], X, Y);
 }
 
-/** Les trois plans de neige : petits et lents au loin, gros et rapides devant. */
+/** The three snow layers: small and slow far away, large and fast in front. */
 function snowPlane(g, pl, ph, k) {
   for (const f of pl.f) {
     const u = k.fract(ph * pl.cyc + f.p), y = -3 + u * (pl.y1 + 6);
@@ -178,8 +178,8 @@ function snowPlane(g, pl, ph, k) {
 }
 
 Dither.pixels({
-  title: 'Neige sur le chalet',
-  palette: 'neige',
+  title: 'Snow on the chalet',
+  palette: 'snow',
   period: P,
   still: 15.4,
   size: [W, H],
@@ -200,7 +200,7 @@ Dither.pixels({
     snowPlane(g, s.planes[0], ph, k);
     g.sprite(s.mid, 0, 0);
 
-    // Fumée de la cheminée, poussée vers la droite par le vent.
+    // Chimney smoke, pushed to the right by the wind.
     for (let i = 0; i < 11; i++) {
       const u = k.fract(ph * 3 + i / 11), cx = 230 + u * 34 + Math.sin(TAU * (u * 1.5 + i * 0.37)) * 3, cy = 49 - u * 46;
       const r = 2 + u * 8, d = 0.5 * Math.sin(Math.PI * u), col = u < 0.4 ? C.pale : C.mid;
@@ -209,7 +209,7 @@ Dither.pixels({
       }
     }
 
-    // Fenêtres à la bougie : la vitre baisse par endroits, la lumière tombe sur la neige.
+    // Candlelit windows: the glow dips here and there, the light falls on the snow.
     [[175, 110, 14, 12, 1], [219, 110, 14, 12, 2], [198, 74, 12, 14, 3]].forEach(([x, y, w, h, seed]) => {
       const f = L.noise(t, seed, 5), dim = k.clamp((0.56 - f) * 2.2);
       for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
@@ -221,7 +221,7 @@ Dither.pixels({
         for (let xx = Math.round(x + w / 2 - hw); xx <= x + w / 2 + hw; xx++) if (on(xx, yy, d)) g.px(xx, yy, C.gold);
       }
     });
-    // Une silhouette passe derrière la fenêtre de droite.
+    // A figure passes behind the right-hand window.
     const sp = (ph - 0.08) / 0.14;
     if (sp > 0 && sp < 1) {
       const hx = 215 + sp * 22;
@@ -230,7 +230,7 @@ Dither.pixels({
         if ((head || body) && xx !== 226 && yy !== 116) g.px(xx, yy, C.wood);
       }
     }
-    // Bougie de l'étage et lanterne de la porte.
+    // Upstairs candle and door lantern.
     g.rect(203, 84, 2, 3, C.red).rect(203, 82 - Math.round(L.noise(t, 7, 9)), 2, 2, C.white);
     g.blend('add').glow(214.5, 113.5, 8, C.gold, 0.3 + 0.15 * L.noise(t, 9, 7)).blend('normal');
 
@@ -238,7 +238,7 @@ Dither.pixels({
     snowPlane(g, s.planes[1], ph, k);
     g.sprite(s.front, 0, 0);
 
-    // Paquets de neige qui glissent des branches et retombent en poudre.
+    // Clumps of snow sliding off the branches and falling as powder.
     for (const c of [{ x: 46, y: 110, gy: 172, t0: 0.2 }, { x: 279, y: 131, gy: 176, t0: 0.625 }]) {
       const tau = (ph - c.t0) * P, fall = Math.sqrt((c.gy - c.y) / 90);
       if (tau < 0 || tau > fall + 1.2) continue;

@@ -18,13 +18,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'dithering-animation');
 export const CAPTURES = path.join(ROOT, 'docs', 'captures');
 
-export const LOOP = { fps: 6, minFrames: 12, maxFrames: 180, maxBytes: 500e3 };
+export const LOOP = { fps: 6, minFrames: 12, maxFrames: 180, maxBytes: 400e3 };
 
 /**
- * Encodings tried in order until one fits LOOP.maxBytes (the last one is kept regardless):
- * lossless, then lossy at falling quality, then every other frame.
+ * Encodings tried in order until one fits LOOP.maxBytes (the last one is kept regardless).
+ * Lossy WebP smears a dither and ends up larger than lossless, so pixel scenes stay lossless
+ * and drop frames instead (6, 3, then 2 frames per second); filtered renders (CRT, halftone,
+ * braille, ASCII) are lossy from the start.
  */
-export const LADDER = [{ q: null, step: 1 }, { q: 70, step: 1 }, { q: 50, step: 1 }, { q: 50, step: 2 }];
+export const LADDER = [{ q: null, step: 1 }, { q: null, step: 2 }, { q: null, step: 3 }];
+export const LADDER_FILTERED = [{ q: 70, step: 1 }, { q: 60, step: 2 }, { q: 50, step: 3 }];
 const THUMB = { w: 480, h: 270 };
 const PALETTE = 'split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=none';
 
@@ -73,7 +76,7 @@ function scaleFrame(L, f, t) {
 function encodeWebP(dir, n, delayMs, out, { q, step }) {
   const frames = Array.from({ length: Math.ceil(n / step) }, (_, i) => path.join(dir, String(i * step).padStart(4, '0') + '.png'));
   const mode = q == null ? ['-lossless'] : ['-lossy', '-q', String(q)];
-  run('img2webp', ['-loop', '0', '-m', '4', ...mode, '-d', String(delayMs * step), ...frames, '-o', out]);
+  run('img2webp', ['-loop', '0', '-m', '6', ...mode, '-d', String(delayMs * step), ...frames, '-o', out]);
   return fs.statSync(out).size;
 }
 
@@ -97,14 +100,14 @@ export function buildLoop(L, file, out = CAPTURES) {
     const delay = Math.round((1000 * ex.period) / times.length);
     // Ordered dither keeps still pixels still, so lossless usually fits; filtered renders
     // (CRT, halftone, braille, ASCII) skip it, and busy scenes step down the ladder.
-    const ladder = size.filter === 'area' ? LADDER.slice(1) : LADDER;
+    const ladder = size.filter === 'area' ? LADDER_FILTERED : LADDER;
     let bytes = 0, used = ladder[0];
     for (const enc of ladder) {
       used = enc;
       bytes = encodeWebP(tmp, times.length, delay, webp, enc);
       if (bytes <= LOOP.maxBytes) break;
     }
-    return { id, frames: Math.ceil(times.length / used.step), bytes, encoding: used.q == null ? 'lossless' : `q${used.q}` + (used.step > 1 ? ' half rate' : '') };
+    return { id, frames: Math.ceil(times.length / used.step), bytes, encoding: (used.q == null ? 'lossless' : `q${used.q}`) + (used.step > 1 ? ` 1/${used.step} rate` : '') };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

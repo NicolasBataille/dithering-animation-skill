@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Banquise — diorama tramé</title>
+<title>Pack ice — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Banquise arctique, aujourd'hui, jour bleu de l'hiver polaire, froid et lumineux : base de recherche
-// orange, chenal où croisent des orques, ours, phoques, chercheurs, motoneige, drapeau, flocons.
+// Arctic pack ice, today, the blue daylight of the polar winter, cold and bright: an orange research
+// station, a channel where orcas cruise, bear, seals, researchers, snowmobile, flag, snowflakes.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
 const C = {
   abyss: '#06101c', night: '#0e2238', navy: '#1b3d5e', blue: '#2d5f88', mid: '#4a86b3', sky: '#78b0d6',
   pale: '#aed6ef', ice: '#dff0fb', white: '#ffffff', black: '#1a1a24', slate: '#3c3f4f', grey: '#6b6f80',
   orange: '#e8743b', yellow: '#f2b33d', brick: '#8f3b2f', teal: '#3c8f8a',
 };
-// Chenal sinueux le long de x (en diagonale à l'écran), crêtes de compression facettées.
+// Winding channel along x (diagonal on screen), faceted pressure ridges.
 const leadZ = (x) => 9 + 2.6 * Math.sin(x * 0.09) + 1.2 * Math.sin(x * 0.21 + 2);
 const leadW = (x) => 3.4 + 1.1 * Math.sin(x * 0.13 + 1);
 const ridge = (d) => Math.max(0, 1 - Math.abs(d) / 1.5);
@@ -31,7 +31,7 @@ function H(x, z) {
 }
 const depthAt = (x, z) => Math.max(0, leadW(x) - Math.abs(z - leadZ(x))) * 1.3;
 
-// Module de la base : conteneur orange sur patins, toit orange, hublots allumés.
+// Station module: orange container on skids, orange roof, lit portholes.
 function module(g, x, z, ry, len) {
   const m = new THREE.Group();
   m.add(K.box(len, 2.3, 2.4, C.orange, { y: 0.55 }), K.box(len + 0.2, 0.14, 2.6, C.brick, { y: 2.85 }));
@@ -42,7 +42,7 @@ function module(g, x, z, ry, len) {
   m.rotation.y = ry;
   g.add(m);
 }
-// Orque : dos noir, tache blanche, haute dorsale ; nage sous la surface et vient souffler.
+// Orca: black back, white patch, tall dorsal fin; swims under the surface and comes up to blow.
 function orca(s) {
   const g = new THREE.Group();
   const b = K.blob(1, C.black, { detail: 1, seed: 2 });
@@ -58,8 +58,8 @@ function orca(s) {
 }
 
 Dither.diorama({
-  title: 'Banquise',
-  palette: 'banquise',
+  title: 'Pack ice',
+  palette: 'ice',
   period: P,
   still: 6.2,
   background: C.navy,
@@ -76,14 +76,14 @@ Dither.diorama({
         if (y < 0) return C.navy;
         if (sl > 0.55) return n > 0.5 ? C.sky : C.mid;
         if (y > 1.25) return sl > 0.3 ? C.pale : C.white;
-        if (Math.abs(camp - 1) < 0.05) return C.pale;   // ornière de la motoneige
+        if (Math.abs(camp - 1) < 0.05) return C.pale;   // snowmobile track
         return n > 0.56 ? C.white : n < 0.34 ? C.pale : C.ice;
       },
     }));
     const sea = K.water({ size: [140, 40], seg: [150, 44], z: 9, depthAt, period: P, deep: C.night, mid: C.navy, shallow: C.blue, spray: C.pale, foam: C.ice, foamDepth: 1.1, swashCycles: 2,
       waves: [{ dir: [1, 0.2], amp: 0.08, len: 6, cycles: 3 }, { dir: [-0.4, 1], amp: 0.05, len: 3.5, cycles: 5 }] });
     k.add(sea.mesh);
-    // Base : modules, dôme jaune, fûts, mât météo, éolienne, carottier.
+    // Station: modules, yellow dome, drums, weather mast, wind turbine, ice corer.
     module(still, -7, -4, 0, 5.2);
     module(still, 0, -8, Math.PI / 2 + 0.1, 4.6);
     module(still, 6.5, -3.5, -0.2, 5.6);
@@ -95,13 +95,13 @@ Dither.diorama({
     still.add(K.cyl(0.07, 0.09, 6, C.grey, { x: 12, y: 0.85, z: 1.5, seg: 4 }));
     for (let i = 0; i < 3; i++) { const l = K.cyl(0.05, 0.06, 2.4, C.slate, { x: -1.6 + Math.cos(i * 2.1) * 0.6, y: 0.85, z: 4.6 + Math.sin(i * 2.1) * 0.6, seg: 4 }); l.rotation.set(Math.sin(i * 2.1) * 0.25, 0, -Math.cos(i * 2.1) * 0.25); still.add(l); }
     still.add(K.cyl(0.07, 0.09, 4.2, C.slate, { x: -0.5, y: 0.85, z: -1.5, seg: 4 }), K.cyl(0.08, 0.1, 5.5, C.ice, { x: 3, y: 0.85, z: -13, seg: 6 }));
-    for (let i = 0; i < 14; i++) {   // glaçons échoués et blocs le long du chenal
+    for (let i = 0; i < 14; i++) {   // stranded floes and blocks along the channel
       const x = -30 + i * 4.6 + R() * 2, s = R() > 0.5 ? 1 : -1, z = leadZ(x) + s * (leadW(x) + 0.6 + R() * 1.4);
       still.add(K.blob(0.5 + R() * 0.7, R() > 0.5 ? C.ice : C.pale, { seed: i, jitter: 0.3, squash: 0.6, x, y: 0.85, z }));
     }
     k.add(K.bake(still));
 
-    // Parties animées : drapeau (segments en chaîne), éolienne verticale, anémomètre.
+    // Animated parts: flag (chained segments), vertical wind turbine, anemometer.
     const flag = [], root = new THREE.Group();
     root.position.set(-0.5, 4.6, -1.5);
     let parent = root;
@@ -120,7 +120,7 @@ Dither.diorama({
     for (let i = 0; i < 3; i++) cups.add(K.box(0.9, 0.08, 0.08, C.slate, { center: true, x: 0.45, ry: i * 2.09 }), K.sphere(0.16, C.orange, { x: Math.cos(i * 2.09) * 0.9, z: -Math.sin(i * 2.09) * 0.9, seg: 6, rings: 4 }));
     k.add(root, rotor, cups);
 
-    // Chercheurs en parka, motoneige et son traîneau.
+    // Researchers in parkas, the snowmobile and its sledge.
     const people = [C.orange, C.yellow, C.brick].map((c) => { const f = K.figure({ h: 1.75, body: c, legs: C.slate, skin: C.pale, hat: c, arms: c }); f.group.rotation.order = 'YXZ'; k.add(f.group); return f; });
     const routes = [K.path([[-5.3, -2.4], [-3.4, 1.2], [-1.9, 3.9]], false), K.path([[8.1, -1.4], [10, 0], [11.4, 1.1]], false)];
     const sled = new THREE.Group(), skidoo = new THREE.Group();
@@ -133,7 +133,7 @@ Dither.diorama({
     k.add(skidoo, sled);
     const loop = K.path(Array.from({ length: 12 }, (_, i) => [-1 + 17 * Math.cos((i / 12) * TAU), -6.5 + 8.5 * Math.sin((i / 12) * TAU)]), true);
 
-    // Ours qui longe le chenal, phoques couchés au bord, deux orques dans le chenal.
+    // Bear walking along the channel, seals lying at the edge, two orcas in the channel.
     const bear = K.quadruped({ size: 2.3, color: C.white, color2: C.ice, legs: C.ice, long: 1.45, legH: 0.48, ears: C.ice, tail: C.ice });
     bear.parts.neck.add(K.box(0.12, 0.1, 0.12, C.black, { center: true, x: 1.0, y: 0.25 }));
     bear.group.rotation.order = 'YXZ';
@@ -166,9 +166,9 @@ Dither.diorama({
     s.rotor.rotation.y = TAU * 6 * ph;
     s.cups.rotation.y = TAU * 15 * ph;
 
-    // chercheurs : aller-retour vers le carottier et le dôme, pauses au bout
+    // researchers: back and forth to the corer and the dome, pauses at each end
     s.people.forEach((p, i) => {
-      if (i === 2) {   // le troisième tourne la manivelle du carottier
+      if (i === 2) {   // the third one turns the corer's crank
         p.group.position.set(-1.6 + 0.9, 0.85, 4.6 + 0.4);
         p.group.rotation.set(0, 2.6, 0);
         p.pose(0, 0);
@@ -182,13 +182,13 @@ Dither.diorama({
       p.pose(u * 6, (q > 0.05 && q < 0.35) || (q > 0.55 && q < 0.85) ? 1 : 0);
     });
 
-    // motoneige : un tour de la base, ralentit au passage du camp, le traîneau suit
+    // snowmobile: one lap of the station, slows down past the camp, the sledge follows
     const u = ph + Math.sin(TAU * ph) * 0.08;
     K.follow(s.skidoo, s.loop, u, null, 0.85);
     K.follow(s.sled, s.loop, u - 2.8 / s.loop.length, null, 0.85);
     s.skidoo.rotation.z = 0.03 * L.sin(t, 17);
 
-    // ours : longe le chenal, s'arrête pour flairer l'eau, revient
+    // bear: walks along the channel, stops to sniff the water, comes back
     const bu = ease(ss(0.04, 0.4, ph) - ss(0.54, 0.9, ph)), turn = ss(0.42, 0.52, ph) - ss(0.92, 1, ph);
     K.follow(s.bear.group, s.shore, bu, null, 0.85);
     s.bear.group.rotation.y += Math.PI * turn;
@@ -197,7 +197,7 @@ Dither.diorama({
     s.bear.graze((1 - walking) * (0.4 + 0.4 * L.wave(t, 6)));
     s.seals.forEach((h, i) => { h.rotation.z = 0.7 * L.wave(t, 2 + i, i * 0.3) ** 3; });
 
-    // orques : remontent le chenal, trois souffles par traversée, plongent hors champ
+    // orcas: swim up the channel, blow three times per crossing, dive out of frame
     s.orcas.forEach((o, i) => {
       const q = (ph * 1 + 0.35 + i * 0.06) % 1, x = -36 + 72 * q, surf = Math.max(0, Math.sin(TAU * 4 * q)) ** 0.6;
       o.g.visible = q > 0.03 && q < 0.97;

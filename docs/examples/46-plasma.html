@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plasma — scène 2D tramée</title>
+<title>Plasma — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Plasma de démo des années 1990 : quatre ondes sinus (dont une circulaire qui erre), couleurs
-// qui tournent sur une rampe fermée de la palette, tramées en Bayer 8 ; texte défilant en sinus. 10 s.
-const W = 320, H = 180, P = 10, MSG = '★ SALUT LES CODEURS ★ 1993 ';
-// Rampe fermée de teintes voisines : violet, magenta, rouge, orange, jaune, blanc, cyan, bleus.
+// A 1990s demoscene plasma: four sine waves (one of them circular and wandering), colours
+// cycling along a closed ramp of the palette, dithered in Bayer 8; a sine scroller. 10 s.
+const W = 320, H = 180, P = 10, MSG = '★ GREETINGS TO ALL CODERS ★ 1993 ';
+// Closed ramp of neighbouring hues: violet, magenta, red, orange, yellow, white, cyan, blues.
 const RAMP = [2, 4, 5, 6, 14, 13, 12, 15, 8, 9, 10, 11];
 
 Dither.pixels({
@@ -42,7 +42,7 @@ Dither.pixels({
         B[o] = lut[i]; B[o + 1] = lut[i + 1]; B[o + 2] = lut[i + 2];
       }
     }
-    // Texte de démo : défile de deux largeurs par boucle, chaque lettre sur la vague.
+    // Demo text: scrolls two widths per loop, each letter riding the wave.
     const off = Math.round(ph * 2 * s.msgW) % s.msgW, chars = [...MSG];
     for (let rep = 0; rep < 3; rep++) chars.forEach((ch, i) => {
       const x = 8 + rep * s.msgW + i * 12 - off;

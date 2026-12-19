@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>La forge du village — diorama tramé</title>
+<title>The village forge — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Forge d'un village d'Europe au Moyen Âge, un soir de fin d'automne, humeur chaleureuse : atelier
-// ouvert en coupe sur la rue, le forgeron frappe et les étincelles jaillissent, l'apprenti tire le
-// soufflet, la roue à eau tourne dans le bief, un cheval attend son fer, un passant porte sa lanterne.
+// A village forge in medieval Europe, an evening in late autumn, a warm mood: the workshop
+// open in cutaway onto the street, the smith strikes and sparks fly, the apprentice works the
+// bellows, the water wheel turns in the leat, a horse waits for its shoe, a passer-by carries a lantern.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2, STRIKES = 12;
-// Palette « braise » : chaque couleur de la scène vient d'ici.
+// "Embers" palette: every colour in the scene comes from it.
 const C = {
   black: '#050202', soot: '#170605', coal: '#2e0b07', ember: '#4d130a', brick: '#75200c', rust: '#a3300e',
   flame: '#d1480f', orange: '#f26b16', amber: '#ff9a2e', gold: '#ffc861', white: '#fff0a6',
@@ -31,19 +31,19 @@ function H(x, z) {
 function groundColor(x, y, z) {
   const n = Dither.noise2(x * 0.9, z * 0.9, 7);
   if (y < -0.5) return C.stone;
-  if (z > 2.6 && z < 8 && Math.abs(x - STREAM_X) > 2) return n > 0.55 ? C.ash : n < 0.25 ? C.coal : C.stone;   // pavés de la rue
+  if (z > 2.6 && z < 8 && Math.abs(x - STREAM_X) > 2) return n > 0.55 ? C.ash : n < 0.25 ? C.coal : C.stone;   // street cobbles
   return n > 0.6 ? C.ember : C.coal;
 }
 
-// Atelier : sol de dalles, murs de pierre coupés sur l'avant, charpente, toit de lauzes en coupe.
+// Workshop: flagstone floor, stone walls cut away at the front, timber frame, stone-slab roof in cutaway.
 function workshop(still) {
   const { x, z, w, d, h } = FORGE, g = new THREE.Group();
   g.add(K.box(w, 0.3, d, C.stone));
   g.add(K.box(w, h, 0.6, C.stone, { z: -d / 2 + 0.3 }));
   for (const s of [-1, 1]) g.add(K.box(0.6, h, d, C.stone, { x: s * (w / 2 - 0.3) }));
-  for (let i = 0; i < 9; i++) g.add(K.box(0.9, 0.12, 0.62, C.ash, { x: -w / 2 + 1 + i * 1.3, y: 0.6 + (i % 3) * 1.4, z: -d / 2 + 0.31 }));   // joints
+  for (let i = 0; i < 9; i++) g.add(K.box(0.9, 0.12, 0.62, C.ash, { x: -w / 2 + 1 + i * 1.3, y: 0.6 + (i % 3) * 1.4, z: -d / 2 + 0.31 }));   // mortar joints
   for (const s of [-1, 0, 1]) g.add(K.box(0.3, 0.3, d + 0.4, C.ember, { x: s * (w / 2 - 0.3), y: h, center: false }));
-  // Toit coupé au faîte : pan arrière de lauzes, pignons en triangle, chevrons nus sur l'avant.
+  // Roof cut at the ridge: back slope of stone slabs, triangular gables, bare rafters at the front.
   const top = h + 0.3, ridge = top + 2.6, run = d / 2 + 0.8, len = Math.hypot(2.6, run), ang = Math.atan2(2.6, run);
   const back = K.box(w + 1, 0.28, len, C.slate, { center: true, y: (top + ridge) / 2, z: -run / 2 });
   back.rotation.x = -ang;
@@ -62,7 +62,7 @@ function workshop(still) {
     r.rotation.x = ang;
     g.add(r);
   }
-  // Foyer, hotte et cheminée ; enclume sur son billot ; baquet de trempe ; établi ; outils au mur.
+  // Hearth, hood and chimney; anvil on its block; quenching tub; workbench; tools on the wall.
   g.add(K.box(2.6, 1.1, 1.8, C.brick, { x: -3.6, z: -2.6 }));
   g.add(K.box(2.2, 0.15, 1.4, C.coal, { x: -3.6, y: 1.1, z: -2.6 }));
   const hood = K.cone(2.0, 1.8, C.stone, { x: -3.6, y: 2.6, z: -2.6, seg: 4 });
@@ -88,12 +88,12 @@ function workshop(still) {
   return g;
 }
 
-// Roue à aubes : douze bras (rayon, pale, segment de jante), moyeu ; tourne autour de l'axe x.
+// Paddle wheel: twelve arms (spoke, paddle, rim segment), hub; turns about the x axis.
 function waterWheel() {
   const g = new THREE.Group(), r = 2.3;
   for (let i = 0; i < 12; i++) {
     const arm = new THREE.Group();
-    arm.rotation.x = (i / 12) * TAU;                     // +y local = rayon, +z local = tangente
+    arm.rotation.x = (i / 12) * TAU;                     // local +y = spoke, local +z = tangent
     arm.add(K.box(0.1, r, 0.1, C.coal, { center: true, y: r / 2 }));
     arm.add(K.box(1.0, 0.75, 0.08, i % 2 ? C.brick : C.ember, { center: true, y: r + 0.2 }));
     for (const s of [-1, 1]) arm.add(K.box(0.14, 0.18, 1.25, C.ember, { center: true, x: s * 0.42, y: r }));
@@ -104,8 +104,8 @@ function waterWheel() {
 }
 
 Dither.diorama({
-  title: 'La forge du village',
-  palette: 'braise',
+  title: 'The village forge',
+  palette: 'embers',
   period: P,
   still: 2.3,
   sky: { top: C.black, horizon: C.slate, bottom: C.slate, curve: 0.5 },
@@ -120,7 +120,7 @@ Dither.diorama({
     k.add(K.terrain({ size: [90, 70], seg: [90, 70], height: H, color: groundColor }));
     workshop(still);
 
-    // Bief et roue : eau sombre qui court, écume claire sous la roue.
+    // Leat and wheel: dark running water, light foam under the wheel.
     const stream = K.water({
       size: [3.6, 70], seg: [8, 90], x: STREAM_X, z: 0, level: -0.55, period: P,
       depthAt: (x, z) => 1.4 - Math.abs(x - STREAM_X) * 0.45 - (Math.abs(z - (FORGE.z - 0.6)) < 2.2 ? 1.1 : 0),
@@ -133,7 +133,7 @@ Dither.diorama({
     k.add(wheel);
     still.add(K.box(0.4, 0.4, 0.4, C.stone, { x: STREAM_X - 2.45, y: 1, z: FORGE.z - 0.6 }));
 
-    // Village du fond : maisons de pierre, fenêtres chaudes, clocher, arbres nus et roux.
+    // Village in the background: stone houses, warm windows, bell tower, bare russet trees.
     const homes = [[-15, -12, 4.5], [-8, -15, 5], [9.5, -13, 4.2], [16, -10, 4.6], [-19, -3, 4], [19, -1, 4.4], [3, -19, 4.8]];
     const windows = [];
     homes.forEach(([x, z, w], i) => {
@@ -151,7 +151,7 @@ Dither.diorama({
       if (i % 3) still.add(K.tree.dead({ x, y: H(x, z), z, h: 3 + R() * 2, color: C.coal, seed: i }));
       else still.add(K.tree.round({ x, y: H(x, z), z, h: 3.4, r: 1.1, colors: [C.rust, C.brick], trunk: C.coal, seed: i }));
     }
-    // Poteau d'attache, lanterne de la porte, tonneaux et bois de chauffe.
+    // Hitching post, door lantern, barrels and firewood.
     still.add(K.cyl(0.12, 0.14, 1.4, C.ember, { x: -11, z: 4.2, seg: 5 }));
     still.add(K.box(2.4, 0.12, 0.12, C.ember, { x: -11, y: 1.2, z: 4.2 }));
     for (const [x, z] of [[4.9, 3.6], [5.4, 4.4]]) still.add(K.cyl(0.45, 0.5, 1.1, C.brick, { x, z, seg: 8 }));
@@ -160,10 +160,10 @@ Dither.diorama({
     still.add(K.box(0.3, 0.42, 0.3, null, { material: doorLamp, x: 4.6, y: 2.5, z: 3.4, cast: false }));
     k.add(K.bake(still));
 
-    // Feu du foyer (avec sa lumière), braises et fumée de la cheminée.
+    // Hearth fire (with its light), embers and chimney smoke.
     const fire = K.fire({ x: FORGE.x - 3.6, y: 1.25, z: FORGE.z - 2.6, size: 1.2, seed: 3, intensity: 16, distance: 18, cycles: 7 });
     k.add(fire.group);
-    const fill = new THREE.PointLight(K.col(C.flame), 7, 13, 2);          // lueur du foyer renvoyée par la charpente
+    const fill = new THREE.PointLight(K.col(C.flame), 7, 13, 2);          // glow of the hearth bounced off the timbers
     fill.position.set(FORGE.x - 1, 3.8, FORGE.z - 0.8);
     k.add(fill);
     const glowLight = new THREE.PointLight(K.col(C.orange), 5, 9, 2);
@@ -180,7 +180,7 @@ Dither.diorama({
     const leaves = K.particles({ kind: 'leaves', count: 36, period: P, area: [40, 9, 18], x: 0, y0: 0, z: -2, colors: [C.rust, C.flame, C.amber], wind: [0.8, 0.2], size: 0.3, cycles: 2 });
     k.add(leaves.object);
 
-    // Étincelles : une gerbe par coup de marteau.
+    // Sparks: one burst per hammer blow.
     const sparkN = 30, sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), K.glow('#ffffff', 2.2), sparkN);
     const sparkSeeds = [];
     for (let i = 0; i < sparkN; i++) {
@@ -191,7 +191,7 @@ Dither.diorama({
     sparks.castShadow = false; sparks.frustumCulled = false;
     k.add(sparks);
 
-    // Forgeron au marteau, apprenti au soufflet.
+    // Smith with the hammer, apprentice at the bellows.
     const smith = K.figure({ h: 1.75, body: C.stone, skin: C.rust, legs: C.soot, arms: C.rust, hair: C.soot });
     smith.group.position.set(ANVIL[0] - 0.95, 0.3, ANVIL[2]);
     const hammer = new THREE.Group();
@@ -214,7 +214,7 @@ Dither.diorama({
     appr.group.rotation.y = Math.PI / 2;
     k.add(appr.group);
 
-    // Cheval qui attend son fer, attaché au poteau.
+    // Horse waiting for its shoe, tied to the post.
     const horse = K.quadruped({ size: 2.1, color: C.smoke, color2: C.ash, legs: C.stone, ears: C.ash, tail: C.soot, long: 1.35, legH: 0.62 });
     horse.group.position.set(-11.2, 0, 5.4);
     horse.group.rotation.y = 0.15;
@@ -222,7 +222,7 @@ Dither.diorama({
     const mane = K.box(0.7, 0.12, 0.14, C.soot, { center: true, y: 0.32 * 2.1, x: 0.05 });
     horse.parts.neck.add(mane);
 
-    // Passant à la lanterne dans la rue, chat qui se chauffe près du foyer.
+    // Passer-by with a lantern in the street, a cat warming itself by the hearth.
     const walker = K.figure({ h: 1.6, body: C.steel, skin: C.rust, robe: true, arms: C.steel, hat: C.ember });
     walker.group.rotation.order = 'YXZ';
     const lantern = K.box(0.22, 0.3, 0.22, null, { material: K.glow(C.gold, 2), center: true, y: -0.45, cast: false });
@@ -246,7 +246,7 @@ Dither.diorama({
     s.wheel.rotation.x = -TAU * 2 * ph;
     s.smoke.update(t); s.embers.update(t); s.leaves.update(t);
 
-    // Soufflet : six coups par boucle ; le feu s'aviver à chaque souffle.
+    // Bellows: six strokes per loop; the fire flares up with each breath.
     const pump = L.wave(t, 6);
     s.bag.scale.y = 1 - 0.55 * pump;
     s.lid.position.y = 0.28 - 0.27 * pump;
@@ -256,8 +256,8 @@ Dither.diorama({
     s.fire.update(t, L);
     s.fire.light.intensity *= 0.75 + 0.45 * pump;
 
-    // Marteau : lever lent, frappe sèche, repos sur l'enclume ; étincelles juste après le coup.
-    const a = k.fract(STRIKES * ph + 0.5);              // coups entre deux raccords : la boucle reprend bras levé
+    // Hammer: slow lift, sharp strike, rest on the anvil; sparks right after the blow.
+    const a = k.fract(STRIKES * ph + 0.5);              // blows fall between two seams: the loop restarts with the arm raised
     let ang;
     if (a < 0.12) ang = 0.85;
     else if (a < 0.78) ang = 0.85 + 2.15 * E((a - 0.12) / 0.66);
@@ -278,18 +278,18 @@ Dither.diorama({
     s.sparks.instanceMatrix.needsUpdate = true;
     s.glowLight.intensity = 3 + 9 * Math.max(0, 1 - tau / 0.35);
 
-    // Lumières : fenêtres du village, lanterne de la porte.
+    // Lights: village windows, door lantern.
     s.windows.forEach((w) => w.m.color.copy(K.col(C.amber)).multiplyScalar(1.1 + 0.4 * L.noise(t, w.seed, 5)));
     K.flicker(s.lampLight, t, L, 4, 0.3, 2.2, 7);
     s.doorLamp.color.copy(K.col(C.gold)).multiplyScalar(1.5 + 0.4 * L.noise(t, 2.2, 7));
 
-    // Cheval : tête qui se baisse, queue, poids d'une jambe sur l'autre, oreilles.
+    // Horse: head lowering, tail, weight shifting from one leg to the other, ears.
     s.horse.pose(0.25 * L.sin(t, 1), 0.25);
     s.horse.graze(0.55 * L.wave(t, 2, 0.1) * L.wave(t, 1));
     s.horse.parts.tail.rotation.z = 0.5 + 0.35 * L.sin(t, 7) * L.wave(t, 2, 0.3);
     s.horse.parts.neck.rotation.y = 0.15 * L.sin(t, 3, 0.2);
 
-    // Passant : traverse la rue avec sa lanterne, revient en sens inverse.
+    // Passer-by: crosses the street with a lantern, comes back the other way.
     const go = ph < 0.5, q = go ? ph / 0.5 : (ph - 0.5) / 0.5, u = go ? E(q) : 1 - E(q);
     K.follow(s.walker.group, s.street, u, H);
     s.walker.group.rotation.y += Math.PI * (k.smoothstep(0.46, 0.54, ph) + k.smoothstep(0.92, 1, ph));
@@ -300,7 +300,7 @@ Dither.diorama({
     s.walker.parts.aR.children[1].getWorldPosition(lp);
     s.walkLight.position.copy(lp);
 
-    // Chat près du foyer : queue et tête.
+    // Cat by the hearth: tail and head.
     s.cat.parts.tail.rotation.z = 0.6 + 0.4 * L.sin(t, 4);
     s.cat.graze(0.3 * L.wave(t, 1, 0.6));
   },

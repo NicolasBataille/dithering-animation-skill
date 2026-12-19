@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bassin aux carpes — scène 2D tramée</title>
+<title>Koi pond — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Jardin japonais au printemps, vu d'en haut : cinq carpes koï tournent sous les nénuphars,
-// les pétales du cerisier tombent (leur ombre les rejoint sur l'eau) et font des ronds,
-// une libellule rouge vole par bonds et pond en touchant l'eau, le ciel se reflète en passant.
+// A Japanese garden in spring, seen from above: five koi circle under the lily pads,
+// cherry petals fall (their shadow meets them on the water) and make rings,
+// a red dragonfly hops through the air and lays eggs by touching the water, the sky drifts across in reflection.
 const W = 320, H = 180, P = 16, TAU = Math.PI * 2;
 const C = {
   k: '#0c1016', d1: '#1f2b38', d2: '#3a5068', d3: '#5e7d99', d4: '#93b3cc', d5: '#d2e4f0', w: '#ffffff', g1: '#2e4a24',
@@ -25,7 +25,7 @@ const toSprite = (r) => {
   for (let i = 0; i < mask.length; i++) mask[i] = b[i * 3] === 1 && b[i * 3 + 1] === 0 && b[i * 3 + 2] === 1 ? 0 : 1;
   return { w: r.w, h: r.h, px: b, mask };
 };
-// Carpes : trajet fermé, tours par boucle, taille, motif de la tête à la queue (w blanc, r rouge, o orange, y jaune, k noir).
+// Koi: closed path, laps per loop, size, pattern from head to tail (w white, r red, o orange, y yellow, k black).
 const FISH = [
   { path: (u) => [160 + 100 * Math.sin(TAU * u), 92 + 40 * Math.sin(TAU * 2 * u)], loops: 1, sc: 1.25, pat: 'wwrrrwwrrwwwwww', o: 0 },
   { path: (u) => [168 + 70 * Math.cos(-TAU * u + 1), 90 + 48 * Math.sin(-TAU * u + 1)], loops: 1, sc: 1.15, pat: 'ooooooooooooooo', o: 0.3 },
@@ -36,7 +36,7 @@ const FISH = [
 const SKIN = { w: [C.d5, C.w], r: [C.red, C.red], o: [C.red, C.org], y: [C.org, C.yel], k: [C.k, C.k] };
 const PROFILE = [2.2, 3, 3.4, 3.5, 3.4, 3.2, 2.9, 2.5, 2.1, 1.7, 1.3, 1, 0.8, 0.6, 0.5];
 
-/** Trajet paramétrique rééchantillonné tous les ~1 px (abscisse curviligne). */
+/** Parametric path resampled every ~1 px (arc length). */
 function resample(fn) {
   const N = 1600, raw = [], cum = [0];
   for (let i = 0; i <= N; i++) raw.push(fn(i / N));
@@ -50,7 +50,7 @@ function resample(fn) {
   }
   return pts;
 }
-/** Points du corps (tête d'abord) à l'instant ph : vitesse qui varie, ondulation vers la queue. */
+/** Body points (head first) at instant ph: varying speed, undulation towards the tail. */
 function fishBody(f, ph) {
   const n = f.pts.length / 2, head = (f.loops * ph + (0.35 * Math.sin(TAU * 2 * ph + f.o * 9)) / (TAU * 2) + f.o) * n, B = [];
   for (let i = 0; i < 15; i++) {
@@ -80,7 +80,7 @@ function ringAt(g, cx, cy, r, col, d) {
   const n = Math.max(12, Math.round(r * 6.5));
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU, x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r); if (on(x, y, d)) g.px(x, y, col); }
 }
-/** Nénuphar : feuille fendue, nervures, bord éclairé ; fleur rose à cœur jaune pour certaines. */
+/** Lily pad: split leaf, veins, lit edge; some have a pink flower with a yellow heart. */
 function padSprite(r0, flower) {
   const s = 2 * r0 + 4, c = r0 + 1, r = new Dither.Raster(s, s).clear(KEY), a0 = r0 * 1.7;
   r.circle(c + 1, c + 1, r0, C.g1).circle(c, c, r0, C.g2);
@@ -103,11 +103,11 @@ function paintBack(r, k, s) {
     if (e > 0) r.px(x, y, on(x, y, 1 - e / 0.16) ? (hs % 23 === 0 ? C.d3 : C.d2) : C.d1);
     else r.px(x, y, hs % 13 === 0 ? C.g3 : on(x, y, 0.3 + k.fbm2(x * 0.08, y * 0.08, 2, 4) * 0.5) ? C.g1 : C.g2);
   }
-  for (let i = 0; i < 52; i++) {   // pierres du bord
+  for (let i = 0; i < 52; i++) {   // stones along the edge
     const a = (i / 52) * TAU + R() * 0.08, x = 160 + Math.cos(a) * 150, y = 92 + Math.sin(a) * 82, rr = 3 + R() * 4;
     r.ellipse(x + 1, y + 1.5, rr, rr * 0.8, C.d1).ellipse(x, y, rr, rr * 0.8, C.d3).ellipse(x - rr * 0.3, y - rr * 0.3, rr * 0.55, rr * 0.4, C.d4);
   }
-  // ombre de la branche sur l'eau, ponton de bois en bas à gauche
+  // shadow of the branch on the water, wooden jetty bottom left
   for (let i = 0; i < 90; i++) { const u = i / 89, x = 312 - u * 96 - 14, y = 2 + u * 30 + Math.sin(u * 5) * 4 + 18; for (let j = -2; j <= 2; j++) if (s.water[Math.round(y + j) * W + Math.round(x)] && on(x | 0, (y + j) | 0, 0.34)) r.px(x, y + j, C.k); }
   for (let y = 146; y < H; y++) {
     const x1 = 78 - (y - 146) * 0.4;
@@ -131,8 +131,8 @@ function paintBranch(r) {
 }
 
 Dither.pixels({
-  title: 'Bassin aux carpes',
-  palette: 'tulipes',
+  title: 'Koi pond',
+  palette: 'tulips',
   period: P,
   still: 4.6,
   size: [W, H],
@@ -154,7 +154,7 @@ Dither.pixels({
       do { lx = sx - 20 - R() * 120; ly = sy + 24 + R() * 110; } while (!s.water[Math.round(ly) * W + Math.round(lx)]);
       return { sx, sy, lx, ly, o: i / 9 + R() * 0.05, spin: 3 + Math.floor(R() * 4) };
     });
-    // Ronds dans l'eau : pétales qui se posent, libellule qui pond, carpes qui gobent en surface.
+    // Rings in the water: petals landing, the dragonfly laying, koi gulping at the surface.
     s.rings = s.petals.map((p) => ({ x: p.lx, y: p.ly, t0: k.fract(0.18 - p.o) }));
     s.dragon = [[120, 40], [196, 64], [226, 128], [132, 120], [92, 78]];
     s.rings.push({ x: 226, y: 128, t0: (2 + 0.3) / 5 });
@@ -165,7 +165,7 @@ Dither.pixels({
   draw(g, t, k) {
     const s = k.state, L = k.L, ph = t / P, Wt = s.water;
     g.buf.set(s.back.buf);
-    // Surface : lignes de houle très douces et reflets de nuages qui passent.
+    // Surface: very gentle swell lines and reflections of passing clouds.
     const ox = Math.cos(TAU * ph) * 0.7, oy = Math.sin(TAU * ph) * 0.7;
     const clouds = [0, 0.33, 0.66].map((o, i) => ({ q: k.fract(ph + o), x: 70 + i * 80, y: 50 + i * 30 }));
     for (let y = 8; y < 176; y++) for (let x = 8; x < 312; x++) {
@@ -186,7 +186,7 @@ Dither.pixels({
       const v = Math.sin(TAU * (ph * gl.c + gl.p));
       if (v > 0.82) { g.px(gl.x, gl.y, C.w); if (v > 0.95) g.px(gl.x - 1, gl.y, C.d5).px(gl.x + 1, gl.y, C.d5).px(gl.x, gl.y - 1, C.d5).px(gl.x, gl.y + 1, C.d5); }
     }
-    // Pétales posés qui dérivent, puis coulent.
+    // Floating petals that drift, then sink.
     for (const p of s.petals) {
       const q = k.fract(ph + p.o);
       if (q < 0.18 || q > 0.97) continue;
@@ -194,7 +194,7 @@ Dither.pixels({
       if (on(x | 0, y | 0, q < 0.86 ? 1 : 1 - (q - 0.86) / 0.11)) g.px(x, y, C.pink).px(x + 1, y, C.pink).px(x + 1, y - 1, C.w);
     }
     g.sprite(s.branch, 0, 0);
-    // Pétales qui tombent : l'ombre rejoint le pétale au moment de toucher l'eau.
+    // Falling petals: the shadow meets the petal as it touches the water.
     for (const p of s.petals) {
       const q = k.fract(ph + p.o);
       if (q >= 0.18) continue;
@@ -203,7 +203,7 @@ Dither.pixels({
       const f = Math.floor(u * p.spin * 3) % 3;
       g.px(x, y, C.pink).px(x + (f !== 1 ? 1 : 0), y + (f !== 0 ? 1 : 0), f === 2 ? C.w : C.pink);
     }
-    // Libellule rouge : vol stationnaire, bonds rapides, pond en touchant l'eau au troisième arrêt.
+    // Red dragonfly: hovering, quick hops, lays by touching the water at the third stop.
     const n = s.dragon.length, seg = ph * n, i0 = Math.floor(seg), u = seg - i0, A = s.dragon[i0 % n], Bp = s.dragon[(i0 + 1) % n];
     let x, y, h = 1, hx, hy;
     if (u < 0.6) {
