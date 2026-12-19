@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Château d'hiver — diorama tramé</title>
+<title>Winter castle — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Forteresse médiévale d'Europe centrale, soir d'hiver, maquette sur son socle : neige qui tombe,
-// fenêtres dorées, traîneau qui monte au pont-levis, gardes sur le chemin de ronde, bannières, cerf.
+// A medieval fortress in central Europe, a winter evening, a model on its plinth: falling snow,
+// golden windows, a sleigh climbing to the drawbridge, guards on the wall walk, banners, a stag.
 const K = Dither.kit, P = 24, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
 const C = { night: '#0a0f1a', ink: '#17233a', navy: '#2a3d5e', blue: '#40618c', steel: '#6589b5', frost: '#94b4d6', ice: '#c6daee', snow: '#eef5fc', white: '#ffffff',
   umber: '#3b2a20', bark: '#6e4b32', stone: '#a8794e', pine: '#263d30', fir: '#41614b', red: '#b23a32', gold: '#e7b65a' };
@@ -25,7 +25,7 @@ function H(x, z) {
 }
 const ROAD = [[16.6, 1.62], [14.6, 1.3], [12.6, 0.95], [11, 0.6], [9.6, 0.3], [8.6, 0.08], [8.0, -0.02]].map(([r, a]) => [r * Math.sin(a), CZ + 1.25 * r * Math.cos(a)]);
 
-// Tranche du socle : couches de neige, de terre et de roche sur les quatre faces.
+// Side of the plinth: layers of snow, earth and rock on all four faces.
 function skirt() {
   const out = new THREE.Group(), N = 60, M = 14, c = new THREE.Color();
   const sides = [[-HALF, HALF, 1, 0], [HALF, HALF, 0, -1], [HALF, -HALF, -1, 0], [-HALF, -HALF, 0, 1]];
@@ -65,7 +65,7 @@ function banner(x, y, z) {
 }
 
 Dither.diorama({
-  title: 'Château d\'hiver',
+  title: 'Winter castle',
   palette: 'snow',
   period: P,
   still: 7,
@@ -90,7 +90,7 @@ Dither.diorama({
     }));
     still.add(skirt());
 
-    // Enceinte, tours d'angle, châtelet, donjon, grand logis.
+    // Curtain wall, corner towers, gatehouse, keep, great hall.
     const wall = (x, z, w, d) => {
       still.add(K.box(w, 5.2, d, C.stone, { x, y: Y0 - 2, z }));
       still.add(K.box(w + 0.05, 0.14, d + 0.05, C.snow, { x, y: Y0 + 3.2, z, cast: false }));
@@ -128,7 +128,7 @@ Dither.diorama({
       smokes.push(K.smoke({ x, y: Y0 + 6.5, z: -7.9, period: P, cycles: 2, count: 7, rise: 4.5, drift: [1.4, 0.8], size: 0.32, color: C.ice, opacity: 0.55 }));
     }
 
-    // Hameau au pied du rocher, lanternes, sapins enneigés.
+    // Hamlet at the foot of the rock, lanterns, snowy fir trees.
     for (const [x, z, ry] of [[14.3, -11.2, 0.3], [12.5, -5.6, -0.4], [14.6, 5.6, 0.2]]) {
       const h = K.house({ x, y: H(x, z) - 0.2, z, ry, w: 3, d: 2.6, h: 1.9, wall: C.bark, roofColor: C.white, lit: C.gold, litK: 1.5, chimney: true, chimneyColor: C.umber, doorColor: C.umber, sideWindows: true });
       still.add(h);
@@ -150,7 +150,7 @@ Dither.diorama({
     k.add(K.bake(still));
     smokes.forEach((s) => k.add(s.group));
 
-    // Bannières, flambeaux du châtelet, pont-levis et chaînes.
+    // Banners, gatehouse torches, drawbridge and chains.
     const banners = [[1.6, Y0 + 12.3, -6.6], roofs[0], roofs[1]].map(([x, y, z]) => { const b = banner(x, y, z); k.add(b.pole); return b; });
     const fires = [-1.7, 1.7].map((x) => { const f = K.fire({ x, y: Y0 + 2.7, z: 3.45, size: 0.5, intensity: 5, distance: 9, seed: x > 0 ? 3 : 7 }); k.add(f.group); return f; });
     const deck = new THREE.Group();
@@ -159,7 +159,7 @@ Dither.diorama({
     k.add(deck);
     const chains = [-0.85, 0.85].map((x) => k.add(K.box(0.06, 1, 0.06, C.night, { center: true, x })));
 
-    // Traîneau et son cheval, cerf, gardes.
+    // Sleigh and its horse, stag, guards.
     const horse = K.quadruped({ size: 1.45, color: C.bark, color2: C.bark, legs: C.umber, tail: C.umber, ears: C.bark, long: 1.25, legH: 0.72 });
     const sleigh = new THREE.Group();
     for (const z of [-0.45, 0.45]) { sleigh.add(K.box(2.3, 0.08, 0.08, C.gold, { z })); sleigh.add(K.box(0.08, 1.1, 0.08, C.umber, { x: 0.85, y: 0.35, z, rz: -1.4 })); }
@@ -199,7 +199,7 @@ Dither.diorama({
     s.fires.forEach((f) => f.update(t, L));
     s.banners.forEach((b, j) => b.segs.forEach((g, i) => { g.rotation.y = (i ? 0.35 : 0.2) * L.sin(t, 4 + j, -i * 0.12 + j * 0.3); }));
 
-    // Traîneau : montée, halte au pont-levis et demi-tour, descente, halte au hameau.
+    // Sleigh: climbs, stops at the drawbridge and turns, comes down, stops at the hamlet.
     let q, th, mv = 0;
     if (ph < 0.42) { q = E(ph / 0.42); th = 0; mv = ph / 0.42; }
     else if (ph < 0.58) { q = 1; th = Math.PI * E(S(0.47, 0.55, ph)); }
@@ -215,19 +215,19 @@ Dither.diorama({
     const amt = mv ? S(0, 0.08, mv) * S(1, 0.9, mv) : 0;
     s.horse.pose(c * s.road.length / 1.3, amt);
 
-    // Pont-levis : il s'abaisse quand le traîneau arrive, se relève quand il repart.
+    // Drawbridge: lowers when the sleigh arrives, rises again when it leaves.
     const lift = 1.45 * (1 - S(0.7, 0.93, q));
     s.deck.rotation.x = -lift;
     const ey = Y0 + 0.05 + 3 * Math.sin(lift), ez = 3.35 + 3 * Math.cos(lift), ty = Y0 + 3.3, tz = 3.36, dy = ey - ty, dz = ez - tz;
     s.chains.forEach((ch) => { ch.position.set(ch.position.x, (ey + ty) / 2, (ez + tz) / 2); ch.scale.y = Math.hypot(dy, dz); ch.rotation.x = Math.atan2(dz, dy); });
 
-    // Cerf : deux haltes pour gratter la neige et brouter.
+    // Stag: two stops to paw at the snow and graze.
     const u = ph + Math.sin(TAU * 2 * ph + 1) * 0.8 / (TAU * 2) - Math.sin(1) * 0.8 / (TAU * 2), sp = 1 + 0.8 * Math.cos(TAU * 2 * ph + 1);
     K.follow(s.deer.group, s.meadow, u, H);
     s.deer.pose(u * s.deerSteps, k.clamp(sp / 1.1));
     s.deer.graze(S(0.7, 0.2, sp));
 
-    // Gardes : aller-retour sur le chemin de ronde, demi-tour aux créneaux.
+    // Guards: back and forth along the wall walk, turning at the battlements.
     s.guards.forEach((g, i) => {
       const f = k.fract(ph * (2 + i) + g.off), go = f < 0.5 ? f * 2 : 2 - f * 2, w = S(0.02, 0.1, f) * S(0.48, 0.4, f) + S(0.52, 0.6, f) * S(0.98, 0.9, f);
       g.f.group.position.set(g.a + (g.b - g.a) * E(go), Y0 + 3.2, 1.38);

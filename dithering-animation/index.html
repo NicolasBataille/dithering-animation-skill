@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Galerie · dithering-animation</title>
+<title>Gallery · dithering-animation</title>
 <style>
   :root { --bg: #0b0c12; --panel: #151724; --ink: #f4efe1; --dim: #8c92a0; --accent: #ffe066; --line: #262a3d; }
   * { box-sizing: border-box; }
@@ -42,29 +42,29 @@
 <body>
 <header>
   <h1 data-scale="4" data-color="#f4efe1" data-shadow="#3a2470">Dithering animation</h1>
-  <p id="intro">Dioramas vivants et scènes en pixel art, tramés à la palette. Cliquer une vignette ouvre la scène animée ; touches 1 à 6 pour changer de rendu, A pour l'algorithme, P pour la palette.</p>
+  <p id="intro">Living dioramas and pixel-art scenes, dithered to a palette. Each preview plays the scene's whole loop; click one to open the live page. In the page, keys 1 to 6 switch the render mode, A the algorithm, P the palette.</p>
 </header>
-<nav class="filters" aria-label="Filtrer les exemples"></nav>
+<nav class="filters" aria-label="Filter the examples"></nav>
 <main id="grid" aria-live="polite"></main>
 <footer>
-  <p id="note">Vignettes : l'instant « still » de chaque scène, capturé par <code>node scripts/capture.mjs</code> (vrai navigateur) ou <code>node scripts/preview.mjs</code> (rendu logiciel). Chaque exemple est une page autonome dans <code>examples/</code> ; le catalogue complet est dans <code>CATALOG.md</code>.</p>
+  <p id="note">Previews: one whole loop of each scene from the software renderer (<code>node tools/gallery-loops.mjs</code>), with the camera held still; the live page in the viewer is the reference. With reduced motion, previews stay on a still frame. Each example is a standalone page in <code>examples/</code>; the full catalog is in <code>CATALOG.md</code>.</p>
 </footer>
-<dialog id="viewer" aria-label="Scène animée">
+<dialog id="viewer" aria-label="Live scene">
   <div class="bar">
-    <button type="button" id="prev" aria-label="Exemple précédent">◀</button>
-    <button type="button" id="next" aria-label="Exemple suivant">▶</button>
+    <button type="button" id="prev" aria-label="Previous example">◀</button>
+    <button type="button" id="next" aria-label="Next example">▶</button>
     <div class="grow" id="vtitle"></div>
-    <a id="solo" href="#" target="_blank" rel="noopener" aria-label="Ouvrir seule dans un onglet">OUVRIR</a>
-    <button type="button" id="close" aria-label="Fermer">×</button>
+    <a id="solo" href="#" target="_blank" rel="noopener" aria-label="Open on its own in a new tab">OPEN</a>
+    <button type="button" id="close" aria-label="Close">×</button>
   </div>
-  <iframe id="frame" title="Scène animée" allow="fullscreen"></iframe>
+  <iframe id="frame" title="Live scene" allow="fullscreen"></iframe>
 </dialog>
 
 <script src="engine/dither.js"></script>
 <script src="examples/catalog.js"></script>
 <script>
-// Galerie : une vignette fixe par exemple ; une seule scène vivante à la fois, dans une boîte de
-// dialogue (un seul contexte WebGL ; libéré à la fermeture).
+// Gallery: one looping preview per example (animated WebP, played only while on screen);
+// one live scene at a time, in a dialog (a single WebGL context, released on close).
 (function () {
   const C = window.DITHER_CATALOG || [];
   const D = window.Dither;
@@ -73,13 +73,13 @@
   const viewer = document.getElementById('viewer');
   const frame = document.getElementById('frame');
   const px = (text, o) => D.font.canvas(String(text).toUpperCase(), Object.assign({ scale: 2, color: '#f4efe1', pad: 0 }, o || {}));
-  // Libellés des familles quand la clé du catalogue est trop courte pour le bouton.
-  const LABELS = { abstrait: 'Abstrait / fonds de site' };
-  const families = [['tout', 'Tout'], ['diorama', 'Dioramas']].concat(
+  // Family labels where the catalog key is too terse for the button.
+  const LABELS = { abstract: 'Abstract / site backgrounds' };
+  const families = [['all', 'All'], ['diorama', 'Dioramas']].concat(
     [...new Set(C.filter((e) => e.category !== 'diorama').map((e) => e.category))].map((c) => [c, LABELS[c] || c]));
-  let filter = 'tout', shown = C;
+  let filter = 'all', shown = C;
 
-  // Vignette à un rapport entier en pixels d'écran (×1, ×2… ou ÷2, ÷3…) : la trame reste nette.
+  // Preview at a whole ratio of screen pixels (×1, ×2… or ÷2, ÷3…) so the dither stays sharp.
   function fitInteger(img, box) {
     const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
     const dpr = window.devicePixelRatio || 1;
@@ -98,23 +98,64 @@
     cv.style.width = '100%'; cv.style.height = '100%';
     return cv;
   }
+  // Looping previews: a card's still poster is swapped for its animated WebP while the card is
+  // on screen, and back when it leaves, so off-screen loops cost no decoding. With reduced motion
+  // (or without IntersectionObserver) the poster stays.
+  // The src as written (relative), whatever the browser resolves img.src to.
+  const srcOf = (img) => img.getAttribute('src') || img.src;
+  const loops = (function () {
+    const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const still = () => !!(reduce && reduce.matches);
+    const watched = new Map();   // img -> { poster, loop, onscreen }
+    const io = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => entries.forEach((en) => {
+        const w = watched.get(en.target);
+        if (w) { w.onscreen = en.isIntersecting; play(en.target, w); }
+      }), { rootMargin: '150px 0px' })
+      : null;
+    function play(img, w) {
+      const want = w.onscreen && !still() ? w.loop : w.poster;
+      if (srcOf(img) !== want) img.src = want;
+    }
+    if (reduce && reduce.addEventListener) reduce.addEventListener('change', () => watched.forEach((w, img) => play(img, w)));
+    return {
+      watch(img, base) {
+        if (!io || watched.has(img)) return;
+        watched.set(img, { poster: base + '.png', loop: base + '.webp', onscreen: false });
+        io.observe(img);
+      },
+      // A missing or unreadable loop falls back to the poster for good.
+      failed(img) {
+        const w = watched.get(img);
+        if (!w || srcOf(img) !== w.loop) return false;
+        w.loop = w.poster;
+        img.src = w.poster;
+        return true;
+      },
+      reset() { if (io) io.disconnect(); watched.clear(); },
+    };
+  })();
   function card(e, i) {
     const art = document.createElement('article');
     art.className = 'card';
     const open = document.createElement('button');
     open.className = 'open'; open.type = 'button';
-    open.setAttribute('aria-label', 'Ouvrir ' + e.title + ' : ' + e.desc);
+    open.setAttribute('aria-label', 'Open ' + e.title + ': ' + e.desc);
     const media = document.createElement('div');
     media.className = 'media';
     const img = new Image();
     img.alt = '';
     img.decoding = 'async';
     img.loading = i < 6 ? 'eager' : 'lazy';
-    // Capture du vrai navigateur (scripts/capture.mjs), sinon aperçu logiciel (scripts/preview.mjs),
-    // sinon carte aux couleurs de la palette.
+    // Poster from the demo site (captures/), else the software preview (preview/, made by
+    // scripts/preview.mjs in the skill folder), else a card in the palette's colours.
     const sources = ['captures/' + e.id + '.png', 'preview/' + e.id + '.png'];
-    img.onload = () => fitInteger(img, media);
+    img.onload = () => {
+      fitInteger(img, media);
+      if (srcOf(img) === 'captures/' + e.id + '.png') loops.watch(img, 'captures/' + e.id);
+    };
     img.onerror = () => {
+      if (loops.failed(img)) return;
       sources.shift();
       if (sources.length) img.src = sources[0];
       else { img.remove(); media.prepend(swatchCard(e)); }
@@ -142,14 +183,15 @@
     return art;
   }
   function render() {
-    shown = C.filter((e) => filter === 'tout' || (filter === 'diorama' ? e.category === 'diorama' : e.category === filter));
+    loops.reset();
+    shown = C.filter((e) => filter === 'all' || (filter === 'diorama' ? e.category === 'diorama' : e.category === filter));
     grid.replaceChildren(...shown.map(card));
   }
   function buttons() {
     nav.replaceChildren(...families.map(([key, label]) => {
       const b = document.createElement('button');
       b.type = 'button';
-      const count = key === 'tout' ? C.length : C.filter((e) => (key === 'diorama' ? e.category === 'diorama' : e.category === key)).length;
+      const count = key === 'all' ? C.length : C.filter((e) => (key === 'diorama' ? e.category === 'diorama' : e.category === key)).length;
       b.setAttribute('aria-pressed', String(key === filter));
       b.setAttribute('aria-label', label + ' (' + count + ')');
       b.appendChild(px(label + ' ' + count, { scale: 2 }));
@@ -172,7 +214,7 @@
   function close() {
     viewer.close();
   }
-  // Libère le contexte WebGL de la scène quand on ferme.
+  // Release the scene's WebGL context on close.
   viewer.addEventListener('close', () => { frame.src = 'about:blank'; current = -1; });
   document.getElementById('close').addEventListener('click', close);
   document.getElementById('prev').addEventListener('click', () => show(current - 1));

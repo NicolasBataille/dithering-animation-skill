@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Feu d'artifice — scène 2D tramée</title>
+<title>Fireworks — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// 14 juillet sur un vieux port : bouquet final tiré depuis l'eau. Fusées à traînée, gerbes
-// (pivoine, chrysanthème, saule, anneau, crépitante) en particules additives, fumée qui dérive,
-// reflets brisés dans le bassin, foule en ombre chinoise éclairée par les éclats.
+// Bastille Day in an old harbour: the finale fired from the water. Rockets with trails, bursts
+// (peony, chrysanthemum, willow, ring, crackle) in additive particles, drifting smoke,
+// broken reflections in the basin, a crowd in silhouette lit by the flashes.
 const W = 320, H = 180, P = 12, TAU = Math.PI * 2, SEA = 121, QUAY = 151;
 const C = {
   k0: '#05030b', k1: '#130b26', k2: '#24154a', k3: '#3a2470', k4: '#583a8f', blue: '#2d6bd0', sky: '#5fb7ff', ice: '#c6ecff',
@@ -20,14 +20,14 @@ const C = {
 const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const on = (x, y, d) => B4[((y & 3) << 2) | (x & 3)] < d;
 const HUES = [[C.pink, C.wine], [C.green, C.pine], [C.sky, C.blue], [C.yel, C.org], [C.red, C.wine], [C.ice, C.sky]];
-const TYPES = ['pivoine', 'chrysantheme', 'saule', 'anneau', 'crepitante'];
-const G = 16;   // gravité (px/s²)
+const TYPES = ['peony', 'chrysanthemum', 'willow', 'ring', 'crackle'];
+const G = 16;   // gravity (px/s²)
 
 function paintBack(r, k) {
   const R = k.rng;
   r.vgrad([[0, C.k0], [0.5, C.k1], [1, C.k2]], 0, SEA);
   for (let i = 0; i < 40; i++) r.px(R() * W, R() * 70, R() < 0.3 ? C.ice : C.k4);
-  // rive d'en face : maisons, église, phare, fenêtres allumées, mâts des voiliers
+  // far shore: houses, church, lighthouse, lit windows, sailing boat masts
   let x = 0;
   while (x < W) {
     const w = 10 + Math.floor(R() * 12), h = 8 + Math.floor(R() * 12), top = SEA - h;
@@ -40,38 +40,38 @@ function paintBack(r, k) {
   r.poly([287, SEA, 289, 86, 295, 86, 297, SEA], C.k0).rect(286, 82, 12, 4, C.k0).tri(286, 82, 298, 82, 292, 77, C.k0);
   for (const mx of [30, 44, 58, 150, 166, 214, 232, 250]) { const top = 96 + Math.floor(R() * 8); r.line(mx, top, mx, SEA, C.k0).line(mx - 5, SEA - 3, mx + 6, SEA - 3, C.k0).px(mx, top - 1, C.red); }
   r.hline(0, W, SEA - 1, C.k3);
-  // bassin sombre, quai de pierre au premier plan
+  // dark basin, stone quay in the foreground
   r.vgrad([[0, C.k1], [1, C.k0]], SEA, QUAY);
   r.rect(0, QUAY, W, H - QUAY, C.k2).hline(0, W, QUAY, C.k4);
   for (let y = QUAY + 3; y < H; y += 5) for (let xx = (y % 2) * 6; xx < W; xx += 12) r.px(xx, y, C.k1).hline(xx, xx + 10, y + 2, C.k1);
 }
 
-/** Position d'une étoile de la gerbe : freinage de l'air puis chute. */
+/** Position of a star in the burst: air drag, then falling. */
 function star(sh, d, a) {
-  const drag = sh.type === 'saule' ? 2.4 : 1.7, dist = (sh.v * d.sp * (1 - Math.exp(-drag * a))) / drag;
-  const sq = sh.type === 'anneau' ? 0.42 : 1;
-  return [sh.xb + Math.cos(d.a) * dist, sh.yb + Math.sin(d.a) * dist * sq + 0.5 * G * a * a * (sh.type === 'saule' ? 1.3 : 0.8)];
+  const drag = sh.type === 'willow' ? 2.4 : 1.7, dist = (sh.v * d.sp * (1 - Math.exp(-drag * a))) / drag;
+  const sq = sh.type === 'ring' ? 0.42 : 1;
+  return [sh.xb + Math.cos(d.a) * dist, sh.yb + Math.sin(d.a) * dist * sq + 0.5 * G * a * a * (sh.type === 'willow' ? 1.3 : 0.8)];
 }
 
 function drawShell(g, sh, age, k, tick) {
   const [c0, c1] = HUES[sh.hue];
-  if (age < sh.rise) {   // la fusée monte en ralentissant, traînée d'étincelles
+  if (age < sh.rise) {   // the rocket climbs and slows, trailing sparks
     for (let j = 0; j < 7; j++) {
       const u = Math.max(0, age / sh.rise - j * 0.035), y = SEA - (SEA - sh.yb) * (1 - (1 - u) ** 2), x = sh.x0 + (sh.xb - sh.x0) * u + Math.sin(u * 30) * 0.6;
       g.px(x, y + j * 0.6, j ? (j < 3 ? C.yel : C.org) : C.white, 1 - j / 8);
     }
     return 0;
   }
-  const a = age - sh.rise, life = sh.type === 'saule' ? 3.6 : 2.7, b = 1 - a / life;
+  const a = age - sh.rise, life = sh.type === 'willow' ? 3.6 : 2.7, b = 1 - a / life;
   if (b <= 0) return 0;
   const flash = Math.exp(-a * 5);
   if (a < 0.7) g.glow(sh.xb, sh.yb, 18 + a * 50, c0, 0.55 * flash).glow(sh.xb, sh.yb, 70, c0, 0.12 * flash);
   for (const d of sh.dirs) {
-    if (sh.type === 'crepitante' && b < 0.7 && (d.i + tick) % 3) continue;
+    if (sh.type === 'crackle' && b < 0.7 && (d.i + tick) % 3) continue;
     const [x, y] = star(sh, d, a), col = a < 0.12 ? C.white : b > 0.35 ? c0 : c1;
-    if (sh.type === 'saule' || sh.type === 'chrysantheme') {
-      const n = sh.type === 'saule' ? 5 : 2;
-      for (let j = n; j >= 1; j--) { const [tx, ty] = star(sh, d, Math.max(0, a - j * 0.09)); g.px(tx, ty, sh.type === 'saule' ? C.org : c1, b * (1 - j / (n + 1)) * 0.8); }
+    if (sh.type === 'willow' || sh.type === 'chrysanthemum') {
+      const n = sh.type === 'willow' ? 5 : 2;
+      for (let j = n; j >= 1; j--) { const [tx, ty] = star(sh, d, Math.max(0, a - j * 0.09)); g.px(tx, ty, sh.type === 'willow' ? C.org : c1, b * (1 - j / (n + 1)) * 0.8); }
     }
     g.px(x, y, col, Math.min(1, b * 1.4));
     if (a < 0.7) g.px(x - 1, y, col, 0.35 * b).px(x + 1, y, col, 0.35 * b).px(x, y - 1, col, 0.35 * b).px(x, y + 1, col, 0.35 * b);
@@ -80,7 +80,7 @@ function drawShell(g, sh, age, k, tick) {
 }
 
 Dither.pixels({
-  title: 'Feu d\'artifice',
+  title: 'Fireworks',
   palette: 'funfair',
   period: P,
   still: 6.3,
@@ -91,15 +91,15 @@ Dither.pixels({
     s.back = new Dither.Raster(W, H);
     paintBack(s.back, k);
     const shell = (tl, type, hue, xb, yb, rise, v) => {
-      const n = type === 'anneau' ? 36 : type === 'saule' ? 44 : 58;
+      const n = type === 'ring' ? 36 : type === 'willow' ? 44 : 58;
       return { tl, type, hue, xb, yb, rise, v, x0: xb + (R() - 0.5) * 24,
-        dirs: Array.from({ length: n }, (_, j) => ({ i: j, a: type === 'anneau' ? (j / n) * TAU : R() * TAU, sp: type === 'anneau' ? 1 : 0.55 + R() * 0.5 })) };
+        dirs: Array.from({ length: n }, (_, j) => ({ i: j, a: type === 'ring' ? (j / n) * TAU : R() * TAU, sp: type === 'ring' ? 1 : 0.55 + R() * 0.5 })) };
     };
-    // Le bouquet : trois grosses gerbes qui s'ouvrent ensemble vers 6 s, puis des bombes tout autour.
-    s.shells = [shell(0.375, 'saule', 3, 160, 34, 1.1, 68), shell(0.4, 'pivoine', 0, 84, 50, 0.95, 60), shell(0.4083, 'chrysantheme', 1, 240, 44, 1, 62)];
+    // The finale: three big bursts opening together around 6 s, then shells all around.
+    s.shells = [shell(0.375, 'willow', 3, 160, 34, 1.1, 68), shell(0.4, 'peony', 0, 84, 50, 0.95, 60), shell(0.4083, 'chrysanthemum', 1, 240, 44, 1, 62)];
     for (let i = 0; i < 22; i++) {
       const type = TYPES[i % 5];
-      s.shells.push(shell(i / 22 + R() * 0.02, type, Math.floor(R() * HUES.length), 36 + R() * 248, 22 + R() * 46, 0.8 + R() * 0.5, type === 'anneau' ? 56 : 46 + R() * 20));
+      s.shells.push(shell(i / 22 + R() * 0.02, type, Math.floor(R() * HUES.length), 36 + R() * 248, 22 + R() * 46, 0.8 + R() * 0.5, type === 'ring' ? 56 : 46 + R() * 20));
     }
     s.crowd = [];
     for (let x = -4; x < W + 6; x += 9 + Math.floor(R() * 6)) s.crowd.push({ x, h: 17 + Math.floor(R() * 10), r: 3 + (R() < 0.4 ? 1 : 0), w: 4 + Math.floor(R() * 3), arms: R() < 0.22, kid: R() < 0.12, c: 1 + Math.floor(R() * 3), o: R() });
@@ -108,10 +108,10 @@ Dither.pixels({
   draw(g, t, k) {
     const s = k.state, L = k.L, ph = t / P, tick = Math.floor(ph * 168);
     g.buf.set(s.back.buf);
-    // Phare qui clignote sur la rive d'en face.
+    // Lighthouse blinking on the far shore.
     if (L.saw(t, 6) < 0.2) g.blend('add').glow(292, 84, 6, C.yel, 0.8).blend('normal').rect(291, 83, 2, 2, C.white);
 
-    // Fumée des gerbes passées, poussée vers la droite, éclairée quand une gerbe éclate.
+    // Smoke from earlier bursts, pushed to the right, lit when a burst goes off.
     const ages = s.shells.map((sh) => k.fract(ph - sh.tl) * P);
     let flash = 0, flashHue = 0;
     s.shells.forEach((sh, i) => {
@@ -124,12 +124,12 @@ Dither.pixels({
         }
       }
     });
-    // Fusées et gerbes en mélange additif.
+    // Rockets and bursts, blended additively.
     g.blend('add');
     s.shells.forEach((sh, i) => { const f = drawShell(g, sh, ages[i], k, tick); if (f > flash) { flash = f; flashHue = sh.hue; } });
     g.blend('normal');
 
-    // Reflets : chaque ligne du bassin reprend le point le plus vif d'une tranche du ciel, ondulée et hachée.
+    // Reflections: each line of the basin takes the brightest point of a slice of sky, rippled and broken up.
     const B = g.buf;
     g.blend('add');
     for (let y = SEA; y < QUAY; y++) {
@@ -147,7 +147,7 @@ Dither.pixels({
     }
     g.blend('normal');
 
-    // Foule en ombre chinoise : têtes qui bougent, bras levés qui saluent, liseré de la couleur de l'éclat.
+    // Crowd in silhouette: heads moving, raised arms waving, an edge in the colour of the flash.
     const rim = HUES[flashHue][0], lit = flash > 0.2;
     for (const p of s.crowd) {
       const bob = Math.round(L.sin(t, p.c, p.o) * 0.7), top = H - p.h + bob, hx = p.x + p.w;
@@ -167,7 +167,7 @@ Dither.pixels({
         if (lit) g.hline(kx - 1, kx + 1, ky, rim);
       }
     }
-    // Un cierge magique dans la foule.
+    // A sparkler in the crowd.
     const sp = s.crowd[Math.floor(s.crowd.length * 0.62)], sx = sp.x + sp.w + 9, sy = H - sp.h - 6;
     g.line(sp.x + sp.w + 4, sy + 10, sx, sy, C.k0).blend('add').glow(sx, sy, 7, C.yel, 0.55);
     for (let i = 0; i < 9; i++) { const a = ((tick * 7 + i * 13) % 31) / 31 * TAU, r = 2 + ((tick + i * 5) % 5); g.px(sx + Math.cos(a) * r, sy + Math.sin(a) * r, i & 1 ? C.yel : C.white); }

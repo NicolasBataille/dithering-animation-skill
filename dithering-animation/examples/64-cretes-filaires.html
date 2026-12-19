@@ -1,25 +1,25 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crêtes filaires — fond tramé abstrait</title>
+<title>Wireframe ridges — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Terrain filaire qui défile : des lignes de crête parallèles avancent vers nous, dessinées de la
-// plus proche à la plus lointaine avec un horizon flottant (chaque ligne ne se trace qu'au-dessus
-// de celles déjà tracées : les reliefs se cachent). Relief en sinus de fréquences entières le long
-// de la marche, périodique sur la distance parcourue en une boucle : raccord exact. Vallée au
-// centre, lune basse au-dessus de l'horizon. Le pointeur déplace un peu le regard. 24 s.
+// Scrolling wireframe terrain: parallel ridge lines move towards the viewer, drawn from the
+// nearest to the farthest with a floating horizon (each line is only drawn above
+// those already drawn: the relief hides itself). Relief made of sines with whole frequencies along
+// the way, periodic over the distance covered in one loop: an exact seam. A valley in the
+// centre, a low moon above the horizon. The pointer shifts the view a little. 24 s.
 const P = 24, ROWS = 46, DZ = 1, ZP = 46;
-// [fréquence en x, nombre d'ondes le long de la boucle, amplitude, phase]
+// [frequency in x, number of waves along the loop, amplitude, phase]
 const WAVES = [[0.11, 1, 1.0, 0.3], [0.23, 2, 0.55, 1.7], [0.47, 5, 0.22, 4.1], [0.9, 9, 0.08, 2.2], [0.05, 3, 0.7, 5.3]];
 
 Dither.pixels({
-  title: 'Crêtes filaires',
+  title: 'Wireframe ridges',
   palette: 'himalaya',
   period: P,
   still: 6,
@@ -56,7 +56,7 @@ Dither.pixels({
         const X = (x - W / 2 - look) * d / F;
         cur[x] = hor + (camH - height(X, zw)) * F / d;
       }
-      // Couleur : blanc proche, bleu lointain.
+      // Colour: white near, blue far.
       const li = (1 - fog) * (s.line.length - 1), i0 = Math.min(s.line.length - 2, Math.floor(li)), base = Dither.mixColor(s.line[i0], s.line[i0 + 1], li - i0);
       const alpha = d < 2.2 ? k.smoothstep(1.2, 2.2, d) : 1 - 0.7 * fog * fog;
       for (let x = 0; x < W; x++) {

@@ -1,7 +1,7 @@
-// Contrôle de chaque exemple du catalogue, sans navigateur :
-// fichier présent et conforme au catalogue, aucune ressource externe, scène construite sans
-// erreur, animation pure (fonction de t), boucle sans raccord, mouvement visible, image lisible.
-// Filtrer : DK_ONLY=02,03-kowloon node --test tests/examples.test.mjs
+// Checks every example in the catalog, without a browser:
+// file present and matching the catalog, no external resource, scene built without
+// errors, pure animation (a function of t), seamless loop, visible motion, legible image.
+// Filter: DK_ONLY=02,03-kowloon node --test tests/examples.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,30 +16,30 @@ const EXAMPLES = path.join(SKILL_DIR, 'examples');
 const only = (process.env.DK_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 const selected = CATALOG.filter((e) => !only.length || only.some((o) => e.id.startsWith(o)));
 
-/** Lint du fichier : rien d'externe, rien de non déterministe. */
+/** File lint: nothing external, nothing non-deterministic. */
 function lint(html) {
   const errs = [];
-  if (/https?:\/\//i.test(html)) errs.push('URL externe (http/https)');
-  if (/@import|@font-face|url\(\s*['"]?(?!data:)/i.test(html)) errs.push('ressource CSS externe (@import, @font-face, url())');
+  if (/https?:\/\//i.test(html)) errs.push('external URL (http/https)');
+  if (/@import|@font-face|url\(\s*['"]?(?!data:)/i.test(html)) errs.push('external CSS resource (@import, @font-face, url())');
   for (const m of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) {
-    if (!/^\.\.\/engine\/(vendor\/three\.min|dither|scene-kit)\.js$/.test(m[1])) errs.push('script hors moteur : ' + m[1]);
+    if (!/^\.\.\/engine\/(vendor\/three\.min|dither|scene-kit)\.js$/.test(m[1])) errs.push('script outside the engine: ' + m[1]);
   }
   const code = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
   for (const bad of ['Math.random', 'Date.now', 'performance.now', 'new Date', 'setInterval', 'setTimeout', 'requestAnimationFrame']) {
-    if (code.includes(bad)) errs.push(`${bad} interdit (tout se calcule depuis t ; tirages avec k.rng dans build/setup)`);
+    if (code.includes(bad)) errs.push(`${bad} not allowed (everything is computed from t; draw random numbers with k.rng in build/setup)`);
   }
-  if (!/<html lang="fr">/.test(html)) errs.push('<html lang="fr"> manquant');
-  if (!/<title>[^<]{3,}<\/title>/.test(html)) errs.push('<title> manquant');
-  if (!/name="viewport"/.test(html)) errs.push('meta viewport manquant');
+  if (!/<html lang="en">/.test(html)) errs.push('<html lang="en"> missing');
+  if (!/<title>[^<]{3,}<\/title>/.test(html)) errs.push('<title> missing');
+  if (!/name="viewport"/.test(html)) errs.push('meta viewport missing');
   return errs;
 }
 
-/** État numérique d'une scène 3D, objet par objet (matrices, lumières, matériaux, instances, sommets). */
+/** Numerical state of a 3D scene, object by object (matrices, lights, materials, instances, vertices). */
 function sceneState(world) {
   const objs = [];
   world.scene.updateMatrixWorld(true);
   world.camera.updateMatrixWorld(true);
-  objs.push({ name: 'caméra', v: Array.from(world.camera.matrixWorld.elements) });
+  objs.push({ name: 'camera', v: Array.from(world.camera.matrixWorld.elements) });
   world.scene.traverse((o) => {
     const v = [o.visible ? 1 : 0, ...o.matrixWorld.elements];
     if (o.isLight) v.push(o.intensity, o.color.r, o.color.g, o.color.b);
@@ -62,7 +62,7 @@ function sceneState(world) {
   });
   return objs;
 }
-/** Visible à l'écran : objet et parents visibles, opacité et échelle non nulles. */
+/** Visible on screen: object and parents visible, non-zero opacity and scale. */
 function seen(o) {
   for (let p = o; p; p = p.parent) if (!p.visible) return false;
   const m = o.material;
@@ -77,30 +77,30 @@ function sameStructure(a, b) {
   return a.length === b.length && a.every((o, i) => o.v.length === b[i].v.length);
 }
 
-/** Raccord : le saut P-dt -> 0 de chaque objet reste comparable aux pas voisins. */
+/** Seam: each object's jump from P-dt to 0 stays comparable to the neighbouring steps. */
 function seamGlitches(at, P) {
   const dt = P / 600;
   const s = [at(P - 2 * dt), at(P - dt), at(0), at(dt)];
-  if (!s.every((x) => sameStructure(x, s[0]))) return ['la structure de la scène change avec t (ajouts/retraits dans update ?)'];
+  if (!s.every((x) => sameStructure(x, s[0]))) return ['the scene structure changes with t (objects added/removed in update?)'];
   const bad = [];
   s[0].forEach((o, i) => {
-    if (!s[1][i].seen && !s[2][i].seen) return; // particule recyclée hors de vue : pas de raccord visible
+    if (!s[1][i].seen && !s[2][i].seen) return; // particle recycled out of view: no visible seam
     const prev = l1(s[0][i].v, s[1][i].v), jump = l1(s[1][i].v, s[2][i].v), next = l1(s[2][i].v, s[3][i].v);
     const tol = 1e-5 + 1e-7 * o.v.length;
-    if (jump > 4 * Math.max(prev, next) + tol) bad.push(`${o.name} saute de ${jump.toFixed(4)} au raccord (pas voisins ${Math.max(prev, next).toFixed(4)})`);
+    if (jump > 4 * Math.max(prev, next) + tol) bad.push(`${o.name} jumps by ${jump.toFixed(4)} at the seam (neighbouring steps ${Math.max(prev, next).toFixed(4)})`);
   });
   return bad;
 }
 
-/** Pureté : revenir à un instant redonne exactement le même état. */
+/** Purity: going back to a time gives exactly the same state. */
 function impure(at, P) {
   const a = at(P * 0.37), _ = [at(P * 0.81), at(P * 0.12)], b = at(P * 0.37);
   void _;
-  if (!sameStructure(a, b)) return ['la structure de la scène change avec t'];
-  return a.filter((o, i) => l1(o.v, b[i].v) > 1e-6).map((o) => `${o.name} dépend de l'historique (état accumulé ou hasard dans update)`);
+  if (!sameStructure(a, b)) return ['the scene structure changes with t'];
+  return a.filter((o, i) => l1(o.v, b[i].v) > 1e-6).map((o) => `${o.name} depends on history (accumulated state or randomness in update)`);
 }
 
-/** Image lisible : assez de couleurs, pas d'aplat dominant. */
+/** Legible image: enough colours, no dominant flat area. */
 function legibility(img) {
   const counts = new Map();
   for (let i = 0; i < img.rgba.length; i += 4) {
@@ -111,57 +111,57 @@ function legibility(img) {
   return { colors: counts.size, top };
 }
 
-test('le catalogue a au moins 50 exemples dont 30 dioramas, identifiants uniques', () => {
-  assert.ok(CATALOG.length >= 50, `${CATALOG.length} exemples`);
+test('the catalog has at least 50 examples including 30 dioramas, unique ids', () => {
+  assert.ok(CATALOG.length >= 50, `${CATALOG.length} examples`);
   assert.ok(CATALOG.filter((e) => e.category === 'diorama').length >= 30);
   assert.equal(new Set(CATALOG.map((e) => e.id)).size, CATALOG.length);
 });
 
 for (const e of selected) {
-  test(`${e.id} : ${e.title}`, async (t) => {
+  test(`${e.id}: ${e.title}`, async (t) => {
     const file = path.join(EXAMPLES, e.file);
-    assert.ok(fs.existsSync(file), `fichier absent : examples/${e.file}`);
+    assert.ok(fs.existsSync(file), `missing file: examples/${e.file}`);
     const html = fs.readFileSync(file, 'utf8');
 
-    await t.test('lint : autonome et déterministe', () => {
+    await t.test('lint: self-contained and deterministic', () => {
       const errs = lint(html);
       assert.deepEqual(errs, []);
     });
 
     const ex = prepare(file);
-    await t.test('conforme au catalogue', () => {
-      assert.equal(ex.kind === 'diorama' ? 'diorama' : 'scene', e.kind, 'type de scène');
+    await t.test('matches the catalog', () => {
+      assert.equal(ex.kind === 'diorama' ? 'diorama' : 'scene', e.kind, 'scene type');
       assert.equal(ex.palette, e.palette, 'palette');
-      assert.equal(ex.mode, e.mode, 'rendu par défaut');
-      assert.ok(ex.spec.title, 'titre affiché (spec.title)');
+      assert.equal(ex.mode, e.mode, 'default render mode');
+      assert.ok(ex.spec.title, 'displayed title (spec.title)');
     });
 
-    await t.test('animation pure et boucle sans raccord', () => {
+    await t.test('pure animation and seamless loop', () => {
       const P = ex.period;
       if (ex.kind === 'diorama') {
         const at = (time) => { ex.world.step(time); return sceneState(ex.world); };
         const s0 = at(0);
-        assert.ok(finite(s0), 'valeurs non finies (NaN) dans la scène');
+        assert.ok(finite(s0), 'non-finite values (NaN) in the scene');
         assert.deepEqual(impure(at, P), []);
         assert.deepEqual(seamGlitches(at, P), []);
       } else {
         const img = (time) => ex.render(time).rgba;
         const a = img(P * 0.37); img(P * 0.81); const b = img(P * 0.37);
-        assert.equal(diffRatio(a, b), 0, 'draw dépend de l\'historique : redessiner toute l\'image depuis t');
+        assert.equal(diffRatio(a, b), 0, 'draw depends on history: redraw the whole image from t');
         const dt = P / 600;
         const prev = diffRatio(img(P - 2 * dt), img(P - dt)), jump = diffRatio(img(P - dt), img(0)), next = diffRatio(img(0), img(dt));
-        assert.ok(jump <= 4 * Math.max(prev, next) + 0.004, `saut au raccord : ${(jump * 100).toFixed(2)} % des pixels (pas voisins ${(Math.max(prev, next) * 100).toFixed(2)} %)`);
+        assert.ok(jump <= 4 * Math.max(prev, next) + 0.004, `jump at the seam: ${(jump * 100).toFixed(2)} % of pixels (neighbouring steps ${(Math.max(prev, next) * 100).toFixed(2)} %)`);
       }
     });
 
-    await t.test('mouvement visible et image lisible', () => {
+    await t.test('visible motion and legible image', () => {
       const P = ex.period, frames = [0, P / 3, (2 * P) / 3].map((time) => ex.render(time));
       const motion = Math.max(diffRatio(frames[0].rgba, frames[1].rgba), diffRatio(frames[1].rgba, frames[2].rgba));
-      assert.ok(motion >= 0.004, `presque immobile : ${(motion * 100).toFixed(2)} % de pixels changent`);
+      assert.ok(motion >= 0.004, `almost still: ${(motion * 100).toFixed(2)} % of pixels change`);
       const { colors, top } = legibility(frames[1]);
       const need = Math.min(5, loadEngine().palette(e.palette).n);
-      assert.ok(colors >= need, `seulement ${colors} couleurs à l'écran`);
-      assert.ok(top <= 0.85, `une couleur couvre ${(top * 100).toFixed(0)} % de l'image (cadrage vide ?)`);
+      assert.ok(colors >= need, `only ${colors} colours on screen`);
+      assert.ok(top <= 0.85, `one colour covers ${(top * 100).toFixed(0)} % of the image (empty framing?)`);
     });
   });
 }

@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rizières en terrasses — diorama tramé</title>
+<title>Rice terraces — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Rizières en terrasses de Bali, matin de saison humide : courbes de niveau, eau miroir qui descend
-// d'étage en étage, paysans au chapeau conique, gardien de canards, épouvantail, libellules, cocotiers.
+// Balinese rice terraces, a wet-season morning: contour lines, mirror water running down
+// from level to level, farmers in conical hats, a duck herder, scarecrow, dragonflies, coconut palms.
 const K = Dither.kit, P = 24, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
 const C = { night: '#0e0a08', umber: '#2a1d12', earth: '#4a3620', clay: '#6d5230', ochre: '#94723d', straw: '#bf9a4d', grain: '#e6c46a', cream: '#f9e8a8', ivory: '#fff8e0',
   moss: '#2c4a2e', leaf: '#467045', rice: '#6f9a55', sprout: '#a5c46a', water: '#5d8aa8', sky: '#9cc4d6', orange: '#d97a4a' };
@@ -22,13 +22,13 @@ const terr = (x, z) => { const b = base(x, z) / STEP, lv = Math.floor(b); return
 const H = (x, z) => { const { lv, f } = terr(x, z); return (lv + S(0.82, 0.97, f)) * STEP; };
 const angleOf = (x, z) => Math.atan2(z - CEN[1], x - CEN[0]);
 
-// Point de la courbe de niveau `lv` (en étages) dans la direction a, par dichotomie.
+// Point of the contour line `lv` (in levels) in direction a, by bisection.
 function onLevel(lv, a) {
   let lo = 2, hi = 70;
   for (let j = 0; j < 28; j++) { const m = (lo + hi) / 2; if (base(CEN[0] + Math.cos(a) * m, CEN[1] + Math.sin(a) * m) > lv * STEP) lo = m; else hi = m; }
   return [CEN[0] + Math.cos(a) * lo, CEN[1] + Math.sin(a) * lo];
 }
-// Nature de chaque parcelle (étage × secteur) : eau miroir, jeune riz, riz vert, riz mûr.
+// Kind of each plot (level × sector): mirror water, young rice, green rice, ripe rice.
 function paddy(x, z, lv) {
   const a = angleOf(x, z), sec = Math.floor((a + Math.PI) / TAU * 13 + Dither.hash2(lv, 3, 5) * 0.9);
   if (Math.abs(a - CASCADE) < 0.12 || Math.abs(a - DUCK) < 0.27 && Math.abs(lv - 12.5) < 1 || lv === 11 && a > 0.6 && a < 0.9) return 0;
@@ -52,7 +52,7 @@ function duck() {
 }
 
 Dither.diorama({
-  title: 'Rizières en terrasses',
+  title: 'Rice terraces',
   palette: 'paddy',
   period: P,
   still: 6,
@@ -74,7 +74,7 @@ Dither.diorama({
       },
     }));
 
-    // Cocotiers sur les diguettes, cabane de veille, épouvantail.
+    // Coconut palms on the bunds, a watch hut, scarecrow.
     const palms = [];
     for (let n = 0, tries = 0; n < 16 && tries < 600; tries++) {
       const x = (R() - 0.5) * 80, z = (R() - 0.5) * 70, { f } = terr(x, z);
@@ -96,7 +96,7 @@ Dither.diorama({
     crow.add(K.box(0.05, 0.75, 0.05, C.straw, { y: 2.3 }), wheel);
     k.add(crow, K.bake(still));
 
-    // Cascade d'étage en étage : un filet d'eau à chaque mur de terrasse le long d'un rayon.
+    // Water falling from level to level: a trickle at each terrace wall along a radius.
     const falls = [];
     for (let r = 10, prev = null; r < 62; r += 0.1) {
       const x = CEN[0] + Math.cos(CASCADE) * r, z = CEN[1] + Math.sin(CASCADE) * r, lv = terr(x, z).lv;
@@ -110,7 +110,7 @@ Dither.diorama({
     const foam = falls.map(([x, , z, y]) => k.add(K.blob(0.3, C.ivory, { detail: 1, x: x + 0.65 * ox, y, z: z + 0.65 * oz, cast: false })));
     k.add(drops);
 
-    // Canards en file derrière leur gardien, paysans qui repiquent, porteur de palanche, libellules.
+    // Ducks in a line behind their herder, farmers planting out, a man with a carrying pole, dragonflies.
     const lane = K.path([...Array.from({ length: 7 }, (_, i) => onLevel(12.4, DUCK - 0.2 + i * 0.07)), ...Array.from({ length: 7 }, (_, i) => onLevel(12.7, DUCK + 0.22 - i * 0.07))], true);
     const ducks = Array.from({ length: 8 }, () => k.add(duck()));
     const herder = farmer(C.cream, C.ivory);
@@ -147,7 +147,7 @@ Dither.diorama({
     s.streamers.forEach((g, i) => { g.rotation.z = 0.5 + 0.35 * L.sin(t, 5 + i, i * 0.3); g.rotation.x = 0.2 * L.sin(t, 7, i * 0.2); });
     s.wheel.rotation.x = TAU * 14 * ph;
 
-    // Filets d'eau : gouttes qui tombent en accélérant, bouillon au pied de chaque mur.
+    // Trickles: drops falling faster and faster, churning at the foot of each wall.
     s.falls.forEach(([x, top, z, bot], j) => {
       for (let i = 0; i < 6; i++) {
         const u = k.fract(6 * ph + i / 6 + j * 0.13), y = top - (top - bot) * u * u;
@@ -158,7 +158,7 @@ Dither.diorama({
     });
     s.drops.instanceMatrix.needsUpdate = true;
 
-    // Canards : la file suit le gardien, deux haltes par tour pour fouiller la vase.
+    // Ducks: the line follows the herder, two stops per lap to dabble in the mud.
     const u = ph + Math.sin(TAU * 2 * ph) * 0.8 / (TAU * 2), sp = 1 + 0.8 * Math.cos(TAU * 2 * ph);
     K.follow(s.herder.group, s.lane, u + 0.05, null, 0);
     s.herder.pose(u * s.laneSteps * 0.6, k.clamp(sp));
@@ -171,7 +171,7 @@ Dither.diorama({
     const ha = s.lane.at(k.fract(u + 0.05)).p;
     s.herder.group.position.y = H(ha.x, ha.z);
 
-    // Repiqueurs : courbés, reculent lentement en plantant, se redressent par moments.
+    // Planters: bent over, stepping slowly back as they plant, straightening now and then.
     s.planters.forEach((f, i) => {
       const v = 0.08 + 0.22 * L.pingpong(t, 1, i * 0.08) + i * 0.3, x = s.row[0][0] + (s.row[1][0] - s.row[0][0]) * v, z = s.row[0][1] + (s.row[1][1] - s.row[0][1]) * v;
       const bend = 0.55 * (1 - S(0.85, 1, L.wave(t, 2, i * 0.33)));
@@ -180,7 +180,7 @@ Dither.diorama({
       f.parts.aL.rotation.z = f.parts.aR.rotation.z = -0.6 * bend + 0.35 * bend * L.sin(t, 12, i * 0.3);
     });
 
-    // Porteur de palanche : aller-retour sur la diguette, halte et demi-tour aux bouts.
+    // Pole carrier: back and forth along the bund, stop and turn at each end.
     const g = k.fract(ph + 0.3), q = g < 0.42 ? E(g / 0.42) : g < 0.5 ? 1 : g < 0.92 ? 1 - E((g - 0.5) / 0.42) : 0;
     const b = K.follow(s.porter.group, s.bund, 0.04 + 0.92 * q);
     s.porter.group.position.y = H(b.p.x, b.p.z) + 0.05;
@@ -188,7 +188,7 @@ Dither.diorama({
     const walk = g < 0.42 ? g / 0.42 : g >= 0.5 && g < 0.92 ? (g - 0.5) / 0.42 : 0;
     s.porter.pose(q * s.bundSteps, walk ? S(0, 0.1, walk) * S(1, 0.9, walk) : 0);
 
-    // Libellules : boucles en huit, vol stationnaire, ailes qui vibrent.
+    // Dragonflies: figure-of-eight loops, hovering, vibrating wings.
     s.flies.forEach((d, i) => {
       const a = TAU * (ph * (1 + (i % 3)) + i * 0.17), x = d.c[0] + 2.4 * Math.sin(a), z = d.c[1] + 1.6 * Math.sin(2 * a);
       d.g.position.set(x, H(x, z) + 1.2 + 0.3 * L.sin(t, 5, i * 0.2), z);

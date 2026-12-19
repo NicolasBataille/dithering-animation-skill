@@ -1,10 +1,10 @@
 /*!
- * dither.js 1.0.0 — moteur d'animations en dithering (Three.js r180, global THREE)
- * Passes en shader : dither (Bayer 2/4/8, bruit bleu), halftone CMJN, CRT, braille 2x4,
- * demi-blocs, ASCII ; tilt-shift ; palettes ; boucle seekable ; sélecteur de rendu.
- * Chemin CPU : tramage par diffusion (Floyd-Steinberg, Atkinson), framebuffer 2D, police bitmap.
- * Script classique (pas de module ES) : fonctionne en file:// comme sur un hébergeur statique.
- * Licence MIT.
+ * dither.js 1.0.0 — dithered animation engine (Three.js r180, global THREE)
+ * Shader passes: dither (Bayer 2/4/8, blue noise), CMYK halftone, CRT, 2x4 braille,
+ * half blocks, ASCII; tilt-shift; palettes; seekable loop; render mode switcher.
+ * CPU path: error-diffusion dithering (Floyd-Steinberg, Atkinson), 2D framebuffer, bitmap font.
+ * Classic script (no ES module): works from file:// as well as from a static host.
+ * MIT licence.
  */
 (function (root, factory) {
   'use strict';
@@ -19,12 +19,12 @@
   const HEADLESS = !HAS_DOM || root.DITHER_HEADLESS === true;
   const TAU = Math.PI * 2;
   const MODES = ['dither', 'halftone', 'crt', 'braille', 'blocks', 'ascii'];
-  const MODE_LABELS = { dither: 'DITHER', halftone: 'HALFTONE', crt: 'CRT', braille: 'BRAILLE', blocks: 'BLOCS', ascii: 'ASCII' };
+  const MODE_LABELS = { dither: 'DITHER', halftone: 'HALFTONE', crt: 'CRT', braille: 'BRAILLE', blocks: 'BLOCKS', ascii: 'ASCII' };
   const ALGOS = ['bayer8', 'bayer4', 'bayer2', 'blue', 'floyd', 'atkinson', 'none'];
-  const ALGO_LABELS = { bayer8: 'BAYER 8', bayer4: 'BAYER 4', bayer2: 'BAYER 2', blue: 'BRUIT BLEU', floyd: 'FLOYD', atkinson: 'ATKINSON', none: 'AUCUN' };
+  const ALGO_LABELS = { bayer8: 'BAYER 8', bayer4: 'BAYER 4', bayer2: 'BAYER 2', blue: 'BLUE NOISE', floyd: 'FLOYD', atkinson: 'ATKINSON', none: 'NONE' };
   const PAL_MAX = 32;
 
-  /* ------------------------------------------------------------------ maths */
+  /* ------------------------------------------------------------------- math */
   const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
   const lerp = (a, b, t) => a + (b - a) * t;
   const fract = (x) => x - Math.floor(x);
@@ -68,13 +68,13 @@
     for (let i = 0; i < octaves; i++) { s += amp * noise2(x * f, y * f, seed + i * 17); norm += amp; amp *= 0.5; f *= 2.03; }
     return s / norm;
   }
-  // Bruit qui boucle parfaitement : on lit le bruit sur un cercle parcouru une fois par période.
+  // Noise that loops exactly: it is read along a circle travelled once per period.
   function loopNoise(phase, seed = 0, radius = 1.5) {
     const a = phase * TAU;
     return noise2(Math.cos(a) * radius + seed * 7.31, Math.sin(a) * radius + seed * 3.17, seed);
   }
 
-  // Aides de boucle : tout mouvement est une fonction de t, périodique sur `period`.
+  // Loop helpers: every motion is a function of t, periodic over `period`.
   function makeLoop(period) {
     const P = period > 0 ? period : 1;
     return {
@@ -86,12 +86,12 @@
       tri: (t, cycles = 1, offset = 0) => 1 - Math.abs(2 * fract(cycles * t / P + offset) - 1),
       wave: (t, cycles = 1, offset = 0) => 0.5 - 0.5 * Math.cos(TAU * (cycles * t / P + offset)),
       noise: (t, seed = 0, cycles = 1) => loopNoise(fract(cycles * t / P), seed),
-      // Aller-retour adouci sur [0,1] : 0 -> 1 -> 0 par cycle, sans à-coup.
+      // Smoothed back-and-forth on [0,1]: 0 -> 1 -> 0 per cycle, without a jolt.
       pingpong: (t, cycles = 1, offset = 0) => ease.inOutSine(1 - Math.abs(2 * fract(cycles * t / P + offset) - 1)),
     };
   }
 
-  /* ---------------------------------------------------------------- couleur */
+  /* ------------------------------------------------------------------ colour */
   const s2l = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
   const l2s = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
   const colorCache = new Map();
@@ -106,14 +106,14 @@
       if (hit) return hit;
       let h = c.trim().replace('#', '');
       if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-      if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error('Couleur invalide : ' + c);
+      if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error('Invalid colour: ' + c);
       const n = parseInt(h, 16);
       const out = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
       colorCache.set(c, out);
       return out;
     }
     if (c && typeof c.r === 'number') return [c.r, c.g, c.b];
-    throw new Error('Couleur invalide : ' + String(c));
+    throw new Error('Invalid colour: ' + String(c));
   }
   function toHex(rgb) {
     return '#' + rgb.map((v) => Math.round(clamp(v) * 255).toString(16).padStart(2, '0')).join('');
@@ -136,7 +136,7 @@
   const srgbToOklab = (c) => linToOklab(s2l(c[0]), s2l(c[1]), s2l(c[2]));
 
   /* --------------------------------------------------------------- palettes */
-  // Chaque palette va du sombre au clair par familles ; 16 couleurs au plus sauf mention.
+  // Each palette runs from dark to light by family; 16 colours at most unless noted.
   const PALETTES = {
     mediterranean: { label: 'Mediterranean', colors: ['#0b1026', '#1c2a4a', '#234f7a', '#2f7fa6', '#4fb3c8', '#a8e0e0', '#f4efe1', '#d9c6a0', '#a8875a', '#6b4a33', '#3b2a22', '#2e4a2b', '#5c7a3a', '#9bb05a', '#c0392b', '#e8b04a'] },
     gameboy: { label: 'Game Boy', colors: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
@@ -183,19 +183,19 @@
     marais: 'swamp', nil: 'nile', tulipes: 'tulips', pluie: 'rain', banquise: 'ice', brume: 'mist', venise: 'venice', serre: 'greenhouse' };
   const paletteCache = new Map();
   function addPalette(name, colors, label) {
-    if (!name || !Array.isArray(colors) || colors.length < 2) throw new Error('Palette invalide : ' + name);
-    if (colors.length > PAL_MAX) throw new Error('Palette trop longue (' + PAL_MAX + ' couleurs max) : ' + name);
+    if (!name || !Array.isArray(colors) || colors.length < 2) throw new Error('Invalid palette: ' + name);
+    if (colors.length > PAL_MAX) throw new Error('Palette too long (' + PAL_MAX + ' colours max): ' + name);
     PALETTES[name] = { label: label || name, colors: colors.slice() };
     paletteCache.delete(name);
     return palette(name);
   }
   function palette(p) {
     if (p && p.isPalette) return p;
-    let name = 'custom', label = 'Personnalisée', colors;
+    let name = 'custom', label = 'Custom', colors;
     if (typeof p === 'string') {
       if (!PALETTES[p] && RENAMED[p]) p = RENAMED[p];
       const def = PALETTES[p];
-      if (!def) throw new Error('Palette inconnue : ' + p + ' (connues : ' + Object.keys(PALETTES).join(', ') + ')');
+      if (!def) throw new Error('Unknown palette: ' + p + ' (known: ' + Object.keys(PALETTES).join(', ') + ')');
       if (paletteCache.has(p)) return paletteCache.get(p);
       name = p; label = def.label; colors = def.colors;
     } else if (Array.isArray(p)) {
@@ -205,7 +205,7 @@
     } else {
       return palette('mediterranean');
     }
-    if (colors.length < 2 || colors.length > PAL_MAX) throw new Error('Une palette doit avoir de 2 à ' + PAL_MAX + ' couleurs');
+    if (colors.length < 2 || colors.length > PAL_MAX) throw new Error('A palette needs 2 to ' + PAL_MAX + ' colours');
     const rgb = colors.map(parseColor);
     const lab = rgb.map(srgbToOklab);
     const bytes = new Uint8Array(rgb.length * 3);
@@ -218,8 +218,8 @@
     return out;
   }
 
-  /* ------------------------------------------------------- seuils de trame */
-  // Bayer récursif : identique à la formule GLSL (bit le plus fin = rang le plus fort).
+  /* ----------------------------------------------------- dither thresholds */
+  // Recursive Bayer: identical to the GLSL formula (finest bit = highest rank).
   function bayer2(x, y) { return (((x & 1) * 2 + (y & 1) * 3) % 4) / 4; }
   function bayerValue(n, x, y) {
     if (n <= 2) return bayer2(x, y);
@@ -242,7 +242,7 @@
     thresholdCache.set(kind, map);
     return map;
   }
-  // Bruit bleu par « void and cluster » (Ulichney 1993), torique, déterministe.
+  // Blue noise by "void and cluster" (Ulichney 1993), toroidal, deterministic.
   function blueNoise(size = 64, seed = 7) {
     const N = size * size;
     const sigma = 1.9, s2 = 2 * sigma * sigma;
@@ -285,30 +285,30 @@
     return out;
   }
 
-  /* ------------------------------------------------- tramage CPU (LUT 15 bits) */
+  /* ------------------------------------------------- CPU dithering (15-bit LUT) */
   const PENALTY = 0.3;
-  // Poids de la chroma dans la distance OKLab : préfère tramer entre teintes voisines
-  // (vert clair / vert sombre) plutôt qu'entre deux couleurs de même clarté mais d'une autre teinte.
+  // Weight of chroma in the OKLab distance: prefer dithering between neighbouring hues
+  // (light green / dark green) rather than between two colours of equal lightness but another hue.
   const CHROMA = 1.6;
   const matchLab = (l) => [l[0], l[1] * CHROMA, l[2] * CHROMA];
-  // Garde de teinte : une couleur franche ne se trame jamais avec sa complémentaire
-  // (bleu + ocre = gris boueux). Seuils de chroma en unités pondérées.
-  // Partenaire refusé si l'écart de teinte dépasse ~70° (cos < HUE_COS).
+  // Hue guard: a saturated colour is never dithered with its complement
+  // (blue + ochre = muddy grey). Chroma thresholds in weighted units.
+  // A partner is refused if the hue gap exceeds ~70° (cos < HUE_COS).
   const HUE_TGT = 0.04, HUE_PAR = 0.064, HUE_COS = 0.35;
   const opposite = (c, p) => {
     const ct = Math.hypot(c[1], c[2]), cp = Math.hypot(p[1], p[2]);
     return ct > HUE_TGT && cp > HUE_PAR && c[1] * p[1] + c[2] * p[2] < HUE_COS * ct * cp;
   };
-  // Même garde entre les deux couleurs de la paire, pour les cibles presque grises
-  // (ombre bleutée d'un marbre) : deux teintes franches à plus de ~110° ne se tramment pas.
+  // Same guard between the two colours of the pair, for near-grey targets
+  // (the bluish shadow on marble): two saturated hues more than ~110° apart are not mixed.
   const HUE_OPP = -0.34;
   const clash = (a, p) => {
     const ca = Math.hypot(a[1], a[2]), cp = Math.hypot(p[1], p[2]);
     return ca > HUE_PAR && cp > HUE_PAR && a[1] * p[1] + a[2] * p[2] < HUE_OPP * ca * cp;
   };
-  // Apparition de la trame : entre deux nuances d'une même teinte (écart surtout en clarté,
-  // teintes à moins de ~40°) elle commence dès quelques points, d'où des dégradés continus
-  // sans marche ; sinon il faut un vrai mélange (pas de points verts isolés sur un toit ocre).
+  // Dither onset: between two shades of one hue (difference mostly in lightness,
+  // hues less than ~40° apart) it starts with a few dots, which gives continuous gradients
+  // without steps; otherwise it takes a real mix (no stray green dots on an ochre roof).
   const FADE = 0.5, FADE_L = 0.6, FADE_HUE = 0.77;
   function fadeIn(penalty, a, b) {
     const t0 = penalty / (1 + penalty);
@@ -337,8 +337,8 @@
       }
       const a = L[bi];
       const da0 = c[0] - a[0], da1 = c[1] - a[1], da2 = c[2] - a[2];
-      // Partenaire : la couleur vers laquelle la cible s'écarte (projection > 0) qui minimise
-      // l'erreur + la pénalité de contraste de la paire ; puis seuil d'apparition de la trame.
+      // Partner: the colour the target leans towards (projection > 0) that minimises
+      // error + the pair's contrast penalty; then the dither onset threshold.
       let be = Infinity, bj = bi, bt = 0;
       for (let j = 0; j < m; j++) {
         if (j === bi || opposite(c, L[j]) || clash(a, L[j])) continue;
@@ -360,8 +360,8 @@
   }
   const q5 = (v) => (v <= 0 ? 0 : v >= 1 ? 31 : (v * 31 + 0.5) | 0);
   const b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
-  // Couleurs exactes de la palette (à 1/255 près) -> index. La table est quantifiée sur 5 bits par
-  // canal : sans ce raccourci, un aplat dessiné à la couleur exacte se tramerait avec sa voisine.
+  // Exact palette colours (within 1/255) -> index. The table is quantised to 5 bits per
+  // channel: without this shortcut, a flat area drawn in an exact colour would dither with its neighbour.
   const exactCache = new WeakMap();
   function exactIndex(P) {
     let m = exactCache.get(P);
@@ -372,7 +372,7 @@
     }
     return m;
   }
-  // src : Float32Array RGB sRGB 0..1 ; out : Uint8ClampedArray RGBA.
+  // src: Float32Array RGB sRGB 0..1; out: Uint8ClampedArray RGBA.
   function ditherBuffer(src, w, h, pal, algo = 'bayer8', out, opts = {}) {
     const P = palette(pal);
     const dst = out || new Uint8ClampedArray(w * h * 4);
@@ -403,7 +403,7 @@
     }
     return dst;
   }
-  // Diffusion d'erreur (séquentielle, donc CPU). Elle « grouille » en animation : voir pitfalls.md.
+  // Error diffusion (sequential, so CPU). It crawls in animation: see pitfalls.md.
   function diffuse(src, w, h, P, algo, dst) {
     const lut = paletteLUT(P);
     const work = new Float32Array(src.length);
@@ -427,7 +427,7 @@
           const q = (yy * w + xx) * 3;
           work[q] += er * f; work[q + 1] += eg * f; work[q + 2] += eb * f;
         };
-        // 85 % de l'erreur seulement : moins de pixels parasites avec une petite palette.
+        // Only 85 % of the error: fewer stray pixels with a small palette.
         if (fs) { add(1, 0, 0.85 * 7 / 16); add(-1, 1, 0.85 * 3 / 16); add(0, 1, 0.85 * 5 / 16); add(1, 1, 0.85 / 16); }
         else { add(1, 0, 0.125); add(2, 0, 0.125); add(-1, 1, 0.125); add(0, 1, 0.125); add(1, 1, 0.125); add(0, 2, 0.125); }
       }
@@ -435,9 +435,9 @@
     return dst;
   }
 
-  /* ------------------------------------------------------- police bitmap 5x7 */
-  // Chaque glyphe : 7 lignes de 5 bits (bit 4 = colonne gauche). Capitales seulement ;
-  // les minuscules et les accents français sont ramenés sur ces capitales.
+  /* ---------------------------------------------------------- 5x7 bitmap font */
+  // Each glyph: 7 rows of 5 bits (bit 4 = left column). Capitals only;
+  // lower case and accented letters (French and others) are mapped onto these capitals.
   const GLYPHS = {
     'A': [14, 17, 17, 31, 17, 17, 17], 'B': [30, 17, 17, 30, 17, 17, 30], 'C': [14, 17, 16, 16, 16, 17, 14],
     'D': [28, 18, 17, 17, 17, 18, 28], 'E': [31, 16, 16, 30, 16, 16, 31], 'F': [31, 16, 16, 30, 16, 16, 16],
@@ -490,7 +490,7 @@
     glyphs: GLYPHS,
     has: (ch) => !!(GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || ACCENTED[ch] || ACCENTED[ch.toUpperCase()]),
     measure(str, scale = 1) { const n = [...String(str)].length; return n ? (n * 6 - 1) * scale : 0; },
-    // plot(x, y) est appelé pour chaque pixel allumé (coordonnées du coin haut-gauche du « gros pixel »).
+    // plot(x, y) is called for each lit pixel (top-left corner coordinates of the "big pixel").
     draw(str, x, y, scale, plot) {
       let cx = x;
       for (const ch of String(str)) {
@@ -503,9 +503,9 @@
       }
       return cx - x;
     },
-    // Canvas DOM d'un texte en police pixel (titres, boutons) — pas de police web, pas de trait fin.
+    // DOM canvas for a text in the pixel font (titles, buttons): no web font, no thin strokes.
     canvas(str, opts = {}) {
-      if (!HAS_DOM) throw new Error('font.canvas demande un DOM');
+      if (!HAS_DOM) throw new Error('font.canvas needs a DOM');
       const scale = opts.scale || 2, pad = opts.pad == null ? 1 : opts.pad;
       const w = font.measure(str, scale) + pad * 2 * scale + (opts.shadow ? scale : 0);
       const h = 10 * scale + pad * 2 * scale + (opts.shadow ? scale : 0);
@@ -524,7 +524,7 @@
     },
   };
 
-  /* ------------------------------------------------------ framebuffer 2D CPU */
+  /* --------------------------------------------------------- CPU 2D framebuffer */
   class Raster {
     constructor(w, h) {
       this.w = w | 0; this.h = h | 0;
@@ -571,7 +571,7 @@
       return this;
     }
     hline(x0, x1, y, c, a = 1) { return this.rect(Math.min(x0, x1), y, Math.abs(x1 - x0) + 1, 1, c, a); }
-    // Dégradé vertical par paliers : stops = [[0, '#hex'], [0.5, '#hex'], [1, '#hex']].
+    // Stepped vertical gradient: stops = [[0, '#hex'], [0.5, '#hex'], [1, '#hex']].
     vgrad(stops, y0 = 0, y1 = this.h, x0 = 0, x1 = this.w) {
       const S = stops.map(([p, c]) => [p, parseColor(c)]);
       const ya = Math.max(0, Math.floor(y0)), yb = Math.min(this.h, Math.ceil(y1));
@@ -611,7 +611,7 @@
       }
       return this;
     }
-    // Halo additif doux (lumières, braises, lucioles).
+    // Soft additive glow (lights, embers, fireflies).
     glow(cx, cy, rad, c, k = 1) {
       const [r, g, b] = parseColor(c);
       const y0 = Math.max(0, Math.floor(cy - rad)), y1 = Math.min(this.h - 1, Math.ceil(cy + rad));
@@ -641,7 +641,7 @@
       }
       return this;
     }
-    // Polygone plein (règle pair-impair), pts = [x0, y0, x1, y1, ...].
+    // Filled polygon (even-odd rule), pts = [x0, y0, x1, y1, ...].
     poly(pts, c, a = 1) {
       const [r, g, b] = parseColor(c);
       const n = pts.length / 2;
@@ -699,7 +699,7 @@
       return this;
     }
   }
-  // Sprite pixel art depuis des lignes de texte : '.' ou ' ' = transparent.
+  // Pixel-art sprite from lines of text: '.' or ' ' = transparent.
   function sprite(rows, colors) {
     const h = rows.length, w = Math.max(...rows.map((r) => r.length));
     const px = new Float32Array(w * h * 3), mask = new Uint8Array(w * h);
@@ -707,7 +707,7 @@
       const ch = rows[y][x];
       if (!ch || ch === '.' || ch === ' ') continue;
       const col = colors[ch];
-      if (col == null) throw new Error('Sprite : couleur manquante pour « ' + ch + ' »');
+      if (col == null) throw new Error('Sprite: no colour for "' + ch + '"');
       const c = parseColor(col);
       const i = y * w + x;
       px[i * 3] = c[0]; px[i * 3 + 1] = c[1]; px[i * 3 + 2] = c[2]; mask[i] = 1;
@@ -769,7 +769,7 @@ int palNearest(vec3 lab){
   }
   return bi;
 }
-// Tramage « par paire » : couleur la plus proche + meilleure partenaire sur le segment.
+// Pair dithering: nearest colour + best partner along the segment.
 vec3 matchLab(vec3 lin){ vec3 l = lin2lab(lin); return vec3(l.x, l.yz * ${CHROMA.toFixed(3)}); }
 vec3 palDither(vec3 lin, float thr){
   vec3 lab = matchLab(lin);
@@ -850,7 +850,7 @@ void main(){
   gl_FragColor = vec4(palDither(c, thr), 1.0);
 }
 `;
-  // Sortie « gradée » en sRGB sans tramage : lue par le CPU pour Floyd-Steinberg / Atkinson.
+  // Graded sRGB output without dithering: read back by the CPU for Floyd-Steinberg / Atkinson.
   const FRAG_GRADE = GLSL_COMMON + `
 uniform sampler2D tSrc;
 uniform float uLod;
@@ -899,7 +899,7 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }
 `;
-  // Halo du CRT : flou de l'image tramée, à basse résolution.
+  // CRT glow: blur of the dithered image, at low resolution.
   const FRAG_BLOOM = `
 uniform sampler2D tSrc;
 uniform vec2 uSrcRes;
@@ -990,7 +990,7 @@ void main(){
   float rr = 0.34;
   float aa = 1.2 / uPitch;
   float m = 1.0 - smoothstep(rr - aa, rr + aa, length(local));
-  // léger intervalle entre cellules braille (2x4 points) : lecture « terminal »
+  // small gap between braille cells (2x4 dots): reads like a terminal
   float gap = (inCell.x > 0.5 && local.x > 0.42) || (inCell.y > 2.5 && local.y > 0.42) ? 0.0 : 1.0;
   vec3 col = mix(uDark, fg, on * m * gap);
   gl_FragColor = vec4(col, 1.0);
@@ -1050,7 +1050,7 @@ void main(){
   if (gm > uEdge && l > 0.12) {
     float a = mod(atan(gy, gx), 3.14159265);
     float sector = floor(mod(a / 0.78539816 + 0.5, 4.0));
-    // gradient horizontal -> trait vertical, etc.
+    // horizontal gradient -> vertical stroke, etc.
     if (sector < 0.5) gi = uRamp + 2.0;
     else if (sector < 1.5) gi = uRamp + 3.0;
     else if (sector < 2.5) gi = uRamp + 0.0;
@@ -1066,7 +1066,7 @@ void main(){
 }
 `;
 
-  /* --------------------------------------------------------- pipeline WebGL */
+  /* --------------------------------------------------------- WebGL pipeline */
   function makeDataTex(THREE, data, w, h, opts = {}) {
     const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
     tex.magFilter = opts.filter || THREE.NearestFilter;
@@ -1230,7 +1230,7 @@ void main(){
       this.pass(m, this.rt.tilt);
       return this.rt.tilt.texture;
     }
-    // Sortie finale selon le mode. `params` contient les tailles propres au mode.
+    // Final output for the mode. `params` holds the mode's own sizes.
     output(mode, srcTex, params) {
       const M = this.mats;
       this.shared.uLod.value = params.lod || 0;
@@ -1255,7 +1255,7 @@ void main(){
         this.pass(M.ascii, null);
       }
     }
-    // Image gradée (sRGB) lue par le CPU pour la diffusion d'erreur.
+    // Graded image (sRGB) read back by the CPU for error diffusion.
     readGraded(srcTex, w, h, out) {
       this.shared.uLod.value = 0;
       this.mats.grade.uniforms.tSrc.value = srcTex;
@@ -1279,8 +1279,8 @@ void main(){
     }
   }
 
-  /* ------------------------------------------------- géométrie de l'affichage */
-  // Calcule, pour un mode, la taille de la source (scène ou trame) et celle de la sortie.
+  /* --------------------------------------------------------- display geometry */
+  // For a mode, works out the size of the source (scene or dither grid) and of the output.
   function layoutFor(mode, cssW, cssH, dpr, o) {
     const maxPx = o.maxPixels || 2400000;
     let d = Math.min(dpr, o.maxDpr || 2);
@@ -1311,7 +1311,7 @@ void main(){
     return { srcW: Math.max(1, Math.floor(outW / cellW)), srcH: Math.max(1, Math.floor(outH / cellH)), outW, outH, cssW, cssH, cellW, cellH, scale };
   }
 
-  /* ---------------------------------------------------------- horloge seekable */
+  /* ----------------------------------------------------------- seekable clock */
   class Clock {
     constructor(period, speed = 1) { this.period = period > 0 ? period : 0; this.speed = speed; this.t = 0; this.last = null; this.playing = true; }
     tick(nowMs) {
@@ -1325,7 +1325,7 @@ void main(){
     seek(t) { this.t = this.period > 0 ? ((t % this.period) + this.period) % this.period : Math.max(0, t); this.last = null; }
   }
 
-  /* ------------------------------------------------------------- interface */
+  /* ---------------------------------------------------------------------- UI */
   const UI_CSS = `
 .dk-root{position:relative;overflow:hidden;background:var(--dk-bg,#05060b)}
 .dk-root.dk-full{position:fixed;inset:0}
@@ -1450,8 +1450,8 @@ void main(){
         this.pointer.active = true;
         if (down != null) this.pointer.down = down;
       };
-      // Fond de page (backdrop) ou pointer: 'window' : le contenu posé par-dessus garde ses clics,
-      // le fond suit quand même le pointeur sur toute la fenêtre.
+      // Page background (backdrop) or pointer: 'window': the content on top keeps its clicks,
+      // and the background still follows the pointer across the whole window.
       if (s.backdrop || s.pointer === 'window') {
         window.addEventListener('pointermove', (e) => updatePointer(e), { passive: true });
         window.addEventListener('pointerdown', (e) => { updatePointer(e, true); this.pointer.clicks++; }, { passive: true });
@@ -1466,7 +1466,7 @@ void main(){
       if (this.uiEnabled) this._ui();
       window.addEventListener('keydown', (e) => this._key(e));
       document.addEventListener('visibilitychange', () => { this.clock.last = null; });
-      // Défilement de la page : k.scroll.y (px) et k.scroll.p (0 en haut, 1 en bas).
+      // Page scroll: k.scroll.y (px) and k.scroll.p (0 at the top, 1 at the bottom).
       const onScroll = () => {
         const de = document.documentElement || {}, max = Math.max(1, ((de.scrollHeight || 0) - (window.innerHeight || 0)) || 1);
         this.scroll.y = Number.isFinite(window.scrollY) ? window.scrollY : 0;
@@ -1494,22 +1494,22 @@ void main(){
       const bar = document.createElement('div');
       bar.className = 'dk-ui';
       bar.setAttribute('role', 'toolbar');
-      bar.setAttribute('aria-label', 'Rendu');
+      bar.setAttribute('aria-label', 'Render mode');
       this.modeButtons = MODES.map((m, i) => {
-        const b = pixelButton(MODE_LABELS[m], () => this.setMode(m), 'Rendu ' + MODE_LABELS[m] + ' (touche ' + (i + 1) + ')');
+        const b = pixelButton(MODE_LABELS[m], () => this.setMode(m), MODE_LABELS[m] + ' render (key ' + (i + 1) + ')');
         bar.appendChild(b);
         return b;
       });
       const sep = document.createElement('span'); sep.className = 'dk-sep'; bar.appendChild(sep);
-      this.algoButton = pixelButton('ALGO', () => this.cycleAlgo(), 'Algorithme de tramage (touche A)');
-      this.palButton = pixelButton('PAL', () => this.cyclePalette(), 'Palette (touche P)');
-      this.pauseButton = pixelButton('❚❚', () => (this.playing() ? this.pause() : this.play()), 'Pause / lecture (espace)');
+      this.algoButton = pixelButton('ALGO', () => this.cycleAlgo(), 'Dither algorithm (key A)');
+      this.palButton = pixelButton('PAL', () => this.cyclePalette(), 'Palette (key P)');
+      this.pauseButton = pixelButton('❚❚', () => (this.playing() ? this.pause() : this.play()), 'Pause / play (space)');
       bar.appendChild(this.algoButton); bar.appendChild(this.palButton); bar.appendChild(this.pauseButton);
       this.root.appendChild(bar);
       this.bar = bar;
       const play = document.createElement('div');
       play.className = 'dk-play';
-      play.appendChild(pixelButton('▶ ANIMER', () => this.play(), 'Lancer l\'animation (mouvement réduit actif)'));
+      play.appendChild(pixelButton('▶ PLAY', () => this.play(), 'Play the animation (reduced motion is on)'));
       play.style.display = 'none';
       this.root.appendChild(play);
       this.playBox = play;
@@ -1554,7 +1554,7 @@ void main(){
       console.error('[dither] ' + (err && err.stack ? err.stack : err));
       const box = document.createElement('div');
       box.className = 'dk-err';
-      box.appendChild(font.canvas('ERREUR : ' + String(err && err.message ? err.message : err).toUpperCase().slice(0, 60), { scale: 2, color: '#ffe066', shadow: '#000000', pad: 3 }));
+      box.appendChild(font.canvas('ERROR: ' + String(err && err.message ? err.message : err).toUpperCase().slice(0, 60), { scale: 2, color: '#ffe066', shadow: '#000000', pad: 3 }));
       this.root.appendChild(box);
       if (root.__DK) root.__DK.error = String(err && err.message ? err.message : err);
     }
@@ -1631,7 +1631,7 @@ void main(){
     }
   }
 
-  /* ----------------------------------------------------- caméra de diorama */
+  /* ---------------------------------------------------------- diorama camera */
   function cameraSpec(c = {}) {
     return {
       type: c.type || (c.ortho ? 'ortho' : 'persp'),
@@ -1660,7 +1660,7 @@ void main(){
     }
     camera.updateProjectionMatrix();
   }
-  // Monde 3D commun au navigateur et au mode sans tête (tests Node).
+  // 3D world shared by the browser and headless mode (Node tests).
   function buildWorld(THREE, spec, aspect) {
     const scene = new THREE.Scene();
     const cs = cameraSpec(spec.camera);
@@ -1730,13 +1730,13 @@ void main(){
     constructor(spec) {
       super(spec, 'diorama');
       const THREE = root.THREE;
-      if (!THREE) throw new Error('THREE introuvable : charge vendor/three.min.js avant dither.js');
+      if (!THREE) throw new Error('THREE not found: load vendor/three.min.js before dither.js');
       this.THREE = THREE;
       this.tiltCfg = spec.tilt === false ? null : Object.assign({ focus: 0.5, band: 0.14, falloff: 0.24, blur: 9 }, spec.tilt || {});
       try {
         this.pipe = new Pipeline(THREE, this.cvgl, { shadows: spec.shadows !== false, penalty: spec.penalty, softClip: true });
       } catch (err) {
-        this.fail(new Error('WebGL indisponible : ' + (err && err.message ? err.message : err)));
+        this.fail(new Error('WebGL unavailable: ' + (err && err.message ? err.message : err)));
         return;
       }
       this.pipe.setPalette(this.pal);
@@ -1775,7 +1775,7 @@ void main(){
         this.gradedBuf = pipe.readGraded(tex, L.srcW, L.srcH, this.gradedBuf);
         const n = L.srcW * L.srcH, G = this.gradedBuf;
         if (!this.cpuSrc || this.cpuSrc.length !== n * 3) this.cpuSrc = new Float32Array(n * 3);
-        // readRenderTargetPixels lit de bas en haut : on retourne les lignes pendant la conversion.
+        // readRenderTargetPixels reads bottom to top: rows are flipped during the conversion.
         for (let y = 0; y < L.srcH; y++) {
           const from = (L.srcH - 1 - y) * L.srcW, to = y * L.srcW;
           for (let x = 0; x < L.srcW; x++) {
@@ -1803,7 +1803,7 @@ void main(){
     }
   }
 
-  /* --------------------------------------------------------- scène 2D (CPU) */
+  /* ---------------------------------------------------------- 2D scene (CPU) */
   class PixelsApp extends App {
     constructor(spec) {
       super(Object.assign({ pixelSize: 3 }, spec), 'pixels');
@@ -1826,7 +1826,7 @@ void main(){
         this.pipe.setGrade(this.spec.grade);
       } catch (err) {
         this.pipeFailed = true;
-        console.error('[dither] WebGL indisponible, rendu CPU seul : ' + (err && err.message ? err.message : err));
+        console.error('[dither] WebGL unavailable, CPU rendering only: ' + (err && err.message ? err.message : err));
       }
       return this.pipe;
     }
@@ -1872,7 +1872,7 @@ void main(){
       for (let i = 0; i < n; i++) {
         S[i * 4] = clamp(B[i * 3]) * 255; S[i * 4 + 1] = clamp(B[i * 3 + 1]) * 255; S[i * 4 + 2] = clamp(B[i * 3 + 2]) * 255; S[i * 4 + 3] = 255;
       }
-      // les textures de données sont lues ligne 0 = bas : on retourne via flipY côté UV en inversant les lignes
+      // data textures are read with row 0 at the bottom: rows are flipped (flipY on the UV side)
       flipRowsInPlace(S, g.w, g.h);
       this.srcTex.needsUpdate = true;
       const lod = Math.max(0, Math.log2(Math.max(g.w / L.srcW, g.h / L.srcH)));
@@ -1917,11 +1917,11 @@ void main(){
       pointer: { x: 0.5, y: 0.5, active: false, down: false, clicks: 0 }, scroll: { y: 0, p: 0 }, state: {}, t: 0, phase: 0,
     };
   }
-  /** Intensité d'un fond : 1 = image telle quelle, 0 = tout fondu dans la couleur la plus sombre. */
+  /** Background intensity: 1 = image as is, 0 = everything faded into the darkest colour. */
   function intensityOf(v) { return v == null || !Number.isFinite(+v) ? 1 : clamp(+v); }
   /**
-   * Rapproche toute l'image de la couleur la plus sombre de la palette (contraste d'un fond réglable).
-   * Appliqué avant la trame : le fondu reste dans la palette.
+   * Pulls the whole image towards the palette's darkest colour (adjustable background contrast).
+   * Applied before dithering, so the fade stays within the palette.
    */
   function fadeBuffer(buf, P, amount) {
     const a = intensityOf(amount);
@@ -1933,10 +1933,10 @@ void main(){
     return buf;
   }
 
-  /* --------------------------------------------------------------- entrée */
+  /* ------------------------------------------------------------- entry point */
   /**
-   * Remplace le texte d'éléments HTML par la police pixel du moteur (titres, boutons).
-   * Le texte reste lisible par les lecteurs d'écran. Attributs : data-scale, data-color, data-shadow.
+   * Replaces the text of HTML elements with the engine's pixel font (titles, buttons).
+   * The text stays readable by screen readers. Attributes: data-scale, data-color, data-shadow.
    * @param {string|Element|Element[]} target
    * @param {{scale?:number,color?:string,shadow?:string}} [opts]
    */
@@ -1968,7 +1968,7 @@ void main(){
     else fn();
   }
   function launch(Kind, spec) {
-    if (!spec || typeof spec !== 'object') throw new Error('Spécification de scène manquante');
+    if (!spec || typeof spec !== 'object') throw new Error('Missing scene spec');
     if (HEADLESS) { registry.push({ kind: Kind === DioramaApp ? 'diorama' : 'pixels', spec }); return null; }
     let app = null;
     whenReady(() => {
@@ -1981,13 +1981,13 @@ void main(){
     return { get app() { return app; } };
   }
 
-  // Mode sans tête : construit et anime une scène hors navigateur (tests, aperçus).
+  // Headless mode: builds and animates a scene outside the browser (tests, previews).
   const headless = {
     registry,
     reset() { registry.length = 0; },
     world(spec, aspect = 16 / 9) {
       const THREE = root.THREE;
-      if (!THREE) throw new Error('THREE introuvable en mode sans tête');
+      if (!THREE) throw new Error('THREE not found in headless mode');
       const w = buildWorld(THREE, spec, aspect);
       if (typeof spec.build === 'function') spec.build(w.k);
       return {

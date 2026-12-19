@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Combat au tour par tour — scène 2D tramée</title>
+<title>Turn-based battle — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Combat de JRPG 16 bits, création originale : Kael le chevalier, Nova la mage et Sen la
-// soigneuse affrontent une salamandre de braise sur un plateau en ruines, au crépuscule.
-// Jauges ATB qui se remplissent, menus au gant, sort GIVRE (cristaux puis éclats), souffle
-// ardent, soin, régénération du monstre qui remet tout en place pour la boucle de 16 s.
+// A 16-bit JRPG battle, an original design: Kael the knight, Nova the mage and Sen the
+// healer face an ember salamander on a ruined plateau at dusk.
+// ATB gauges filling up, gauntlet-cursor menus, the FROST spell (crystals, then shards), fire
+// breath, a heal, and the monster's regeneration that puts everything back for the 16 s loop.
 const W = 320, H = 180, P = 16, HORIZON = 62, UI = 128;
 const SPRITES = {
   KAEL: ['....rr......', '...rrRr.....', '..kkkkkkk...', '.k66666655k.', 'k666666655k.', 'k1k11k6655k.', 'k66666655k..', '.kk665555k..',
@@ -23,29 +23,29 @@ const SPRITES = {
     'gkkwwwwwwkk.', 'gkwwwwwwwwwk', 'gkw6wwgww6wk', 'gkwwwwgwwwk.', 'gkw6wwgww6k.', 'gkwwwwgwwwwk', 'g.kwwwgwwwk.', '..kw6wgw6wk.', '..kkkkkkkkk.'],
 };
 const HAND = ['.kkkkk.......', 'kwwwwwkkkkkk.', 'kwwwwwwwwwwwk', 'kwwwwwwkkkkk.', 'kwwwwwwwk....', 'kawwwwwk.....', 'kawwwwwwk....', '.kaaaaakk....', '..kkkkk......'];
-// Équipe en colonne, en léger biais ; pos = coin haut gauche du sprite (12 × 18).
+// Party in a column, slightly slanted; pos = top-left corner of the sprite (12 × 18).
 const PARTY = [
   { name: 'KAEL', pos: [250, 64], hp: 412, act: 0.5, o: 0.1 },
   { name: 'NOVA', pos: [262, 83], hp: 268, act: 4.5, o: 0.45 },
   { name: 'SEN', pos: [274, 102], hp: 301, act: 10.6, o: 0.8 },
 ];
-const MON = [76, 108], MOON = [222, 22];   // pieds de la salamandre, lune
+const MON = [76, 108], MOON = [222, 22];   // salamander's feet, moon
 const RUINS = [[132, 30], [146, 24], [160, 32], [174, 14], [188, 27]];
 const SPIKES = [[-44, 26, 0], [-28, 40, 0.08], [-10, 48, 0.16], [8, 44, 0.06], [26, 50, 0.12], [42, 34, 0.2], [-36, 22, 0.24]];
-const CMDS = ['ATTAQUE', 'MAGIE', 'OBJET', 'DÉFENSE'], SPELLS = [['GIVRE', 12], ['FOUDRE', 14], ['SOIN', 8]];
-// Saisie : Kael de 15,2 s à 0,5 s (à cheval sur le raccord), Nova puis Sen. cur = gant dans le menu,
-// sub = gant dans les sorts, pick/spell = choix validé (en or), target = cible désignée.
+const CMDS = ['ATTACK', 'MAGIC', 'ITEM', 'DEFEND'], SPELLS = [['FROST', 12], ['THUNDER', 14], ['HEAL', 8]];
+// Input: Kael from 15.2 s to 0.5 s (across the seam), then Nova, then Sen. cur = gauntlet in the menu,
+// sub = gauntlet in the spells, pick/spell = confirmed choice (in gold), target = chosen target.
 const INPUT = [
   [15.2, 15.7, { who: 0, cur: 0 }], [15.7, 16, { who: 0, pick: 0, target: 'mon' }], [0, 0.5, { who: 0, pick: 0, target: 'mon' }],
   [2.8, 3.25, { who: 1, cur: 0 }], [3.25, 3.6, { who: 1, cur: 1 }], [3.6, 4.05, { who: 1, pick: 1, sub: 0 }],
   [4.05, 4.5, { who: 1, pick: 1, spell: 0, target: 'mon' }],
   [9.8, 10.05, { who: 2, cur: 1 }], [10.05, 10.35, { who: 2, pick: 1, sub: 2 }], [10.35, 10.6, { who: 2, pick: 1, spell: 2, target: 'kael' }],
 ];
-const BANNERS = [[4.6, 6.0, 'GIVRE'], [7.6, 9.0, 'SOUFFLE ARDENT'], [10.6, 11.8, 'SOIN'], [12.8, 14.0, 'RÉGÉNÉRATION']];
+const BANNERS = [[4.6, 6.0, 'FROST'], [7.6, 9.0, 'FIRE BREATH'], [10.6, 11.8, 'HEAL'], [12.8, 14.0, 'REGENERATE']];
 const POPS = [[1.3, '486', 'w', 0], [6.2, '1284', 'w', 0], [8.9, '312', 'w', 1], [11.2, '+312', 'm', 1], [13.2, '+1770', 'm', 0]];
 
 Dither.pixels({
-  title: 'Combat au tour par tour',
+  title: 'Turn-based battle',
   palette: 'ff',
   period: P,
   still: 5.75,
@@ -70,7 +70,7 @@ Dither.pixels({
     const drain = (t0, d = 0.4) => E.inOutSine(cl((t - t0) / d));
     const win = (a, b) => (t >= a && t < b ? (t - a) / (b - a) : -1);
     const inp = INPUT.find(([a, b]) => t >= a && t < b);
-    // États du combat : tous fonctions de t, et l'état à t = P égale l'état à t = 0.
+    // Battle states: all functions of t, and the state at t = P equals the state at t = 0.
     const st = {
       hpMon: 8000 - 486 * drain(1.3) - 1284 * drain(6.2) + 1770 * drain(13.0, 1.5),
       hpKael: 412 - 312 * drain(8.9) + 312 * drain(11.2, 0.7),
@@ -88,13 +88,13 @@ Dither.pixels({
     drawBanners(c);
     drawWindows(c, st, active);
     if (st.input) drawInput(c, st.input);
-    // Éclair blanc à l'éclatement du givre.
+    // White flash when the frost shatters.
     if (t >= 6.2 && t < 6.32) g.rect(0, 0, W, H, c.C.w, 0.55 * (1 - (t - 6.2) / 0.12));
   },
 });
 
-// ---------- décor ----------
-// Décor fixe, peint une fois : ciel de crépuscule, lune, montagnes, colonnade en ruine, dallage.
+// ---------- scenery ----------
+// Fixed scenery, painted once: dusk sky, moon, mountains, ruined colonnade, paving.
 function backdrop(C) {
   const bg = new Dither.Raster(W, H);
   bg.vgrad([[0, C.k], [0.25, C.n1], [0.5, C.n2], [0.74, C.R], [0.92, C.r]], 0, HORIZON);
@@ -118,7 +118,7 @@ function ridge(bg, base, amp, f, seed, col) {
     if (y < HORIZON) bg.rect(x, y, 1, HORIZON - y, col);
   }
 }
-// Étoiles qui scintillent, nuages qui filent devant la lune (un tour de piste par boucle).
+// Twinkling stars, clouds racing in front of the moon (one lap per loop).
 function drawSky(c) {
   const { g, s, C, ph, TAU } = c;
   g.buf.set(s.bg);
@@ -132,8 +132,8 @@ function drawSky(c) {
   }
 }
 
-// ---------- salamandre de braise ----------
-// Rend la position de la gueule (départ du souffle).
+// ---------- ember salamander ----------
+// Returns the position of the jaws (where the breath starts).
 function drawMonster(c, st) {
   const { g, C, t, ph, L, TAU, E, cl } = c;
   const hit = (t0) => t >= t0 && t < t0 + 0.4 && Math.floor((t - t0) * 20) % 2 === 0;
@@ -147,7 +147,7 @@ function drawMonster(c, st) {
   };
   const shake = (t >= 1.3 && t < 1.7) || (t >= 6.2 && t < 6.7) ? Math.round(2 * Math.sin(TAU * t * 14)) : 0;
   const x = MON[0] + shake, y = MON[1];
-  // Touché : silhouette blanche ; gelé : tout vire au bleu glacier.
+  // Hit: white silhouette; frozen: everything turns glacier blue.
   const pick = (col) => (f.flash ? C.w : f.frozen > 0.5 && col !== C.k ? (col === C.c || col === C.g ? C.w : C.b6) : col);
   g.ellipse(x - 4, y, 46, 5, C.k, 0.6);
   g.glow(x, y - 8, 56, C.o, 0.22 + 0.25 * f.flare);
@@ -161,7 +161,7 @@ function drawMonster(c, st) {
   for (let i = 0; i < 5; i++) g.rect(x - 24 + i * 9, by - 2, 3, 2, pick(C.d));
   for (let i = 0; i < 6; i++) flame(g, C, x - 28 + i * 9, by - 13 - Math.abs(i - 2.5), 5 + (i % 3) + 3 * f.flare + 1.5 * Math.sin(TAU * ph * 12 + i * 1.7), t, i, pick);
   const mouth = monsterHead(c, x, by, f, pick);
-  // Braises qui montent de la crête.
+  // Embers rising from the crest.
   for (let i = 0; i < 12; i++) {
     const u = c.fract(ph * 3 + i / 12);
     if (u > 0.85) continue;
@@ -170,7 +170,7 @@ function drawMonster(c, st) {
   if (f.frozen > 0) g.ellipse(x - 6, by, 32, 18, C.b6, 0.25 * f.frozen);
   return mouth;
 }
-// Queue en anneaux qui ondule, flamme au bout.
+// Ringed tail that sways, a flame at the tip.
 function monsterTail(c, x, y, f, pick) {
   const { g, C, t, ph, TAU } = c;
   const at = (i) => {
@@ -184,7 +184,7 @@ function monsterTail(c, x, y, f, pick) {
   const [tx0, ty0] = at(9);
   flame(g, C, tx0, ty0 - 2, 5 + 2 * f.flare, t, 0, pick);
 }
-// Cou, gueule qui s'ouvre, tête, cornes et œil fendu. Rend la position de la gueule.
+// Neck, opening jaws, head, horns and slit eye. Returns the position of the jaws.
 function monsterHead(c, x, by, f, pick) {
   const { g, C } = c;
   const hx = x + 26 - Math.round(4 * f.lift), hy = Math.round(by - 12 - 8 * f.lift), jaw = Math.round(6 * f.jaw);
@@ -202,7 +202,7 @@ function monsterHead(c, x, by, f, pick) {
   if (f.jaw > 0.4) g.glow(hx + 20, hy + 5, 6 + 6 * f.jaw, C.g, 0.8);
   return [hx + 21, hy + 5 + jaw / 2];
 }
-// Flamme pixel : trois couches qui vacillent (3 Hz, 48 battements par boucle).
+// Pixel flame: three flickering layers (3 Hz, 48 beats per loop).
 function flame(g, C, x, y, h, t, seed, pick) {
   const fl = 0.5 + 0.5 * Math.sin(6 * Math.PI * t + seed * 2.3), hh = h * (0.85 + 0.3 * fl);
   g.tri(x - 3, y, x + 3, y, x + Math.round(fl * 2 - 1), y - hh, pick(C.r));
@@ -210,8 +210,8 @@ function flame(g, C, x, y, h, t, seed, pick) {
   g.tri(x - 1, y, x + 1, y, x, y - hh * 0.4, pick(C.c));
 }
 
-// ---------- héros ----------
-// Respiration, ruée de Kael (avec images rémanentes), pas en avant pour lancer un sort, recul quand on est touché.
+// ---------- heroes ----------
+// Breathing, Kael's charge (with afterimages), a step forward to cast, a recoil when hit.
 function drawHeroes(c, st) {
   const { g, s, C, t, L, E, cl } = c;
   const step = (a, b) => E.outCubic(cl((t - a) / 0.3)) - E.inCubic(cl((t - b) / 0.4));
@@ -232,7 +232,7 @@ function drawHeroes(c, st) {
   });
 }
 
-// ---------- effets ----------
+// ---------- effects ----------
 function drawEffects(c, st, mouth) {
   const { g, C, t, TAU } = c;
   if (t >= 1.0 && t < 1.4) slash(g, C, MON[0] + 36, MON[1] - 34, (t - 1.0) / 0.4);
@@ -246,13 +246,13 @@ function drawEffects(c, st, mouth) {
   if (st.cast >= 0) iceSpell(c);
   if (t >= 8.15 && t < 9.4) fireBreath(c, mouth);
   if (st.heal >= 0) healSpell(c);
-  // Régénération : anneaux d'or et de rose qui s'élargissent autour du monstre.
+  // Regeneration: gold and pink rings widening around the monster.
   for (let j = 0; j < 4; j++) {
     const u = (t - (12.9 + j * 0.3)) / 0.9;
     if (u >= 0 && u < 1) g.ring(MON[0], MON[1] - 26, 8 + u * 44, 1, u < 0.5 ? C.g : C.r);
   }
 }
-// Taillade : croissant blanc qui s'abat sur la tête du monstre, de haut en bas.
+// Slash: a white crescent coming down on the monster's head, top to bottom.
 function slash(g, C, cx, cy, u) {
   const n = 40, head = Math.min(1, u * 1.8), tail = Math.max(0, u * 1.8 - 0.8);
   for (let i = 0; i <= n; i++) {
@@ -263,7 +263,7 @@ function slash(g, C, cx, cy, u) {
     g.rect(x - (w >> 1), y - (w >> 1), w, w, C.w).px(x + 1, y + w, C.b6);
   }
 }
-// Cercle magique au sol (sorts).
+// Magic circle on the ground (spells).
 function magicCircle(c, x, y, o, colA, colB) {
   const { g, t, TAU } = c;
   for (let i = 0; i < 24; i++) {
@@ -275,7 +275,7 @@ function magicCircle(c, x, y, o, colA, colB) {
     g.px(x - 8 + ((i * 5) % 18), y - u * 22 * o, u < 0.5 ? colB : colA);
   }
 }
-// GIVRE : cercle sous Nova, orbe de glace, cristaux autour du monstre, puis éclats.
+// FROST: circle under Nova, ice orb, crystals around the monster, then shards.
 function iceSpell(c) {
   const { g, s, C, t } = c;
   const nx = PARTY[1].pos[0] - 4, ny = PARTY[1].pos[1] + 19;
@@ -306,7 +306,7 @@ function iceSpell(c) {
     }
   }
 }
-// SOUFFLE ARDENT : jet de feu de la gueule jusqu'à Kael.
+// FIRE BREATH: jet of fire from the jaws to Kael.
 function fireBreath(c, mouth) {
   const { g, C, t, TAU } = c;
   const [mx, my] = mouth, kx = PARTY[0].pos[0] + 4, ky = PARTY[0].pos[1] + 10;
@@ -324,7 +324,7 @@ function fireBreath(c, mouth) {
   }
   if (t > 8.6) g.glow(kx + 4, ky, 18, C.g, 0.6 * on);
 }
-// SOIN : cercle menthe sous Sen, pluie d'étincelles sur Kael.
+// HEAL: mint circle under Sen, a shower of sparks on Kael.
 function healSpell(c) {
   const { g, C, t, TAU } = c;
   if (t < 11.9) magicCircle(c, PARTY[2].pos[0] - 4, PARTY[2].pos[1] + 19, Math.min(1, (t - 10.65) / 0.3), C.m, C.c);
@@ -341,7 +341,7 @@ function healSpell(c) {
 // ---------- interface ----------
 const tx = (g, C, str, x, y, col, align) => g.text(str, x, y, col, { shadow: C.k, align });
 const atb = (t, act) => Math.min(1, Math.max(0, ((((t - act) % P) + P) % P - 0.6) / 11.4));
-// Cadre de fenêtre bleu à liseré blanc, fond en dégradé.
+// Blue window frame with a white edge, gradient background.
 function frame(g, C, x, y, w, h) {
   x = Math.round(x); w = Math.round(w);
   g.rect(x + 1, y, w - 2, h, C.k).rect(x, y + 1, w, h - 2, C.k);
@@ -349,7 +349,7 @@ function frame(g, C, x, y, w, h) {
   g.rect(x + 2, y + 2, w - 4, h - 4, C.b6);
   g.vgrad([[0, C.b4], [1, C.n2]], y + 3, y + h - 3, x + 3, x + w - 3);
 }
-// Chiffres de dégâts / soin qui rebondissent une fois puis restent un instant.
+// Damage / heal numbers that bounce once, then stay for a moment.
 function drawPops(c) {
   const { g, C, t } = c;
   for (const [t0, str, col, who] of POPS) {
@@ -360,7 +360,7 @@ function drawPops(c) {
     g.text(str, x, y - hop, col === 'm' ? C.m : C.w, { outline: C.k, align: 'center' });
   }
 }
-// Bandeau du nom de l'action, qui s'ouvre et se referme.
+// Banner with the action's name, opening and closing.
 function drawBanners(c) {
   const { g, C, t } = c;
   for (const [a, b, label] of BANNERS) {
@@ -371,12 +371,12 @@ function drawBanners(c) {
     if (w >= label.length * 6 + 6) tx(g, C, label, 160, 11, C.w, 'center');
   }
 }
-// Fenêtres du bas : ennemi (jauge de vie), équipe (PV, jauges ATB qui clignotent une fois pleines).
+// Bottom windows: enemy (health gauge), party (HP, ATB gauges that blink once full).
 function drawWindows(c, st, active) {
   const { g, C, t, L } = c;
   frame(g, C, 4, UI, 98, 48);
-  tx(g, C, 'SALAMANDRE', 12, 136, C.w);
-  tx(g, C, 'NV 34', 12, 148, C.b6);
+  tx(g, C, 'SALAMANDER', 12, 136, C.w);
+  tx(g, C, 'LV 34', 12, 148, C.b6);
   g.rect(12, 162, 82, 4, C.k).rect(13, 163, Math.round((80 * st.hpMon) / 8000), 2, C.m);
   frame(g, C, 106, UI, 210, 48);
   PARTY.forEach((m, i) => {
@@ -387,7 +387,7 @@ function drawWindows(c, st, active) {
     g.rect(236, y + 1, 72, 5, C.k).rect(237, y + 2, Math.round(70 * a), 3, a >= 1 ? (L.saw(t, 32, 0.25) < 0.5 ? C.g : C.c) : C.b5);
   });
 }
-// Menus au gant : commandes, liste des sorts, gant qui désigne la cible, flèche sur le héros actif.
+// Gauntlet menus: commands, spell list, gauntlet pointing at the target, arrow over the active hero.
 function drawInput(c, inp) {
   const { g, s, C, t, L } = c, bob = Math.round(L.wave(t, 24));
   frame(g, C, 140, 60, 68, 56);

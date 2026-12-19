@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vagues sur la plage — scène 2D tramée</title>
+<title>Waves on the beach — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Crique des Cyclades en été : deux vagues par boucle (une grande, une petite) naissent à l'horizon,
-// grossissent, déferlent, montent sur le sable en dentelle d'écume puis se retirent en laissant
-// un sable mouillé qui brille. Un crabe fuit l'eau, des mouettes tournent, un voilier tire des bords.
+// A Cycladic cove in summer: two waves per loop (a big one, a small one) rise on the horizon,
+// swell, break, run up the sand in a lace of foam and draw back, leaving
+// wet sand that shines. A crab runs from the water, gulls circle, a sailing boat tacks.
 const W = 320, H = 180, P = 12, TAU = Math.PI * 2, YB = 101;
 const C = {
   m0: '#0b1026', m1: '#1c2a4a', m2: '#234f7a', m3: '#2f7fa6', m4: '#4fb3c8', m5: '#a8e0e0', m6: '#f4efe1', m7: '#d9c6a0',
@@ -38,14 +38,14 @@ function paintBack(r, k) {
     r.ellipse(cx, cy, w, 4, C.m6).ellipse(cx - w * 0.3, cy - 3, w * 0.45, 4, C.m6).ellipse(cx + w * 0.25, cy - 2, w * 0.35, 3.5, C.m6).hline(cx - w * 0.7, cx + w * 0.7, cy + 3, C.m5);
   }
   r.vgrad([[0, C.m2], [0.55, C.m3], [1, C.m4]], 40, YB);
-  // promontoire, village blanc et chapelle au dôme bleu ; îlot au loin
+  // headland, white village and chapel with a blue dome; islet in the distance
   r.poly([0, 24, 18, 19, 40, 20, 62, 27, 84, 35, 98, 41, 0, 41], C.m12);
   for (let y = 19; y < 41; y++) for (let x = 0; x < 98; x++) if (on(x, y, (x - 30) / 70) && r.get(x, y)[2] < 0.3) r.px(x, y, C.m11);
   r.poly([60, 41, 72, 35, 90, 38, 98, 41], C.m9).hline(62, 96, 40, C.m8);
   for (const [x, y] of [[14, 22], [22, 24], [44, 23], [52, 26], [60, 29], [27, 27]]) r.rect(x, y, 5, 4, C.m6).rect(x + 3, y, 2, 4, C.m7).px(x + 1, y + 2, C.m3);
   r.rect(32, 16, 7, 6, C.m6).ellipse(35.5, 16, 3.5, 3, C.m3).px(35, 11, C.m6).px(35, 12, C.m6);
   r.poly([262, 41, 270, 35, 281, 33, 292, 36, 300, 41], C.m9).hline(270, 290, 35, C.m8);
-  // plage : sable mouillé jusqu'à la laisse de mer, sable sec piqueté
+  // beach: wet sand up to the tide line, speckled dry sand
   for (let x = 0; x < W; x++) {
     const ys = Math.round(shoreY(x)), yr = reachY(x);
     r.rect(x, YB, 1, ys - YB, C.m4);
@@ -59,11 +59,11 @@ function paintBack(r, k) {
   for (let i = 0; i < 14; i++) { const x = 30 + i * 9 + (i & 1) * 3, y = 178 - i * 3.2; r.px(x, y, C.m8).px(x + 1, y, C.m8); }
   for (let i = 0; i < 9; i++) r.px(20 + R() * 230, 142 + R() * 34, R() < 0.5 ? C.m6 : C.m15);
   r.px(112, 158, C.m15).rect(111, 159, 3, 1, C.m15).px(112, 160, C.m15).px(110, 161, C.m15).px(114, 161, C.m15);
-  // parasol rayé et son ombre, coupé par le bord
+  // striped parasol and its shadow, cut off by the edge
   for (let y = 162; y < 178; y++) for (let x = 248; x < W; x++) if (((x - 290) / 38) ** 2 + ((y - 170) / 7) ** 2 < 1 && on(x, y, 0.55)) r.px(x, y, C.m8);
 }
 
-/** Parasol rayé au premier plan, festons qui battent au vent. */
+/** Striped parasol in the foreground, scalloped edge flapping in the wind. */
 function umbrella(g, t, k) {
   const sh = Math.floor(k.L.saw(t, 6) * 4);
   g.rect(299, 124, 2, 56, C.m10);
@@ -76,7 +76,7 @@ function umbrella(g, t, k) {
   g.rect(299, 117, 2, 3, C.m10);
 }
 
-/** Une vague d'âge a (en cycles, 0..2) : approche, déferlement, jet de rive, retrait. */
+/** A wave of age a (in cycles, 0..2): approach, break, swash, backwash. */
 function wave(g, k, s, a, A, j) {
   if (a < 1.2) {
     const v = a / 1.2, yc = 42 + (YB - 42) * v ** 1.4, amp = 0.4 + 1.6 * v, th = Math.round(v * v * 3);
@@ -89,7 +89,7 @@ function wave(g, k, s, a, A, j) {
     }
     return;
   }
-  if (a < 1.4) {   // lèvre qui plonge et embruns
+  if (a < 1.4) {   // plunging lip and spray
     const b = (a - 1.2) / 0.2;
     for (let x = 0; x < W; x++) if (on(x, YB, 1 - b)) g.px(x, YB - 1 + Math.round(Math.sin(x * 0.4) * 0.6), C.m6);
     for (const p of s.spray) if (b < 0.8 + p.d * 0.2) g.px(p.x, YB - 2 - p.h * A * (4 * b - 4 * b * b), C.m6);
@@ -110,7 +110,7 @@ function wave(g, k, s, a, A, j) {
 }
 
 Dither.pixels({
-  title: 'Vagues sur la plage',
+  title: 'Waves on the beach',
   palette: 'mediterranean',
   period: P,
   still: 9,
@@ -131,24 +131,24 @@ Dither.pixels({
   draw(g, t, k) {
     const s = k.state, L = k.L, ph = t / P;
     g.buf.set(s.back.buf);
-    // Éclats du soleil sur la mer.
+    // Glints of sun on the sea.
     for (const gl of s.glints) if (Math.sin(TAU * (ph * gl.c + gl.p)) > 0.7) g.hline(gl.x, gl.x + (gl.y > 75 ? 2 : 1), gl.y, C.m6);
-    // Voilier qui tire des bords à l'horizon.
+    // Sailing boat tacking on the horizon.
     const bx = Math.round(206 + 44 * L.pingpong(t, 1));
     g.sprite(BOAT, bx, 33 + Math.round(0.6 * L.sin(t, 4)), { flipX: ph >= 0.5 });
 
-    // Deux vagues par boucle, la seconde plus petite.
+    // Two waves per loop, the second smaller.
     const ages = [k.fract(ph) * 2, k.fract(ph - 0.5) * 2];
     ages.forEach((a, j) => wave(g, k, s, a, j ? 0.72 : 1, j));
 
-    // Crabe : flâne de côté, lève les pinces et fuit quand l'eau arrive, revient quand elle se retire.
+    // Crab: ambles sideways, raises its claws and runs when the water comes, returns when it draws back.
     const flee = (a) => (a < 1.42 || a > 1.98 ? 0 : a < 1.58 ? k.smoothstep(1.42, 1.58, a) : 1 - k.smoothstep(1.58, 1.98, a));
     const e = Math.max(flee(ages[0]), 0.72 * flee(ages[1]));
     const cx = Math.round(166 + 24 * L.sin(t, 1) + 8 * e), cy = Math.round(136 + 11 * e);
     g.sprite(CRAB[e > 0.12 ? 2 : Math.floor((cx + cy) / 2) & 1], cx, cy);
     umbrella(g, t, k);
 
-    // Mouettes : boucles lentes, battements par rafales, plané le reste du temps.
+    // Gulls: slow loops, wingbeats in bursts, gliding the rest of the time.
     [[118, 24, 52, 8, 1, 0], [214, 30, 34, 6, -2, 0.4], [150, 58, 60, 10, 1, 0.7]].forEach(([mx, my, rx, ry, c, o]) => {
       const a = TAU * (ph * c + o), dir = -Math.sin(a) * c;
       const flap = k.fract(ph * 3 + o) < 0.35, f = flap ? [0, 1, 2, 1][Math.floor(k.fract(ph * 48 + o) * 4)] : 1;

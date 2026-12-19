@@ -1,26 +1,26 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gare à vapeur — diorama tramé</title>
+<title>Steam station — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Gare de campagne française, 1870, matin d'automne, humeur affairée : une Crampton entre en gare
-// sous la marquise de fer et de verre, panache de vapeur, voyageurs, chef de gare, horloge, feuilles.
+// A French country station, 1870, an autumn morning, a bustling mood: a Crampton pulls in
+// under the iron and glass canopy, a plume of steam, travellers, stationmaster, clock, leaves.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
 const C = {
   soot: '#120c08', coal: '#2a1d14', umber: '#44301f', wood: '#5f442b', oak: '#7c5b39', ochre: '#9b7449',
   straw: '#b98f5c', sand: '#d4ad78', stone: '#ead0a0', cream: '#f8edd5', iron: '#4c5a5c', steel: '#6f8183',
   zinc: '#9fb0ad', wine: '#7a2e22', brick: '#b0543a', gold: '#e0b04a',
 };
-const RAIL = 0.62;                        // dessus des rails
+const RAIL = 0.62;                        // top of the rails
 const H = (x, z) => 0.5 * (Dither.fbm2(x * 0.05, z * 0.05, 3, 4) - 0.5) * Dither.smoothstep(12, 22, Math.abs(z + 3));
-// Horaire du train (avant de la locomotive) : caché, entre en freinant, s'arrête, repart en accélérant.
+// Train timetable (front of the locomotive): hidden, comes in braking, stops, leaves accelerating.
 const X0 = -96, XS = 5, X1 = 96;
 const shown = (ph) => ph >= 0.03 && ph < 0.95;
 function trainX(ph) {
@@ -30,7 +30,7 @@ function trainX(ph) {
   return XS + (X1 - XS) * ((ph - 0.62) / 0.33) ** 1.7;
 }
 
-// Roue à rayons qui tourne autour de l'axe z.
+// Spoked wheel turning about the z axis.
 function wheel(r, x, z, list) {
   const w = new THREE.Group();
   w.add(K.cyl(r, r, 0.12, C.coal, { center: true, rx: Math.PI / 2, seg: 14 }));
@@ -39,7 +39,7 @@ function wheel(r, x, z, list) {
   list.push({ w, r });
   return w;
 }
-// Crampton : chaudière vert-de-gris cerclée de laiton, grande roue motrice à l'arrière, tender, trois voitures.
+// Crampton: verdigris boiler banded in brass, big driving wheel at the back, tender, three carriages.
 function train() {
   const g = new THREE.Group(), wheels = [];
   const car = (x, len, body, roof) => {
@@ -67,7 +67,7 @@ function train() {
 }
 
 Dither.diorama({
-  title: 'Gare à vapeur',
+  title: 'Steam station',
   palette: 'steam',
   period: P,
   still: 7.6,
@@ -83,17 +83,17 @@ Dither.diorama({
       size: [200, 150], seg: [100, 75], x: -10, z: -5, height: H,
       color(x, y, z) {
         const n = Dither.fbm2(x * 0.12, z * 0.12, 2, 9);
-        if (z > -15.5 && z < -12) return C.sand;                                     // chemin derrière la gare
-        if (z > 4.5 && z < 6.5) return C.sand;                                           // chemin le long de la voie
+        if (z > -15.5 && z < -12) return C.sand;                                     // path behind the station
+        if (z > 4.5 && z < 6.5) return C.sand;                                           // path along the track
         return n > 0.62 ? C.straw : n < 0.38 ? C.oak : C.ochre;
       },
     }));
-    // Voie : ballast, traverses, rails ; quai, bordure claire.
+    // Track: ballast, sleepers, rails; platform, light edging.
     still.add(K.box(220, 0.3, 3.4, C.steel, { center: true, y: 0.1 }));
     for (let x = -110; x < 110; x += 0.95) still.add(K.box(0.4, 0.14, 2.6, C.umber, { x, y: 0.25, cast: false }));
     for (const z of [-0.72, 0.72]) still.add(K.box(220, 0.12, 0.1, C.zinc, { y: RAIL - 0.12, z, cast: false }));
     still.add(K.box(34, 0.9, 4.8, C.sand, { x: -2, z: -3.7 }), K.box(34, 0.06, 0.35, C.cream, { x: -2, y: 0.9, z: -1.45, cast: false }));
-    // Bâtiment voyageurs, fronton à l'horloge, marquise de fer et de verre à lambrequins.
+    // Station building, pediment with the clock, iron and glass canopy with a valance.
     const st = K.house({ x: -2, z: -8.6, w: 14, d: 5.2, h: 5.4, roof: 'hip', roofH: 1.6, wall: C.stone, roofColor: C.iron, windows: 6, doorColor: C.wood, windowColor: C.coal });
     still.add(st);
     still.add(K.box(3, 2.4, 0.8, C.stone, { x: -2, y: 5.4, z: -6.2 }), K.prism(3.4, 1.1, 1, C.iron, { x: -2, y: 7.8, z: -6.2 }));
@@ -109,7 +109,7 @@ Dither.diorama({
     for (let x = -17; x <= 13; x += 2) still.add(K.box(0.1, 0.12, 4.5, C.iron, { center: true, x, y: 5.62, z: -3.95, rx: 0.24, cast: false }));
     still.add(K.fence(K.path([[-60, 3.4], [40, 3.4]], false), { count: 60, h: 0.9, color: C.umber }));
     for (const [x, z] of [[-16, 10], [-11, 12], [9, 11]]) still.add(K.cone(1.3, 1.6, C.straw, { x, y: 0.6, z, seg: 7 }), K.cyl(1.3, 1.3, 0.6, C.ochre, { x, z, seg: 7 }));
-    // Château d'eau, réverbères, bancs, malles, arbres d'automne.
+    // Water tower, street lamps, benches, trunks, autumn trees.
     still.add(K.cyl(1.5, 1.7, 3.2, C.stone, { x: -24, z: -6.5, seg: 10 }), K.cyl(2.1, 2.1, 2.2, C.brick, { x: -24, y: 3.2, z: -6.5, seg: 12 }), K.cone(2.4, 1.4, C.iron, { x: -24, y: 5.4, z: -6.5, seg: 12 }));
     for (const x of [-12, 4]) still.add(K.lantern({ x, y: 0.9, z: -4.6, h: 2.4, light: C.cream, k: 1.2, pole: C.soot, cap: C.soot }));
     still.add(K.box(2, 0.45, 0.6, C.wood, { x: -7, y: 0.9, z: -4.7 }), K.box(0.8, 0.6, 0.6, C.wine, { x: 1, y: 0.9, z: -4.5 }), K.box(0.7, 0.45, 0.5, C.straw, { x: 1.1, y: 1.5, z: -4.5 }));
@@ -126,7 +126,7 @@ Dither.diorama({
     clockHand.position.set(-2, 6.6, -5.64);
     k.add(clockHand);
 
-    // Sémaphore au bout du quai : bras rouge qui s'incline pour le départ.
+    // Semaphore at the end of the platform: the red arm drops for the departure.
     const arm = K.box(1.6, 0.26, 0.08, C.brick, { center: true, x: 0.7, cast: false });
     const pivot = new THREE.Group();
     pivot.add(arm);
@@ -135,7 +135,7 @@ Dither.diorama({
 
     const tr = train();
     k.add(tr.group);
-    // Panache : chaque bouffée part de la cheminée là où était la locomotive à son émission.
+    // Plume: each puff leaves the chimney where the locomotive was when it was emitted.
     const puffs = [], N = 18;
     for (let i = 0; i < N; i++) {
       const m = K.blob(1, i % 3 ? C.cream : C.zinc, { detail: 1, jitter: 0.3, seed: i, cast: false, receive: false });
@@ -178,26 +178,26 @@ Dither.diorama({
     s.leaves.update(t);
 
     const { chief, lady, gent, porter } = s.people;
-    // chef de gare : longe le quai, revient, lève le bras pour le départ
+    // stationmaster: walks along the platform, comes back, raises his arm for the departure
     const cw = ss(0.4, 0.5, ph) - ss(0.66, 0.76, ph);
     chief.group.position.set(9 - 5 * ease(cw), 0.9, -2.5);
     chief.group.rotation.set(0, -Math.PI / 2 * (1 + ss(0.38, 0.4, ph) - ss(0.5, 0.52, ph) - ss(0.64, 0.66, ph) + ss(0.76, 0.78, ph)), 0);
     chief.pose(ph * 40, (ph > 0.4 && ph < 0.5) || (ph > 0.66 && ph < 0.76) ? 1 : 0);
     chief.parts.aR.rotation.x = -2.6 * (ss(0.55, 0.58, ph) - ss(0.64, 0.68, ph));
-    // voyageuse : sort de la gare, attend, monte en voiture
+    // woman traveller: comes out of the station, waits, boards the train
     const lv = ph > 0.04 && ph < 0.5;
     const lq = ss(0.05, 0.17, ph), lb = ss(0.42, 0.49, ph);
     lady.group.visible = lv;
     lady.group.position.set(-2 + 3.5 * lq - 9 * lb, 0.9, -5.6 + 2.6 * lq + 1.6 * lb);
     lady.group.rotation.set(0, -0.64 - 0.93 * ss(0.17, 0.2, ph) - 1.4 * ss(0.4, 0.42, ph), 0);
     lady.pose(ph * 30, (ph > 0.05 && ph < 0.17) || (ph > 0.42 && ph < 0.49) ? 1 : 0);
-    // voyageur à la malle : descend du train, gagne la gare
+    // man with a trunk: gets off the train, heads for the station
     const gv = ph > 0.4 && ph < 0.6, gq = ease(k.clamp((ph - 0.4) / 0.2));
     gent.group.visible = gv;
     gent.group.position.set(-15 + 13 * gq, 0.9, -1.8 - 3.9 * gq);
     gent.group.rotation.set(0, 0.29, 0);
     gent.pose(ph * 36, gv ? 1 : 0);
-    // porteur : pousse le chariot le long du quai, aller et retour
+    // porter: pushes the trolley along the platform, there and back
     const pq = ss(0.08, 0.3, ph) - ss(0.66, 0.88, ph), rot = Math.PI * (ss(0.5, 0.6, ph) - ss(0.9, 0.98, ph)), px = -13 + 9 * pq;
     porter.group.position.set(px, 0.9, -3.7);
     porter.group.rotation.set(0, rot, 0.12);

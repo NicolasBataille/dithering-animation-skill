@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tore de points — fond tramé abstrait</title>
+<title>Dot torus — abstract dithered background</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Un tore fait de points tourne lentement sur lui-même ; une onde en spirale gonfle et creuse sa
-// surface (trois bosses autour, deux dans l'épaisseur). Les points proches sont plus gros et plus
-// clairs, les crêtes de l'onde s'allument de violet. Tours et ondes entiers par boucle. 20 s.
+// A torus made of dots turns slowly on itself; a spiral wave swells and hollows its
+// surface (three bumps around, two through the thickness). Near dots are larger and
+// brighter, and the crests of the wave light up violet. Whole turns and waves per loop. 20 s.
 const P = 20, NU = 104, NV = 24;
 
 Dither.pixels({
-  title: 'Tore de points',
+  title: 'Dot torus',
   palette: 'aurora',
   period: P,
   still: 6,
@@ -39,7 +39,7 @@ Dither.pixels({
     const A = s.pts;
     let n = 0;
     for (let i = 0; i < NU; i++) {
-      // Les points glissent d'un cran par boucle le long du grand cercle : flux continu, boucle exacte.
+      // The dots slide one step per loop along the large circle: a continuous flow, an exact loop.
       const u = TAU * (i + ph) / NU;
       for (let j = 0; j < NV; j++) {
         const v = TAU * j / NV, wave = Math.sin(3 * u + 2 * v - TAU * 2 * ph);

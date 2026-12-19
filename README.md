@@ -32,8 +32,6 @@ Claude Code picks it up at the next session and loads it when a request mentions
 For dithered animation, animated pixel art or dioramas, follow skills/dithering-animation/SKILL.md.
 ```
 
-The skill's own text (SKILL.md, references, example titles) is in French.
-
 ## Use
 
 Ask for a scene in a sentence. Place, period, season, time of day and mood are what the skill works from:
@@ -88,7 +86,7 @@ Everything is a function of `t` and periodic, so the loop closes exactly and any
 </tr>
 </table>
 
-The other 61 are in the [live gallery](https://nicolasbataille.github.io/dithering-animation-skill/): 32 dioramas (a Cycladic sanctuary, Kowloon in 2089, a lighthouse in a storm, a Sámi camp under the aurora…), weather, water and fire, game screens, CRT, braille and ASCII.
+The other 61 are in the [live gallery](https://nicolasbataille.github.io/dithering-animation-skill/), where every preview plays its scene's loop: 32 dioramas (a Cycladic sanctuary, Kowloon in 2089, a lighthouse in a storm, a Sámi camp under the aurora…), weather, water and fire, game screens, CRT, braille and ASCII.
 
 ## What it knows
 
@@ -139,9 +137,9 @@ dithering-animation/     the skill: copy this folder
   index.html             the gallery
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites
-docs/                    the demo site served by GitHub Pages (generated, plus the gallery thumbnails)
+docs/                    the demo site served by GitHub Pages (generated, plus the gallery previews)
 assets/                  images for this README and the social card
-tools/                   site build, link check, README media, their tests
+tools/                   site build, gallery loops, link check, README media, their tests
 ```
 
 ## Credits

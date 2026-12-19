@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tunnel ASCII — diorama en glyphes</title>
+<title>ASCII tunnel — diorama in glyphs</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Vol dans un tunnel qui serpente, rendu en caractères ASCII sur phosphore vert : segments qui
-// défilent, anneaux octogonaux qui tournent, feux de balisage en vague, paquets lumineux qui
-// filent le long des parois, cœur de lumière qui pulse au bout. La caméra roule doucement.
+// Flight through a winding tunnel, rendered in ASCII characters on green phosphor: segments
+// streaming past, turning octagonal rings, beacon lights in a wave, bright packets
+// racing along the walls, a core of light pulsing at the end. The camera rolls gently.
 const K = Dither.kit, P = 12, N = 16, D = 4.5, LEN = N * D, C = 2, RAD = 6;
-// Écart latéral du tunnel à la distance d devant la caméra (axe aligné sur la caméra).
+// Sideways offset of the tunnel at distance d ahead of the camera (axis aligned with the camera).
 const bend = (s, d) => {
   const f = (u) => [4.5 * Math.sin(Math.PI * 2 * u / LEN), 2.6 * Math.sin(Math.PI * 4 * u / LEN + 1)];
   const df = (u) => [4.5 * Math.PI * 2 / LEN * Math.cos(Math.PI * 2 * u / LEN), 2.6 * Math.PI * 4 / LEN * Math.cos(Math.PI * 4 * u / LEN + 1)];
@@ -23,7 +23,7 @@ const bend = (s, d) => {
 };
 
 Dither.diorama({
-  title: 'Tunnel ASCII',
+  title: 'ASCII tunnel',
   palette: 'phosphor',
   mode: 'ascii',
   period: P,
@@ -33,7 +33,7 @@ Dither.diorama({
   tilt: false,
   build(k) {
     const R = k.rng, TAU = k.TAU;
-    // Tronçon de paroi : 8 pans alternés clair/sombre, ouvert, tourné vers la caméra (+z).
+    // Wall section: 8 panels alternating light/dark, open, facing the camera (+z).
     const tube = new THREE.CylinderGeometry(RAD, RAD, D, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, D / 2).toNonIndexed();
     const cols = [], c = new THREE.Color(), pos = tube.attributes.position;
     for (let i = 0; i < pos.count; i += 3) {
@@ -56,7 +56,7 @@ Dither.diorama({
       k.add(g);
       segs.push({ g, ring, lamp });
     }
-    // Paquets lumineux qui foncent vers la caméra le long des parois.
+    // Bright packets rushing towards the camera along the walls.
     const packets = Array.from({ length: 7 }, (_, j) => {
       const m = K.mesh(new THREE.BoxGeometry(0.45, 0.45, 2.4), K.glow('#8ff58e', 1.6), { cast: false, receive: false });
       k.add(m);
@@ -73,7 +73,7 @@ Dither.diorama({
       const d = LEN * k.fract((i + 0.5) / N - ph * C), [x, y] = bend(scam, d);
       q.g.position.set(x, y, -d);
       q.ring.rotation.z = (i % 2 ? 1 : -1) * TAU * ph;
-      // Feux en vague : un front lumineux remonte le tunnel trois fois par boucle.
+      // Lights in a wave: a bright front runs up the tunnel three times per loop.
       const w = Math.max(0, Math.sin(TAU * (ph * 3 + (scam + d) / LEN * 2))) ** 6;
       q.lamp.color.setRGB(0.3 + 1.5 * w, 0.45 + 1.5 * w, 0.35 + 1.4 * w);
     });

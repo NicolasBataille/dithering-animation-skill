@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fête foraine — diorama tramé</title>
+<title>Funfair — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Fête foraine au bord de la plage, été des années 1980, la nuit, humeur festive : grande roue
-// qui tourne avec ses nacelles toujours droites, carrousel aux chevaux qui montent et descendent,
-// guirlandes d'ampoules qui courent, stands (barbe à papa, tir aux canards, chichis), foule qui
-// déambule, ballons, et feux d'artifice tirés au-dessus de la mer qui éclairent toute la foire.
+// A funfair by the beach, a summer in the 1980s, at night, a festive mood: a Ferris wheel
+// turning with its gondolas always upright, a carousel of horses going up and down,
+// strings of chasing bulbs, stalls (candyfloss, duck shooting, churros), a crowd
+// strolling, balloons, and fireworks set off over the sea that light up the whole fair.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
-// Palette « kermesse » : chaque couleur de la scène vient d'ici.
+// "Funfair" palette: every colour in the scene comes from it.
 const C = {
   void: '#05030b', night: '#130b26', indigo: '#24154a', violet: '#3a2470', purple: '#583a8f', blue: '#2d6bd0', cyan: '#5fb7ff', ice: '#c6ecff',
   cream: '#fffbe8', yellow: '#ffe066', orange: '#ffa23a', coral: '#ff5c3a', pink: '#e0245e', plum: '#9c1f5f', green: '#3cd07a', dgreen: '#1b7a4a',
@@ -37,7 +37,7 @@ function groundColor(x, y, z) {
   if (z < -9) return mod2(Math.floor(x * 0.8)) ? C.plum : C.purple;
   return mod2(Math.floor(x / 3) + Math.floor(z / 3)) ? C.violet : C.purple;
 }
-// Poutre entre deux points (montants de la grande roue).
+// Beam between two points (Ferris wheel uprights).
 function beam(a, b, w, color) {
   const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = v.length();
   const m = K.box(w, len, w, color, { center: true });
@@ -45,7 +45,7 @@ function beam(a, b, w, color) {
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
   return m;
 }
-// Ampoules : un seul maillage instancié par groupe, couleurs qui courent en update.
+// Bulbs: one instanced mesh per group, colours chasing in update.
 function bulbs(points, size) {
   const im = new THREE.InstancedMesh(new THREE.OctahedronGeometry(size, 0), K.glow('#ffffff', 1, { fog: false }), points.length), d = new THREE.Object3D();
   points.forEach((q, i) => { d.position.set(q[0], q[1], q[2]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, K.col(BULB[i % BULB.length])); });
@@ -80,7 +80,7 @@ function stall(x, z, w, stripes, sign) {
 }
 
 Dither.diorama({
-  title: 'Fête foraine',
+  title: 'Funfair',
   palette: 'funfair',
   dither: 'blue',
   period: P,
@@ -111,7 +111,7 @@ Dither.diorama({
     }
     k.add(stars);
 
-    // Grande roue : deux jantes, rayons, moyeu, montants en A ; nacelles toujours droites.
+    // Ferris wheel: two rims, spokes, hub, A-frame uprights; gondolas always upright.
     const wheel = new THREE.Group();
     wheel.position.set(...WHEEL);
     const rotor = new THREE.Group();
@@ -149,7 +149,7 @@ Dither.diorama({
     wheelLight.position.set(WHEEL[0], WHEEL[1], WHEEL[2] + 3);
     k.add(wheelLight);
 
-    // Carrousel : socle fixe, plateau tournant, colonne à miroirs, chapiteau rayé, chevaux de bois.
+    // Carousel: fixed base, turning platform, mirrored column, striped canopy, wooden horses.
     const car = new THREE.Group();
     car.position.set(CAR[0], 0, CAR[1]);
     car.add(K.cyl(5.5, 5.7, 0.5, C.violet, { seg: 24 }));
@@ -163,7 +163,7 @@ Dither.diorama({
     for (let t = 0; t < cg.attributes.position.count / 3; t++) { const c = K.col(Math.floor(t / 2) % 2 ? C.pink : C.cream); for (let v = 0; v < 3; v++) { cc[(t * 3 + v) * 3] = c.r; cc[(t * 3 + v) * 3 + 1] = c.g; cc[(t * 3 + v) * 3 + 2] = c.b; } }
     cg.setAttribute('color', new THREE.BufferAttribute(cc, 3));
     cg.computeVertexNormals();
-    crot.add(K.mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { y: 5.5 }));   // chapiteau éclairé par ses ampoules : non éclairé
+    crot.add(K.mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { y: 5.5 }));   // canopy lit by its own bulbs: unlit material
     crot.add(K.cone(0.5, 1.2, C.yellow, { y: 6.7, seg: 8 }));
     for (let i = 0; i < 32; i++) { const a = i / 32 * TAU; crot.add(K.box(0.9, 0.5, 0.12, i % 2 ? C.yellow : C.pink, { center: true, x: Math.cos(a) * 6, y: 4.1, z: Math.sin(a) * 6, ry: -a + Math.PI / 2 })); }
     const carPts = [];
@@ -192,7 +192,7 @@ Dither.diorama({
     carLight.position.set(CAR[0], 4, CAR[1] + 2);
     k.add(carLight);
 
-    // Stands : barbe à papa, tir aux canards, chichis, anneaux ; enseignes lumineuses.
+    // Stalls: candyfloss, duck shooting, churros, hoopla; lit signs.
     still.add(stall(2, -9, 5, [C.pink, C.cream], C.pink));
     still.add(stall(9, -9, 6, [C.yellow, C.coral], C.yellow));
     still.add(stall(16.5, -9, 5, [C.cyan, C.cream], C.cyan));
@@ -203,13 +203,13 @@ Dither.diorama({
     for (let i = 0; i < 7; i++) { const dk = K.box(0.45, 0.4, 0.2, C.yellow, { center: true }); dk.add(K.box(0.18, 0.08, 0.1, C.orange, { center: true, x: 0.3, y: 0.08 })); k.add(dk); ducks.push(dk); }
     const steam = K.smoke({ x: 16.5, y: 1.4, z: -8.4, period: P, cycles: 4, count: 6, rise: 2.5, drift: [0.4, 0.3], size: 0.3, color: C.ice, opacity: 0.45 });
     k.add(steam.group);
-    // Lumières de la foire : flaques de couleur sur les pavés, la foule passe dedans.
+    // Fairground lights: pools of colour on the cobbles, the crowd walks through them.
     for (const [c, x, y, z, i, dd] of [[C.orange, 12, 3.5, -5, 50, 26], [C.cyan, 17, 4, 5, 45, 22], [C.orange, -3, 3, 15.5, 45, 18], [C.cream, -12, 4.3, 9, 30, 16], [C.pink, 14, 4.3, 14.5, 30, 16]]) {
       const l = new THREE.PointLight(K.col(c), i, dd, 2);
       l.position.set(x, y, z);
       k.add(l);
     }
-    // Chariot à churros au premier plan, réverbères dans l'allée.
+    // Churros cart in the foreground, street lamps along the alley.
     const cart = new THREE.Group();
     cart.add(K.box(2.4, 1.1, 1.3, C.coral, { y: 0.45 }));
     cart.add(K.box(2.0, 0.45, 1.32, null, { material: K.glow(C.yellow, 1.3), y: 0.75, cast: false }));
@@ -228,7 +228,7 @@ Dither.diorama({
       still.add(K.sphere(0.4, null, { material: K.glow(C.cream, 1.5), x, y: 4.5, z, seg: 8, rings: 6, cast: false }));
     }
 
-    // Promenade : réverbères et guirlandes au-dessus de la plage et de l'allée.
+    // Promenade: street lamps and strings of bulbs above the beach and the alley.
     const strPts = [];
     for (let i = 0; i < 9; i++) {
       const x = -32 + i * 8;
@@ -243,7 +243,7 @@ Dither.diorama({
     k.add(strBulbs);
     k.add(K.bake(still));
 
-    // Foule qui déambule autour du carrousel, badauds aux stands, enfants aux ballons.
+    // Crowd strolling round the carousel, onlookers at the stalls, children with balloons.
     const loop = K.path([[-4, 12], [-2.5, 4], [1.5, -4.5], [10, -6.3], [18, -5], [20.5, 4], [16, 11.5], [6, 13]], true);
     const walkers = [];
     const person = (i, h) => {
@@ -269,7 +269,7 @@ Dither.diorama({
       balloons.push(b);
     });
 
-    // Feux d'artifice : fusée qui monte, gerbe qui s'ouvre, retombe et s'éteint ; la foire s'éclaire.
+    // Fireworks: a rocket rises, the burst opens, falls and fades; the fair lights up.
     const BURSTS = [{ p: [-34, 19, -80], c: [C.pink, C.yellow] }, { p: [6, 23, -100], c: [C.cyan, C.ice] }, { p: [34, 18, -70], c: [C.green, C.coral] }];
     const N = 70, sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.45, 0), K.glow('#ffffff', 1, { fog: false }), N * BURSTS.length);
     sparks.castShadow = false;
@@ -291,7 +291,7 @@ Dither.diorama({
     chase(s.carBulbs, ph, 8, 5, tmp);
     chase(s.strBulbs, ph, 12, 30, tmp);
 
-    // Grande roue : un tour par boucle ; les nacelles restent droites et se balancent un peu.
+    // Ferris wheel: one turn per loop; the gondolas stay upright and swing a little.
     const rot = -TAU * ph;
     s.rotor.rotation.z = rot;
     s.gondolas.forEach((g, i) => {
@@ -300,18 +300,18 @@ Dither.diorama({
       g.rotation.z = 0.08 * L.sin(t, 3, i * 0.13);
     });
 
-    // Carrousel : deux tours par boucle, chevaux qui montent et descendent en quinconce.
+    // Carousel: two turns per loop, horses going up and down in alternation.
     s.crot.rotation.y = TAU * 2 * ph;
     s.horses.forEach((h, i) => { h.position.y = 1.6 + 0.5 * Math.sin(TAU * (6 * ph + i * 0.25)); h.rotation.z = 0.08 * Math.cos(TAU * (6 * ph + i * 0.25)); });
 
-    // Canards du tir : défilent sur le rail et disparaissent aux extrémités.
+    // Shooting-gallery ducks: travel along the rail and vanish at the ends.
     s.ducks.forEach((dk, i) => {
       const u = k.fract(ph * 3 + (i + 0.5) / 7);
       dk.position.set(9 - 2.6 + 5.2 * u, 2.05, -9.6);
       dk.scale.setScalar(0.001 + k.smoothstep(0, 0.06, u) * k.smoothstep(1, 0.94, u));
     });
 
-    // Foule : un tour de piste par boucle, chacun sur sa voie ; badauds qui se balancent.
+    // Crowd: one lap of the track per loop, each in their own lane; onlookers swaying.
     s.walkers.forEach((w, i) => {
       const u = k.fract(ph + w.off), a = K.follow(w.f.group, s.loop, u, null);
       w.f.group.position.x += -a.tangent.z * w.lane;
@@ -321,7 +321,7 @@ Dither.diorama({
     s.idlers.forEach((f, i) => { f.pose(0.25, 0.15 * L.wave(t, 3, i * 0.2)); f.parts.aR.rotation.z = 0.6 + 0.5 * L.wave(t, 4, i * 0.3); });
     s.balloons.forEach((b, i) => { b.rotation.z = 0.15 * L.sin(t, 3, i * 0.2); b.rotation.x = 0.1 * L.sin(t, 2, i * 0.37); });
 
-    // Feux d'artifice : trois tirs par boucle à chaque emplacement.
+    // Fireworks: three shots per loop from each launch site.
     s.BURSTS.forEach((b, bi) => {
       const tau = k.fract(ph * 3 + bi / 3 + 0.12), rk = s.rockets[bi];
       const launch = tau < 0.22, q = (tau - 0.22) / 0.78;

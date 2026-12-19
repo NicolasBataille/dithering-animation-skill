@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Héros en marche — scène 2D tramée</title>
+<title>Heroes on the road — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Une équipe de quatre héros (guerrier, voleuse, mage noir, mage blanc) traverse la plaine au printemps.
-// La caméra les suit : collines, chemin et herbes défilent à trois vitesses (parallaxe), les pas sont
-// comptés sur le sol (aucune glissade). Sprites dessinés au pixel dans setup, contour automatique.
+// A party of four heroes (warrior, thief, black mage, white mage) crosses the plain in spring.
+// The camera follows them: hills, path and grass scroll at three speeds (parallax), and the steps
+// are counted on the ground (no sliding). Sprites drawn pixel by pixel in setup, automatic outline.
 const W = 320, H = 180, P = 32, TAU = Math.PI * 2, GROUND = 145;
 const C = {
   ink: '#1a1420', plum: '#3a2a3e', purple: '#5e4560', mauve: '#8c6d86', rose: '#c49bb5', pink: '#f2c4d6', skin: '#ffe4ee', white: '#fffaf7',
@@ -22,7 +22,7 @@ const on = (x, y, d) => B4[((y & 3) << 2) | (x & 3)] < d;
 const KEY = '#ff00ff', isKey = (b, i) => b[i * 3] === 1 && b[i * 3 + 1] === 0 && b[i * 3 + 2] === 1;
 const wrap = (x) => ((x % W) + W) % W;
 
-/** Héros de profil (vers la droite), pose f de 0 à 3 : contact, passage, contact opposé, passage. */
+/** Hero in profile (facing right), pose f from 0 to 3: contact, passing, opposite contact, passing. */
 function drawHero(r, type, f) {
   const u = f & 1 ? -1 : 0, Y = (v) => v + u + 2;
   const [nd, fd, nl, fl] = [[3, -3, 0, 0], [0, 1, 0, 1], [-3, 3, 0, 0], [1, 0, 1, 0]][f], sw = [-2, 0, 2, 0][f];
@@ -36,7 +36,7 @@ function drawHero(r, type, f) {
   if (look.cape) r.poly([6, Y(10), 9, Y(10), 7 - sw * 0.4, Y(19), 2 + (f & 1), Y(20 + (f >> 1)), 3, Y(14)], look.cape);
   if (type === 'guerrier') r.line(5, Y(15), 1, Y(21), C.sky, 1, 1).px(5, Y(14), C.tan).px(6, Y(15), C.tan);
   if (type === 'voleuse') { for (let y = 9; y <= 18; y++) r.px(3 - (y > 11 && y < 16 ? 1 : 0), Y(y), C.tan); r.line(4, Y(9), 4, Y(18), C.sky); }
-  // jambes : la lointaine plus sombre, la proche devant ; sous la robe, seuls les pieds dépassent
+  // legs: the far one darker, the near one in front; under a robe only the feet show
   if (!robe) r.line(7, Y(17), 7 + fd, 24 - fl, look.dark === C.purple ? C.plum : C.ink, 1, 2);
   r.rect(7 + fd, 24 - fl, 3, 2, look.boots);
   if (robe) {
@@ -48,7 +48,7 @@ function drawHero(r, type, f) {
     r.line(8, Y(17), 7 + nd, 24 - nl, look.legs, 1, 2);
   }
   r.rect(7 + nd, 24 - nl, 3, 2, look.boots);
-  // tête et coiffe
+  // head and headgear
   if (type === 'noir') {
     r.rect(6, Y(6), 5, 4, C.ink).px(8, Y(7), C.straw).px(10, Y(7), C.straw);
     r.poly([5, Y(6), 12, Y(6), 9, Y(2), 6, Y(-1), 4, Y(0), 6, Y(2)], C.tan).poly([5, Y(6), 7, Y(6), 6, Y(2), 4, Y(0), 6, Y(-1)], C.bark).rect(3, Y(6), 10, 1, C.bark);
@@ -60,7 +60,7 @@ function drawHero(r, type, f) {
       r.rect(5, Y(2), 6, 3, hood[0]).rect(5, Y(4), 3, 6, hood[0]).rect(5, Y(5), 1, 5, hood[1]).px(4, Y(3), hood[1]).px(11, Y(4), hood[0]);
     }
   }
-  // bras proche (balancé à l'opposé de la jambe proche) ou bâton des mages
+  // near arm (swinging opposite the near leg) or the mages' staff
   if (robe) {
     const sx = 12 + (f & 1 ? 0 : 1);
     r.line(sx, Y(4), sx, 24, C.bark).rect(9, Y(12), 3, 2, look.body).px(11, Y(13), type === 'noir' ? C.ink : C.skin);
@@ -69,7 +69,7 @@ function drawHero(r, type, f) {
     r.line(8, Y(10), 8 + sw * 0.5, Y(13), look.body, 1, 2).line(8 + sw * 0.5, Y(13), 8 + sw, Y(15), look.body, 1, 2).px(8 + sw, Y(16), C.skin);
   }
 }
-/** Sprite avec contour sombre automatique autour des pixels pleins. */
+/** Sprite with an automatic dark outline around the filled pixels. */
 function heroSprite(type, f) {
   const r = new Dither.Raster(18, 28).clear(KEY);
   drawHero(r, type, f);
@@ -84,7 +84,7 @@ function heroSprite(type, f) {
   return { w: r.w, h: r.h, px: b, mask };
 }
 
-/** Bande de décor périodique sur la largeur, recopiée colonne par colonne avec un décalage entier. */
+/** Periodic band of scenery across the width, copied column by column with a whole-pixel offset. */
 function strip(paint) {
   const r = new Dither.Raster(W, H).clear(KEY);
   for (const dx of [-W, 0, W]) paint(r, dx);
@@ -109,7 +109,7 @@ function paintHills(r, dx) {
     const x = tx + dx, base = Math.round(104 - 8 * Math.sin((TAU * 2 * tx) / W + 0.5) - 5 * Math.sin((TAU * 3 * tx) / W + 1.3)) + 2;
     r.rect(x - 1, base - s * 0.6, 2, s * 0.6 + 1, C.bark).circle(x, base - s, s, C.pine).circle(x - s * 0.25, base - s * 1.2, s * 0.65, C.green).px(x - s * 0.4, base - s * 1.5, C.leaf);
   }
-  const cx = 214 + dx;   // petit château sur la colline
+  const cx = 214 + dx;   // small castle on the hill
   r.rect(cx, 82, 16, 14, C.rose).rect(cx - 3, 76, 5, 20, C.rose).rect(cx + 14, 78, 5, 18, C.rose).rect(cx + 14, 78, 1, 18, C.mauve);
   for (const [x, y] of [[cx - 3, 74], [cx + 14, 76]]) r.tri(x - 1, y + 2, x + 6, y + 2, x + 2.5, y - 4, C.purple);
   r.rect(cx + 6, 90, 3, 6, C.purple).px(cx + 3, 85, C.purple).px(cx + 11, 85, C.purple).line(cx - 1, 68, cx - 1, 72, C.plum).rect(cx, 68, 3, 2, C.pink);
@@ -128,7 +128,7 @@ function paintPath(r, dx) {
 }
 
 Dither.pixels({
-  title: 'Héros en marche',
+  title: 'Heroes on the road',
   palette: 'spring',
   period: P,
   still: 9.6,
@@ -151,7 +151,7 @@ Dither.pixels({
   draw(g, t, k) {
     const s = k.state, ph = t / P;
     g.buf.set(s.back.buf);
-    // Nuages qui naissent et se défont en dérivant (pas de raccord).
+    // Clouds that form and dissolve as they drift (no seam).
     for (const c of s.clouds) {
       const q = k.fract(ph + c.o), cx = c.x + 40 - q * 80, e = Math.sin(Math.PI * q);
       for (const [px, py, pr] of c.puffs) for (let y = Math.floor(c.y + py - pr); y <= c.y + py + pr; y++) for (let x = Math.floor(cx + px - pr); x <= cx + px + pr; x++) {
@@ -159,17 +159,17 @@ Dither.pixels({
         if (d < 1 && on(x, y, e * 1.4 * (1 - d * 0.6))) g.px(x, y, y > c.y + 2 ? C.sky : C.white);
       }
     }
-    // Vol d'oiseaux en V, trois passages par boucle.
+    // Birds flying in a V, three passes per loop.
     const bx = k.fract(ph * 3) * (W + 80) - 40;
     for (let i = 0; i < 5; i++) {
       const x = Math.round(bx - Math.abs(i - 2) * 7), y = Math.round(34 + (i - 2) * 3 + k.L.sin(t, 6, i * 0.2)), f = Math.floor(k.fract(ph * 96 + i * 0.3) * 3);
       g.px(x - 2, y - 1 + f, C.plum).px(x - 1, y - (f === 1 ? 0 : f === 0 ? 1 : -1) + 1, C.plum).px(x, y + 1, C.plum).px(x + 1, y - (f === 1 ? 0 : f === 0 ? 1 : -1) + 1, C.plum).px(x + 2, y - 1 + f, C.plum);
     }
-    // Plans qui défilent : collines (une largeur par boucle), prairie et chemin (deux), herbes (quatre).
+    // Scrolling layers: hills (one width per loop), meadow and path (two), grass (four).
     blit(g, s.hills, Math.floor(ph * W) % W);
     const walk = ph * 2 * W;
     blit(g, s.path, Math.floor(walk) % W);
-    // Les héros en file : pas de 16 px par cycle de quatre poses, 40 cycles par boucle.
+    // The heroes in single file: 16 px steps per cycle of four poses, 40 cycles per loop.
     [190, 160, 130, 100].forEach((x, i) => {
       const f = Math.floor(k.fract(walk / 16 + i * 0.37) * 4);
       g.ellipse(x + 8, GROUND + 1, 6, 1.6, C.bark).sprite(s.heroes[i][f], x, GROUND - 26);

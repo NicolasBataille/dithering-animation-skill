@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bannière animée — gabarit</title>
+<title>Animated banner — template</title>
 <style>
   body { margin: 0; background: #0b1026; display: grid; place-items: center; min-height: 100vh; }
-  /* La bannière est un conteneur ordinaire : le moteur remplit sa boîte (letterbox à l'échelle entière). */
+  /* The banner is an ordinary container: the engine fills its box (letterboxed at a whole scale). */
   .banner { position: relative; width: min(1200px, 100vw); aspect-ratio: 4 / 1; }
   .banner h1 { position: absolute; left: 4%; top: 50%; transform: translateY(-50%); margin: 0; line-height: 0; z-index: 2; pointer-events: none; }
 </style>
 </head>
 <body>
 <div class="banner" id="banner">
-  <h1 data-scale="4" data-color="#f4efe1" data-shadow="#0b1026">Phare des Glénans</h1>
+  <h1 data-scale="4" data-color="#f4efe1" data-shadow="#0b1026">Island lighthouse</h1>
 </div>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
@@ -22,8 +22,8 @@ Dither.pixelText('#banner h1');
 
 const W = 400, H = 100, P = 12;
 Dither.pixels({
-  container: '#banner',      // dessine dans la bannière au lieu de la page entière
-  ui: false,                 // pas de barre de rendu sur une bannière
+  container: '#banner',      // draws into the banner instead of the whole page
+  ui: false,                 // no render bar on a banner
   palette: 'mediterranean',
   period: P,
   size: [W, H],
@@ -35,7 +35,7 @@ Dither.pixels({
     const s = k.state, L = k.L, ph = t / P;
     g.vgrad([[0, '#0b1026'], [0.55, '#234f7a'], [1, '#a8875a']], 0, 62);
     g.vgrad([[0, '#1c2a4a'], [1, '#0b1026']], 62, H);
-    // Faisceau du phare : balaye une fois par période.
+    // Lighthouse beam: one sweep per period.
     const a = ph * k.TAU, bx = 330, by = 30;
     const ex = bx + Math.cos(a) * 260, ey = by + Math.sin(a) * 40;
     if (Math.cos(a) < 0.2) g.blend('add').tri(bx, by - 2, ex, ey - 14, ex, ey + 14, '#e8b04a', 0.18).blend('normal');
@@ -43,7 +43,7 @@ Dither.pixels({
     g.rect(322, 24, 16, 7, '#3b2a22');
     g.blend('add').glow(bx, 27, 10, '#e8b04a', 0.6 + 0.4 * L.wave(t, 1)).blend('normal');
     g.poly([290, 64, 312, 56, 348, 58, 372, 64], '#3b2a22');
-    // Reflets sur l'eau.
+    // Glints on the water.
     s.waves.forEach((w) => {
       const on = Math.sin(k.TAU * (ph * 3 + w.p));
       if (on > 0.3) g.hline(w.x, w.x + 3 + (w.y - 64) * 0.1, w.y, '#2f7fa6');

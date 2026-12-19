@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Menu de jeu — scène 2D tramée</title>
+<title>Game menu — dithered 2D scene</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Menu d'équipe de JRPG 16 bits : les fenêtres s'ouvrent sur la nuit étoilée, le gant parcourt
-// les commandes, l'aide s'écrit, Lyse soigne Bram, l'or compte, les portraits clignent. Boucle de 12 s.
+// A 16-bit JRPG party menu: the windows open on the starry night, the gauntlet runs through
+// the commands, the help text types out, Lyse heals Bram, the gold counts up, the portraits blink. 12 s loop.
 const W = 320, H = 180, P = 12;
 const mirror = (half) => half.map((r) => r + [...r].reverse().join(''));
 const FACES = {
@@ -28,24 +28,24 @@ const PARTY = [
   { name: 'BRAM', lv: 23, hp: 188, max: 455, mp: 12, mmax: 20, blink: 0.61 },
   { name: 'LYSE', lv: 25, hp: 301, max: 301, mp: 96, mmax: 96, blink: 0.37 },
 ];
-const CMDS = ['OBJETS', 'MAGIE', 'ÉQUIPER', 'STATUT', 'SAUVER'];
-// [début (s), cible du curseur : commande cN ou membre pN, aide tapée]
+const CMDS = ['ITEMS', 'MAGIC', 'EQUIP', 'STATUS', 'SAVE'];
+// [start (s), cursor target: command cN or member pN, typed help]
 const PLAN = [
-  [1.0, 'c0', 'POTIONS, ÉTHERS ET TRÉSORS'],
-  [2.25, 'c1', 'SORTS DE SOIN ET D\'ATTAQUE'],
-  [3.8, 'p2', 'QUI LANCE LE SORT ?'],
-  [5.0, 'p1', 'SOIN : BRAM +267 PV'],
-  [7.2, 'c2', 'ARMES, ARMURES, ANNEAUX'],
-  [8.4, 'c3', 'FORCE, MAGIE ET ESPRIT'],
-  [9.55, 'c4', 'NOTER LE VOYAGE'],
-  [10.5, 'c4', 'VOYAGE NOTÉ !'],
+  [1.0, 'c0', 'POTIONS, ETHERS AND TREASURE'],
+  [2.25, 'c1', 'HEALING AND ATTACK SPELLS'],
+  [3.8, 'p2', 'WHO CASTS THE SPELL?'],
+  [5.0, 'p1', 'HEAL: BRAM +267 HP'],
+  [7.2, 'c2', 'WEAPONS, ARMOUR, RINGS'],
+  [8.4, 'c3', 'STRENGTH, MAGIC AND SPIRIT'],
+  [9.55, 'c4', 'RECORD THE JOURNEY'],
+  [10.5, 'c4', 'JOURNEY RECORDED!'],
 ];
 const WINS = [[8, 8, 200, 128], [214, 8, 98, 80], [214, 94, 98, 42], [8, 142, 304, 30]];
 const spot = (id) => (id[0] === 'c' ? [221, 16 + id[1] * 13] : [13, 22 + id[1] * 40]);
 const grp = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 Dither.pixels({
-  title: 'Menu de jeu',
+  title: 'Game menu',
   palette: 'night',
   period: P,
   still: 6.1,
@@ -79,7 +79,7 @@ Dither.pixels({
       if (st.big && tw > 0.7) g.px(st.x - 1, st.y, C.b6).px(st.x + 1, st.y, C.b6).px(st.x, st.y - 1, C.b6).px(st.x, st.y + 1, C.b6);
     }
 
-    // Fenêtres : ouverture en cascade, fermeture avant le raccord (ciel seul autour de t = 0).
+    // Windows: cascading open, closed again before the seam (only sky around t = 0).
     const open = (i) => E.outCubic(k.clamp((t - 0.4 - 0.06 * i) / 0.35)) * (1 - E.inCubic(k.clamp((t - 11.35 - 0.06 * (3 - i)) / 0.35)));
     WINS.forEach(([x, y, w, h], i) => {
       const o = open(i);
@@ -92,13 +92,13 @@ Dither.pixels({
     });
     if (t < 0.95 || t >= 11.35) return;
 
-    // Planning du curseur.
+    // Cursor schedule.
     let i = 0;
     while (i + 1 < PLAN.length && t >= PLAN[i + 1][0]) i++;
     const [t0, id, help] = PLAN[i];
     const chosen = t >= 3.6 && t < 7.2;
 
-    // Équipe : portraits qui clignent, soin de Bram (PV qui montent, PM de Lyse qui baissent).
+    // Party: blinking portraits, Bram's heal (HP rising, Lyse's MP falling).
     const heal = E.inOutSine(k.clamp((t - 5.6) / 1.0)), cast = E.inOutSine(k.clamp((t - 5.3) / 0.5));
     PARTY.forEach((m, r) => {
       const ry = 18 + r * 40, blink = k.fract(ph * 2 + m.blink) < 0.03;
@@ -108,13 +108,13 @@ Dither.pixels({
       g.rect(28, ry - 2, 20, 20, C.b6).rect(29, ry - 1, 18, 18, C.n1);
       const glow = r === 1 ? Math.max(0, Math.sin(Math.PI * k.clamp((t - 5.5) / 1.2))) : 0;
       g.sprite(s.faces[m.name][blink ? 1 : 0], 30, ry, glow > 0 ? { tint: C.w, tintAmount: 0.35 * glow } : {});
-      tx(m.name, 56, ry, C.w); tx('NV', 150, ry, C.a); tx(String(m.lv), 167, ry, C.w);
-      tx('PV', 56, ry + 11, C.a); tx(hp + '/' + m.max, 72, ry + 11, low ? C.y : C.w);
-      tx('PM', 126, ry + 11, C.a); tx(mp + '/' + m.mmax, 142, ry + 11, C.w);
+      tx(m.name, 56, ry, C.w); tx('LV', 150, ry, C.a); tx(String(m.lv), 167, ry, C.w);
+      tx('HP', 56, ry + 11, C.a); tx(hp + '/' + m.max, 72, ry + 11, low ? C.y : C.w);
+      tx('MP', 126, ry + 11, C.a); tx(mp + '/' + m.mmax, 142, ry + 11, C.w);
       g.rect(72, ry + 20, 41, 2, C.n1).rect(72, ry + 20, Math.round((41 * hp) / m.max), 2, low ? C.o : C.G);
       g.rect(142, ry + 20, 29, 2, C.n1).rect(142, ry + 20, Math.round((29 * mp) / m.mmax), 2, C.b6);
     });
-    // Étincelles de soin qui montent sur le portrait de Bram.
+    // Healing sparks rising over Bram's portrait.
     if (t > 5.4 && t < 6.9) {
       for (let j = 0; j < 7; j++) {
         const u = k.fract((t - 5.4) * 1.4 + j / 7), a = Math.sin(Math.PI * u) * k.clamp((6.9 - t) * 3);
@@ -125,21 +125,21 @@ Dither.pixels({
       }
     }
 
-    // Commandes : celle choisie reste dorée, un second gant clignote devant elle.
+    // Commands: the chosen one stays gold, a second gauntlet blinks in front of it.
     CMDS.forEach((cmd, j) => tx(cmd, 236, 17 + j * 13, chosen && j === 1 ? C.y : C.w));
     if (chosen && i >= 2 && L.saw(t, 24) < 0.5) g.sprite(s.hand, 221, 29);
 
-    // Temps de jeu (deux-points qui battent) et or qui compte à l'ouverture.
+    // Play time (blinking colon) and gold counting up as the menu opens.
     const gold = Math.round(12480 * E.outCubic(k.clamp((t - 1.0) / 1.2)));
-    tx('TEMPS', 222, 102, C.a); tx(L.saw(t, 12) < 0.5 ? '37:42' : '37 42', 304, 102, C.w, 'right');
-    tx('OR', 222, 121, C.y); tx(grp(gold), 304, 121, C.w, 'right');
+    tx('TIME', 222, 102, C.a); tx(L.saw(t, 12) < 0.5 ? '37:42' : '37 42', 304, 102, C.w, 'right');
+    tx('GOLD', 222, 121, C.y); tx(grp(gold), 304, 121, C.w, 'right');
 
-    // Aide tapée à la machine.
+    // Typewriter help text.
     const n = Math.floor((t - t0 - 0.12) * 32);
     if (n > 0) tx(help.slice(0, n), 18, 154, C.w);
     if (n > 0 && n < help.length) g.rect(18 + n * 6, 154, 5, 7, C.a);
 
-    // Gant : glisse en douceur d'une cible à l'autre, puis bat la mesure.
+    // Gauntlet: glides smoothly from one target to the next, then beats time.
     const [x1, y1] = spot(id), [x0, y0] = i > 0 ? spot(PLAN[i - 1][1]) : [x1, y1];
     const u = E.inOutSine(k.clamp((t - t0) / 0.3));
     const bob = u >= 1 ? Math.round(L.wave(t, 18) * 2) : 0;

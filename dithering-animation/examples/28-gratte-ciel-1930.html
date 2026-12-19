@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gratte-ciel 1930 — diorama tramé</title>
+<title>Skyscraper 1930 — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Chantier au sommet d'une tour art déco, New York 1930, fin d'après-midi d'été : ouvriers sur
-// les poutres rouges, derrick, monte-charge, drapeau, pigeons, dirigeable, la ville tout en bas.
+// A construction site at the top of an art deco tower, New York 1930, a late summer afternoon: workers on
+// the red girders, derrick, hoist, flag, pigeons, airship, the city far below.
 const K = Dither.kit, P = 30, S = 130;
 const C = { ink: '#0a0b0f', coal: '#1a1d26', iron: '#2c313f', slate: '#434b5e', steel: '#5f6a80', gray: '#8591a6', pale: '#b3bccb',
   stone: '#e1e5ec', white: '#fffdf6', umber: '#4a3a1f', bronze: '#7d6233', brass: '#b39047', gold: '#e0c26a', red: '#a33b2b', blue: '#3e6b8a', sky: '#8fb7d1' };
@@ -33,7 +33,7 @@ function worker(o) {
 }
 
 Dither.diorama({
-  title: 'Gratte-ciel 1930',
+  title: 'Skyscraper 1930',
   palette: 'steel',
   dither: 'bayer4',
   period: P,
@@ -46,7 +46,7 @@ Dither.diorama({
 
   build(k) {
     const R = k.rng, still = new THREE.Group();
-    // La ville : îlots instanciés, avenues sombres, une flèche art déco au loin.
+    // The city: instanced blocks, dark avenues, an art deco spire in the distance.
     k.add(K.box(1200, 0.2, 1200, C.iron, { center: true, cast: false }));
     const blocks = [];
     for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) {
@@ -64,11 +64,11 @@ Dither.diorama({
     k.add(city);
     k.add(K.box(70, 0.3, 900, C.blue, { center: true, x: 205, cast: false }));
 
-    // La tour : trois gradins art déco, bandeaux d'or, dalle du dernier étage.
+    // The tower: three art deco setbacks, gold bands, the top-floor slab.
     k.add(facade(40, 60, 40, 0, 10), facade(32, 40, 32, 60, 8), facade(26, 30, 26, 100, 7));
     for (const [w, y] of [[41, 59], [33, 99], [27, 129]]) still.add(K.box(w, 1, w, C.gold, { y }));
     still.add(K.box(23, 0.8, 23, C.gray, { y: S }));
-    // Squelette d'acier : poteaux, poutres, quelques travées encore vides.
+    // Steel skeleton: columns, beams, a few bays still empty.
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
       const x = -HALF + i * BAY, z = -HALF + j * BAY;
       still.add(K.box(0.45, i % N && j % N && (i + j) % 2 === 0 ? 5 : 9.4, 0.45, C.red, { x, y: S + 0.8, z }));
@@ -79,14 +79,14 @@ Dither.diorama({
       if (lvl === 1 || i === N) still.add(beam(20, c, y, 0, true));
     }
     still.add(beam(20, 0, S + 9.8, 0, true));
-    // Matériaux sur la dalle : poutres empilées, caisses, seau à rivets.
+    // Materials on the slab: stacked girders, crates, rivet bucket.
     for (let i = 0; i < 4; i++) still.add(K.box(8, 0.45, 0.45, C.red, { x: -4, y: S + 0.8 + i * 0.45, z: -6.5 + (i % 2) * 0.5 }));
     still.add(K.box(1.4, 1, 1.4, C.bronze, { x: 5.5, y: S + 0.8, z: -7 }), K.box(1, 0.8, 1, C.umber, { x: 7, y: S + 0.8, z: -5.6 }));
     still.add(K.cyl(0.4, 0.35, 0.7, C.coal, { x: 2.5, y: S + 0.8, z: 4.2 }));
     still.add(K.box(0.3, 9.6, 0.3, C.coal, { x: HALF, y: S + 9.6, z: HALF }));
     k.add(K.bake(still));
 
-    // Derrick : mât, flèche qui pivote, câble et poutre suspendue avec son passager.
+    // Derrick: mast, slewing boom, cable and a hanging girder with its rider.
     const derrick = new THREE.Group();
     derrick.position.set(HALF, S + 10.05, -HALF);
     derrick.add(K.box(0.7, 13, 0.7, C.umber));
@@ -107,7 +107,7 @@ Dither.diorama({
     load.add(rider.group);
     k.add(derrick, cable, load);
 
-    // Monte-charge : plateau qui monte dans une travée, avec un ouvrier et une caisse.
+    // Hoist: a platform rising in a bay, with a worker and a crate.
     const cage = new THREE.Group();
     cage.add(K.box(4.2, 0.25, 4.2, C.gold), K.box(1.2, 1, 1.2, C.bronze, { x: 1, y: 0.25, z: -1 }));
     const passenger = worker({ body: C.blue, hat: C.white });
@@ -118,7 +118,7 @@ Dither.diorama({
     const hoist = K.box(0.07, 1, 0.07, C.ink, { center: true, cast: false, x: 0, z: 6.67 });
     k.add(cage, hoist);
 
-    // Drapeau qui ondule.
+    // Rippling flag.
     const px = new Uint8Array(11 * 7 * 4), rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
     for (let y = 0; y < 7; y++) for (let x = 0; x < 11; x++) px.set([...rgb(x < 5 && y >= 3 ? C.blue : y % 2 ? C.white : C.red), 255], (y * 11 + x) * 4);
     const flagTex = new THREE.DataTexture(px, 11, 7);
@@ -130,7 +130,7 @@ Dither.diorama({
     k.add(flag);
     const flagBase = Float32Array.from(flagGeo.attributes.position.array);
 
-    // Ouvriers : un funambule sur la poutre, deux qui déjeunent les pieds dans le vide, un riveteur.
+    // Workers: one balancing on the girder, two having lunch with their feet over the void, a riveter.
     const walker = worker({ body: C.white, hat: C.umber });
     const sitters = [C.white, C.blue].map((body, i) => {
       const f = worker({ body, hat: i ? C.gray : C.slate });
@@ -144,7 +144,7 @@ Dither.diorama({
     sparks.object.position.set(HALF - 0.3, S + 1.9, -HALF + BAY);
     k.add(walker.group, ...sitters.map((f) => f.group), riveter.group, sparks.object);
 
-    // Pigeons et dirigeable.
+    // Pigeons and airship.
     const pigeons = [0, 1, 2, 3, 4].map((i) => { const b = K.bird({ size: 1.1, color: i % 2 ? C.white : C.slate, wing: i % 2 ? C.pale : C.iron }); b.group.rotation.order = 'YXZ'; k.add(b.group); return b; });
     const ship = new THREE.Group();
     ship.add(K.sphere(1, C.pale, { seg: 14, rings: 9, s: [11, 2.6, 2.6] }), K.box(3.2, 0.9, 1, C.slate, { center: true, y: -2.6 }));
@@ -163,7 +163,7 @@ Dither.diorama({
   update(k, t) {
     const s = k.state, L = k.L, TAU = k.TAU, ph = t / P, E = k.ease.inOutSine;
 
-    // derrick : la flèche va chercher la charge dans le vide puis la remonte
+    // derrick: the boom reaches out over the void for the load, then lifts it up
     const swing = L.pingpong(t, 1, 0.5);
     s.boom.rotation.y = -2.36 + 3.14 * swing;
     const tipLocal = new THREE.Vector3(16 * Math.cos(0.62), 1 + 16 * Math.sin(0.62), 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.boom.rotation.y);
@@ -175,13 +175,13 @@ Dither.diorama({
     s.cable.scale.y = drop;
     s.rider.parts.aR.rotation.x = 1.1 + 0.3 * L.sin(t, 4);
 
-    // monte-charge : montée, palier, descente, palier
+    // hoist: up, landing, down, landing
     const q = (ph + 0.1) % 1, lift = q < 0.4 ? E(q / 0.4) : q < 0.5 ? 1 : q < 0.9 ? 1 - E((q - 0.5) / 0.4) : 0;
     s.cage.position.y = S + 0.8 + 4.5 * lift;
     s.hoist.position.y = (S + 9.6 + s.cage.position.y) / 2;
     s.hoist.scale.y = S + 9.6 - s.cage.position.y;
 
-    // drapeau
+    // flag
     const pos = s.flag.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = s.flagBase[i * 3] + 2.5, y = s.flagBase[i * 3 + 1];
@@ -190,7 +190,7 @@ Dither.diorama({
     pos.needsUpdate = true;
     s.flag.geometry.computeVertexNormals();
 
-    // funambule : aller-retour sur la poutre, bras écartés, petite pause au bout
+    // balancing act: back and forth along the girder, arms out, a short pause at the end
     const w = L.pingpong(t, 2, 0.25), f = (2 * ph + 0.25) % 1, f2 = f < 0.05 ? f + 1 : f;
     s.walker.group.position.set(-HALF + 2 + w * 16, S + 5.52, -HALF + BAY);
     s.walker.group.rotation.y = Math.PI * (k.smoothstep(0.45, 0.55, f2) + k.smoothstep(0.95, 1.05, f2));
@@ -198,21 +198,21 @@ Dither.diorama({
     s.walker.parts.aL.rotation.x = -1.3 - 0.15 * L.sin(t, 5);
     s.walker.parts.aR.rotation.x = 1.3 + 0.15 * L.sin(t, 5, 0.3);
 
-    // casse-croûte : jambes qui se balancent, une bouchée de temps en temps
+    // lunch break: legs swinging, a bite now and then
     s.sitters.forEach((f, i) => {
       f.parts.lL.rotation.z = 0.45 + 0.3 * L.sin(t, 3 + i, i * 0.3);
       f.parts.lR.rotation.z = 0.45 + 0.3 * L.sin(t, 3 + i, i * 0.3 + 0.5);
       f.parts.aR.rotation.z = 0.3 + 1.9 * Math.pow(L.wave(t, 4 + i, i * 0.37), 4);
     });
 
-    // riveteur : marteau pneumatique par salves
+    // riveter: pneumatic hammer in bursts
     const burst = k.smoothstep(0.1, 0.5, L.sin(t, 3));
     s.riveter.parts.aR.rotation.z = 1.2 + 0.12 * Math.sin(TAU * 60 * ph) * burst;
     s.riveter.parts.aL.rotation.z = 1.1;
     s.sparks.update(t);
     s.sparks.object.scale.setScalar(Math.max(1e-4, burst));
 
-    // pigeons : rondes autour de la tour
+    // pigeons: rounds about the tower
     s.pigeons.forEach((b, i) => {
       const a = TAU * ((i % 2 ? -1 : 1) * ph * (1 + (i % 3)) + i / 5), r = 12 + i * 1.6;
       b.group.position.set(Math.cos(a) * r, S + 12 + i * 1.2 + L.sin(t, 2, i * 0.2), Math.sin(a) * r);
@@ -221,7 +221,7 @@ Dither.diorama({
       b.flap(L.wave(t, 4, i * 0.21) > 0.3 ? L.saw(t, 40, i * 0.13) : 0.3);
     });
 
-    // dirigeable : tour de la tour en contrebas, il s'attarde du côté de la ville visible
+    // airship: circles the tower lower down, lingering on the side of the visible city
     const a = Math.PI - TAU * (ph - 0.25 - 0.85 * Math.sin(TAU * (ph - 0.25)) / TAU);
     s.ship.position.set(60 * Math.cos(a), 100 + 3 * L.sin(t, 2), 60 * Math.sin(a));
     s.ship.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));

@@ -1,7 +1,7 @@
-// Sources GLSL finales des passes du moteur, telles que Three.js r180 les assemble pour WebGL2
-// (contexte simulé, rien n'est dessiné), puis compilation par un vrai compilateur :
-// glslangValidator (référence Khronos, GLSL ES 3.00 strict) s'il est installé, sinon l'OpenGL
-// de macOS (GLSL 4.10 : n'attrape pas les conversions implicites int -> float interdites en ES).
+// Final GLSL sources of the engine's passes, as Three.js r180 assembles them for WebGL2
+// (simulated context, nothing is drawn), then compiled by a real compiler:
+// glslangValidator (Khronos reference, strict GLSL ES 3.00) if it is installed, otherwise macOS
+// OpenGL (GLSL 4.10: it misses the implicit int -> float conversions that ES forbids).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { loadEngine } from './engine.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-/** Contexte WebGL2 simulé qui enregistre les programmes liés. */
+/** Simulated WebGL2 context that records the linked programs. */
 function recordingContext() {
   const shaders = [], consts = new Map();
   let idc = 1;
@@ -63,7 +63,7 @@ function recordingContext() {
 }
 
 /**
- * Les passes plein écran du moteur (tilt-shift, étalonnage, trame, halftone, CRT, braille, blocs, ASCII, halo).
+ * The engine's full-screen passes (tilt-shift, grading, dither, halftone, CRT, braille, blocks, ASCII, glow).
  * @returns {{name:string, vert:string, frag:string}[]}
  */
 export function extractShaders() {
@@ -86,7 +86,7 @@ export function extractShaders() {
       scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: D.glsl.vert, fragmentShader: D.glsl[name], uniforms })));
       const before = shaders.length;
       renderer.compile(scene, cam);
-      if (shaders.length === before) throw new Error('aucun programme assemblé pour la passe ' + name);
+      if (shaders.length === before) throw new Error('no program assembled for pass ' + name);
       out.push({ name, ...shaders[shaders.length - 1] });
     }
     return out;
@@ -95,16 +95,16 @@ export function extractShaders() {
   }
 }
 
-/** GLSL ES 3.00 -> GLSL 4.10 (cœur macOS) : en-tête de version, précisions retirées. */
+/** GLSL ES 3.00 -> GLSL 4.10 (macOS core): version header, precision qualifiers removed. */
 export function toDesktop(src) {
   return src.replace(/^#version 300 es/m, '#version 410').replace(/^\s*precision\s+\w+\s+\w+\s*;\s*$/gm, '');
 }
 
 const has = (bin, args) => { const r = spawnSync(bin, args, { encoding: 'utf8' }); return !r.error && r.status === 0; };
 
-/** Compilateur disponible : glslangValidator, ou l'OpenGL de macOS via un petit outil C compilé une fois. */
+/** Available compiler: glslangValidator, or macOS OpenGL through a small C tool compiled once. */
 export function findCompiler() {
-  if (has('glslangValidator', ['--version'])) return { kind: 'glslang', bin: 'glslangValidator', label: 'glslangValidator (GLSL ES 3.00 strict)' };
+  if (has('glslangValidator', ['--version'])) return { kind: 'glslang', bin: 'glslangValidator', label: 'glslangValidator (strict GLSL ES 3.00)' };
   if (process.platform === 'darwin' && has('clang', ['--version'])) {
     const src = path.join(HERE, 'glcompile.c');
     const sum = crypto.createHash('sha1').update(fs.readFileSync(src)).digest('hex').slice(0, 10);
@@ -116,7 +116,7 @@ export function findCompiler() {
 }
 
 /**
- * Compile chaque étape ; renvoie une ligne par étape.
+ * Compiles each stage; returns one line per stage.
  * @returns {{name:string, stage:'vert'|'frag', ok:boolean, log:string}[]}
  */
 export function compileShaders(list, compiler) {
@@ -135,11 +135,11 @@ export function compileShaders(list, compiler) {
       });
     }
     const r = spawnSync(compiler.bin, files.map((f) => f.file), { encoding: 'utf8' });
-    if (r.error || (r.status !== 0 && r.status !== 1)) throw new Error('compilateur OpenGL : ' + (r.stderr || (r.error && r.error.message) || 'échec').trim());
+    if (r.error || (r.status !== 0 && r.status !== 1)) throw new Error('OpenGL compiler: ' + (r.stderr || (r.error && r.error.message) || 'failed').trim());
     const lines = r.stdout.split('\n');
     return files.map((f) => {
       const i = lines.findIndex((l) => l.endsWith(' ' + f.file));
-      if (i < 0) return { name: f.name, stage: f.stage, ok: false, log: 'pas de résultat' };
+      if (i < 0) return { name: f.name, stage: f.stage, ok: false, log: 'no result' };
       const log = [];
       for (let j = i + 1; j < lines.length && !/^(OK|FAIL) /.test(lines[j]); j++) if (lines[j].trim()) log.push(lines[j].trim());
       return { name: f.name, stage: f.stage, ok: lines[i].startsWith('OK'), log: log.join('\n') };

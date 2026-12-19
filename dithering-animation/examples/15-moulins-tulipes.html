@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moulins et tulipes — diorama tramé</title>
+<title>Windmills and tulips — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Polder hollandais du Siècle d'or, matin de printemps, vue isométrique : moulins sur la digue,
-// bandes de tulipes, pont-levis blanc, barque à voile, gardeuse d'oies, vaches, nuages.
+// A Dutch polder in the Golden Age, a spring morning, isometric view: windmills on the dyke,
+// strips of tulips, a white drawbridge, a sailing barge, a goose girl, cows, clouds.
 const K = Dither.kit, P = 24, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
 const C = { ink: '#0c1016', slate: '#1f2b38', steel: '#3a5068', blue: '#5e7d99', sky: '#93b3cc', mist: '#d2e4f0', white: '#ffffff',
   moss: '#2e4a24', leaf: '#4d7536', grass: '#7eaa4a', lime: '#c3dd7a', red: '#e8263b', orange: '#ff7a3d', yellow: '#ffd23f', pink: '#b8467c', brown: '#6d4c3a' };
 const MILLS = [[-18, -5.4], [0, -5.4], [18, -5.4]], BRIDGE = -8, WL = -0.35;
 
-// Profil de la digue : lit du canal, berges, chemin de halage, buttes des moulins.
+// Profile of the dyke: canal bed, banks, towpath, windmill mounds.
 function dike(x, z) {
   const a = Math.abs(z);
   let h = a < 2.2 ? -1.1 : a < 2.9 ? -1.1 + 1.5 * S(2.2, 2.9, a) : 0.4 * (1 - S(4.3, 5.6, a));
@@ -71,7 +71,7 @@ function goose() {
 }
 
 Dither.diorama({
-  title: 'Moulins et tulipes',
+  title: 'Windmills and tulips',
   palette: 'tulips',
   period: P,
   still: 3.5,
@@ -97,7 +97,7 @@ Dither.diorama({
       waves: [{ dir: [1, 0.3], amp: 0.03, len: 5, cycles: 5 }, { dir: [-0.4, 1], amp: 0.02, len: 3, cycles: 8 }] });
     k.add(canal.mesh);
 
-    // Fossés, parcelles en bandes, têtes de tulipes instanciées près du sujet.
+    // Ditches, fields in strips, instanced tulip heads near the subject.
     for (let i = -6; i <= 6; i++) for (const s of [-1, 1]) still.add(K.box(0.9, 0.05, 70, C.blue, { x: 14 * i, z: s * 40.6, cast: false }));
     for (const z of [19.5, 33.5, 47.5]) for (const s of [-1, 1]) still.add(K.box(170, 0.05, 0.9, C.blue, { z: s * z, cast: false }));
     const heads = [];
@@ -123,7 +123,7 @@ Dither.diorama({
     heads.forEach(([x, z, c], i) => { tulips.setMatrixAt(i, m4.makeTranslation(x, 0, z)); tulips.setColorAt(i, col.set(c)); });
     k.add(tulips);
 
-    // Moulins, ferme, meule à toit mobile, peupliers, saules.
+    // Windmills, farm, haystack with a sliding roof, poplars, willows.
     const mills = MILLS.map(([x, z]) => mill(x, z, still));
     mills.forEach((m) => k.add(m.hub));
     const house = K.house({ x: -9, z: 11, w: 4.6, d: 3.6, h: 2.2, roofH: 2.4, wall: C.brown, roofColor: C.slate, windowColor: C.mist, chimney: true, chimneyColor: C.brown, doorColor: C.leaf });
@@ -138,7 +138,7 @@ Dither.diorama({
     for (let i = 0; i < 7; i++) poplars.push(k.add(K.tree.cypress({ x: -40 + i * 3.2, z: 6.6, h: 6 + (i % 2), r: 0.75, color: C.leaf, color2: C.grass, trunk: C.brown, seed: i })));
     for (let i = 0; i < 6; i++) poplars.push(k.add(K.tree.cypress({ x: 26 + i * 3.2, z: -7.2, h: 6.5 - (i % 2), r: 0.75, color: C.leaf, color2: C.grass, trunk: C.brown, seed: 9 + i })));
 
-    // Pont-levis blanc : tablier et balancier pivotent ensemble, chaînes verticales.
+    // White drawbridge: deck and balance beam pivot together, vertical chains.
     for (const s of [-1, 1]) {
       still.add(K.box(0.24, 4.1, 0.24, C.white, { x: BRIDGE + s * 1.35, y: 0.3, z: -3.1 }));
       still.add(K.box(0.24, 4.1, 0.24, C.white, { x: BRIDGE + s * 1.35, y: 0.3, z: -3.9 }));
@@ -156,7 +156,7 @@ Dither.diorama({
     beam.add(K.box(2.6, 0.6, 0.7, C.slate, { z: -3 }));
     k.add(deck, beam, chains);
 
-    // Barque, gardeuse d'oies et ses oies, vaches pie noire.
+    // Barge, goose girl and her geese, black-and-white cows.
     const boat = K.boat({ len: 3.4, width: 1.2, hull: C.slate, deck: C.brown, stripe: C.orange, sailColor: C.white, mast: 3.1, trim: 0.35 });
     boat.rotation.order = 'YXZ';
     k.add(boat);
@@ -192,7 +192,7 @@ Dither.diorama({
     s.poplars.forEach((p, i) => K.sway(p, t, L, 0.03, 2, i));
     s.mills.forEach((m, i) => { m.rotor.rotation.x = -TAU * [2, 3, 2][i] * ph - i * 0.4; });
 
-    // Rafale qui traverse les champs : les têtes de tulipes s'inclinent sous le vent.
+    // A gust crossing the fields: the tulip heads bow in the wind.
     const a = s.tulips.instanceMatrix.array;
     s.heads.forEach(([x, z], i) => {
       const w = 0.16 * (0.5 + 0.5 * Math.sin(TAU * 3 * ph - 0.22 * (x + z)));
@@ -200,7 +200,7 @@ Dither.diorama({
     });
     s.tulips.instanceMatrix.needsUpdate = true;
 
-    // Barque : traversée, demi-tour à l'appontement, retour.
+    // Barge: crossing, turns at the landing stage, comes back.
     let bx, yaw;
     if (ph < 0.4) { bx = -22 + 46 * E(ph / 0.4); yaw = 0; }
     else if (ph < 0.5) { bx = 24; yaw = Math.PI * E((ph - 0.4) / 0.1); }
@@ -212,7 +212,7 @@ Dither.diorama({
     s.deck.rotation.x = s.beam.rotation.x = -lift;
     s.chains.position.set(BRIDGE, 0.42 + 5.8 * Math.sin(lift), -2.9 + 5.8 * Math.cos(lift));
 
-    // Gardeuse d'oies : deux haltes par tour, les oies picorent pendant les haltes.
+    // Goose girl: two stops per lap, the geese peck during the stops.
     const u = ph + Math.sin(TAU * 2 * ph) * 0.85 / (TAU * 2), speed = 1 + 0.85 * Math.cos(TAU * 2 * ph);
     K.follow(s.girl.group, s.lane, u);
     s.girl.pose(u * s.steps, k.clamp(speed));

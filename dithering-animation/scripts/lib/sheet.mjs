@@ -1,4 +1,4 @@
-// Planche contact : vignettes RGBA en grille, légendes à la police bitmap du moteur.
+// Contact sheet: RGBA thumbnails in a grid, captions in the engine's bitmap font.
 import { loadEngine } from './engine.mjs';
 import { upscale } from './png.mjs';
 
@@ -11,7 +11,7 @@ function fillRect(img, W, x, y, w, h, c) {
   }
 }
 
-/** Écrit un texte (majuscules conseillées) à la police 5x7 du moteur. */
+/** Writes text (capitals recommended) in the engine's 5x7 font. */
 export function drawText(img, W, H, str, x, y, scale, color) {
   const D = loadEngine();
   D.font.draw(String(str), x, y, scale, (px, py, s) => {
@@ -22,7 +22,7 @@ export function drawText(img, W, H, str, x, y, scale, color) {
 
 /**
  * @param {{w:number,h:number,rgba:Uint8Array|Uint8ClampedArray,label:string,sub?:string}[]} tiles
- * @param {{cols?:number,cell?:[number,number],title?:string}} [o] cell : taille des vignettes (recadrées/centrées)
+ * @param {{cols?:number,cell?:[number,number],title?:string}} [o] cell: thumbnail size (cropped/centred)
  */
 export function contactSheet(tiles, o = {}) {
   const cols = o.cols || 4;
@@ -51,7 +51,7 @@ export function contactSheet(tiles, o = {}) {
   return { w: W, h: H, rgba: img };
 }
 
-/** Réduction par moyenne de blocs d × d (images en couleurs continues : CRT, halftone…). */
+/** Reduction by d × d block averaging (continuous-colour images: CRT, halftone…). */
 export function boxDown(w, h, rgba, d) {
   if (d <= 1) return { w, h, rgba };
   const W = Math.floor(w / d), H = Math.floor(h / d), out = new Uint8Array(W * H * 4), n = d * d;
@@ -67,7 +67,7 @@ export function boxDown(w, h, rgba, d) {
   return { w: W, h: H, rgba: out };
 }
 
-/** Met une vignette à la taille d'une cellule par un facteur entier : ×k (pixels nets) ou ÷d (moyenne). */
+/** Fits a thumbnail to a cell by a whole factor: ×k (sharp pixels) or ÷d (averaged). */
 export function fitTile(t, cw, ch) {
   const fit = Math.min(cw / t.w, ch / t.h);
   const r = fit >= 1 ? upscale(t.w, t.h, t.rgba, Math.floor(fit)) : boxDown(t.w, t.h, t.rgba, Math.ceil(1 / fit));
@@ -75,7 +75,7 @@ export function fitTile(t, cw, ch) {
 }
 
 /**
- * Planches de cols × rows vignettes, découpées en plusieurs fichiers au besoin.
+ * Sheets of cols × rows thumbnails, split into several files if needed.
  * @param {{w:number,h:number,rgba:Uint8Array,label:string,sub?:string}[]} tiles
  * @param {{cell?:[number,number],cols?:number,rows?:number,title?:string}} [o]
  * @returns {{w:number,h:number,rgba:Uint8Array}[]}

@@ -1,26 +1,26 @@
 /*!
- * scene-kit.js — briques procédurales pour les dioramas de dither.js (Three.js r180).
- * Terrain, eau animée, végétation, architecture, petites vies (marche, vol, nage), feu,
- * fumée, particules, nuages. Matériaux standard uniquement (aucun GLSL ici) ; toutes les
- * animations sont des fonctions de t qui bouclent sur la période. Licence MIT.
+ * scene-kit.js — procedural building blocks for dither.js dioramas (Three.js r180).
+ * Terrain, animated water, vegetation, architecture, small lives (walking, flying, swimming), fire,
+ * smoke, particles, clouds. Standard materials only (no GLSL here); every
+ * animation is a function of t that loops over the period. MIT licence.
  */
 (function (root) {
   'use strict';
   const D = root.Dither, THREE = root.THREE;
-  if (!D) throw new Error('scene-kit.js : charge dither.js avant');
-  if (!THREE) throw new Error('scene-kit.js : charge vendor/three.min.js avant');
+  if (!D) throw new Error('scene-kit.js: load dither.js first');
+  if (!THREE) throw new Error('scene-kit.js: load vendor/three.min.js first');
   const kit = D.kit;
   const TAU = Math.PI * 2;
   const { clamp, lerp, smoothstep, fract, noise2, fbm2, rng, loopNoise, makeLoop } = D;
 
-  /* ------------------------------------------------------ couleurs, matériaux */
+  /* ---------------------------------------------------- colours, materials */
   const col = (c) => {
     if (c && c.isColor) return c.clone();
     if (Array.isArray(c)) return new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
     return new THREE.Color(c);
   };
   const matCache = new Map();
-  /** Matériau Lambert (facettes par défaut), mis en cache par couleur et options. */
+  /** Lambert material (flat-shaded by default), cached by colour and options. */
   function mat(color, o = {}) {
     const c = col(color == null ? '#ffffff' : color);
     const key = [c.getHexString(), o.flat !== false, !!o.vertexColors, o.emissive ? col(o.emissive).getHexString() : '', o.emissiveIntensity || 1, o.side || 0, o.opacity == null ? 1 : o.opacity, o.map ? o.map.uuid : ''].join('|');
@@ -34,13 +34,13 @@
     if (!o.unique) matCache.set(key, m);
     return m;
   }
-  /** Matériau lumineux non éclairé ; k > 1 dépasse le blanc (rendu HDR) pour les flammes et lampes. */
+  /** Unlit glowing material; k > 1 goes past white (HDR render) for flames and lamps. */
   function glow(color, k = 1.6, o = {}) {
     const m = new THREE.MeshBasicMaterial({ color: col(color).multiplyScalar(k), transparent: o.opacity != null, opacity: o.opacity == null ? 1 : o.opacity, depthWrite: o.opacity == null, side: o.side || THREE.FrontSide, fog: o.fog !== false });
     return m;
   }
 
-  /* --------------------------------------------------------- objets de base */
+  /* ------------------------------------------------------------ basic shapes */
   function place(obj, o = {}) {
     if (o.pos) obj.position.set(o.pos[0], o.pos[1], o.pos[2]);
     else if (o.x != null || o.y != null || o.z != null) obj.position.set(o.x || 0, o.y || 0, o.z || 0);
@@ -56,7 +56,7 @@
     m.receiveShadow = o.receive !== false;
     return place(m, o);
   }
-  // Par défaut la base de l'objet est à y = 0 (on pose les choses au sol) ; o.center pour centrer.
+  // By default the object's base sits at y = 0 (things rest on the ground); o.center to centre it.
   function box(w, h, d, color, o = {}) {
     const g = new THREE.BoxGeometry(w, h, d);
     if (!o.center) g.translate(0, h / 2, 0);
@@ -91,7 +91,7 @@
   function sphere(r, color, o = {}) {
     return mesh(new THREE.SphereGeometry(r, o.seg || 10, o.rings || 8), o.material || mat(color, o), o);
   }
-  // Prisme triangulaire (toits à deux pans, frontons) : largeur w, hauteur h, profondeur d.
+  // Triangular prism (gable roofs, pediments): width w, height h, depth d.
   function prism(w, h, d, color, o = {}) {
     const shape = new THREE.Shape();
     shape.moveTo(-w / 2, 0); shape.lineTo(w / 2, 0); shape.lineTo(0, h); shape.lineTo(-w / 2, 0);
@@ -105,7 +105,7 @@
     return obj;
   }
 
-  /* ---------------------------------------------- textures procédurales (sRGB) */
+  /* ------------------------------------------- procedural textures (sRGB) */
   function dataTex(w, h, fill, o = {}) {
     const data = new Uint8Array(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -124,7 +124,7 @@
   }
   const rgb = (c) => D.parseColor(c);
   const tex = {
-    /** Bruit fractal entre 2 ou 3 couleurs (pierre, sable, herbe). */
+    /** Fractal noise between 2 or 3 colours (stone, sand, grass). */
     noise(o = {}) {
       const S = o.size || 64, cs = (o.colors || ['#777777', '#999999']).map(rgb), sc = o.scale || 6, seed = o.seed || 1;
       return dataTex(S, S, (x, y) => {
@@ -135,7 +135,7 @@
         return [lerp(cs[k][0], cs[k + 1][0], u), lerp(cs[k][1], cs[k + 1][1], u), lerp(cs[k][2], cs[k + 1][2], u)];
       }, o);
     },
-    /** Briques ou pierres de taille. */
+    /** Bricks or dressed stone. */
     bricks(o = {}) {
       const S = o.size || 64, bw = o.brick ? o.brick[0] : 16, bh = o.brick ? o.brick[1] : 8;
       const a = rgb(o.colors ? o.colors[0] : '#a0522d'), b = rgb(o.colors ? o.colors[1] : '#8b4513'), m = rgb(o.mortar || '#d8cfc0');
@@ -147,7 +147,7 @@
         return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
       }, o);
     },
-    /** Planches de bois. */
+    /** Wooden planks. */
     planks(o = {}) {
       const S = o.size || 64, pw = o.plank || 8;
       const a = rgb(o.colors ? o.colors[0] : '#8a6a44'), b = rgb(o.colors ? o.colors[1] : '#6b4a33');
@@ -158,7 +158,7 @@
         return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
       }, o);
     },
-    /** Rayures (auvents, voiles). */
+    /** Stripes (awnings, sails). */
     stripes(o = {}) {
       const S = o.size || 32, n = o.count || 4, cs = (o.colors || ['#c0392b', '#f4efe1']).map(rgb);
       return dataTex(S, S, (x) => cs[Math.floor((x / S) * n * cs.length) % cs.length], o);
@@ -167,10 +167,10 @@
 
   /* ---------------------------------------------------------------- terrain */
   /**
-   * Terrain par fonction de hauteur, couleurs par sommet.
+   * Terrain from a height function, with per-vertex colours.
    * @param {{size?:number[], seg?:number[], height:(x:number,z:number)=>number,
    *   color?:(x:number,y:number,z:number,slope:number)=>any, colors?:string[], flat?:boolean, x?:number, z?:number}} o
-   * Sans `color` : herbe, terre et roche selon la pente (`colors` = [herbe, herbe sombre, terre, roche]).
+   * Without `color`: grass, earth and rock by slope (`colors` = [grass, dark grass, earth, rock]).
    */
   function terrain(o) {
     const [W, Dz] = o.size || [80, 80];
@@ -199,16 +199,16 @@
     m.userData.heightAt = o.height;
     return m;
   }
-  // Bosse douce (collines, îlots) : 1 au centre, 0 au-delà du rayon.
+  // Smooth bump (hills, islets): 1 at the centre, 0 beyond the radius.
   function bump(x, z, cx, cz, r, sharp = 2) {
     const d = Math.hypot(x - cx, z - cz) / r;
     return d >= 1 ? 0 : Math.pow(0.5 + 0.5 * Math.cos(Math.PI * d), sharp * 0.5);
   }
 
-  /* ------------------------------------------------------------- eau animée */
+  /* --------------------------------------------------------- animated water */
   /**
-   * Plan d'eau à facettes, houle et écume animées sur le CPU (boucle parfaite).
-   * depthAt(x,z) : profondeur (>0 dans l'eau) pour l'écume du rivage.
+   * Faceted water plane, with swell and foam animated on the CPU (exact loop).
+   * depthAt(x,z): depth (>0 in the water) for the shoreline foam.
    */
   function water(o = {}) {
     const [W, Dz] = o.size || [120, 120];
@@ -228,7 +228,7 @@
     const cols = new Float32Array(n * 3);
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     const deep = col(o.deep || '#1c2a4a'), mid = col(o.mid || '#234f7a'), shallow = col(o.shallow || '#4fb3c8'), foam = col(o.foam || '#f4efe1');
-    // Embrun : teinte intermédiaire prise dans la palette (jamais un mélange gris bleu/crème).
+    // Spray: an in-between shade taken from the palette (never a grey mix of blue and cream).
     const spray = col(o.spray || '#a8e0e0');
     const crestGrain = o.crestGrain == null ? 0.8 : o.crestGrain;
     const waves = o.waves || [{ dir: [0.8, 0.6], amp: 0.12, len: 9, cycles: 4 }, { dir: [-0.5, 0.85], amp: 0.07, len: 4.5, cycles: 7 }];
@@ -270,7 +270,7 @@
     return { mesh: m, update, heightAt: (x, z, t) => level + waves.reduce((s, w) => s + w.amp * Math.sin(TAU * w.cycles * t / P - w.k * (w.dx * x + w.dz * z)), 0) };
   }
 
-  /* -------------------------------------------------------------- végétation */
+  /* -------------------------------------------------------------- vegetation */
   const tree = {
     olive(o = {}) {
       const R = rng(o.seed || 1), h = o.h || 2.6, g = new THREE.Group();
@@ -362,7 +362,7 @@
     for (let i = 0; i < n; i++) g.add(blob((o.r || 0.5) * (0.7 + R() * 0.5), c[i % c.length], { jitter: 0.3, seed: i + 11, squash: 0.8, x: (R() - 0.5) * (o.r || 0.5) * 1.6, y: (o.r || 0.5) * 0.5, z: (R() - 0.5) * (o.r || 0.5) * 1.6 }));
     return place(g, o);
   }
-  // Petites touffes / fleurs instanciées sur une zone (positions filtrées par `where`).
+  // Small instanced tufts / flowers over an area (positions filtered by `where`).
   function tufts(o = {}) {
     const R = rng(o.seed || 13), count = o.count || 400;
     const geo = o.geometry || new THREE.ConeGeometry(o.r || 0.12, o.h || 0.35, 4);
@@ -389,7 +389,7 @@
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
     return im;
   }
-  // Balancement au vent, bouclé : amplitude en radians, cycles entiers par période.
+  // Looped sway in the wind: amplitude in radians, whole cycles per period.
   function sway(obj, t, L, amp = 0.03, cycles = 2, seed = 0) {
     obj.rotation.z = amp * L.sin(t, cycles, seed * 0.137);
     obj.rotation.x = amp * 0.6 * L.sin(t, cycles + 1, seed * 0.311 + 0.25);
@@ -403,7 +403,7 @@
     g.add(box(r * 2.7, 0.22, r * 2.7, c, { y: h - 0.22 }));
     return place(g, o);
   }
-  /** Temple à colonnade (stylobate, colonnes, entablement, frontons, toit). */
+  /** Colonnaded temple (stylobate, columns, entablature, pediments, roof). */
   function temple(o = {}) {
     const w = o.w || 10, d = o.d || 6.5, nx = o.colsX || 6, nz = o.colsZ || 4, ch = o.colH || 4;
     const marble = o.marble || '#f4efe1', shade = o.marble2 || '#d9c6a0', trim = o.trim || '#c0392b', gold = o.gold || '#e8b04a', roof = o.roof || '#a8875a';
@@ -422,7 +422,7 @@
     g.add(box(w + 1.2, 0.16, d + 1.2, gold, { y: top + 0.75 }));
     const pd = prism(w + 1.2, 1.5, d + 1.2, marble, { y: top + 0.91 });
     g.add(pd);
-    // pans du toit
+    // roof slopes
     const slope = Math.atan2(1.5, (w + 1.2) / 2), len = Math.hypot(1.5, (w + 1.2) / 2) + 0.25;
     for (const s of [-1, 1]) {
       const p = box(len, 0.16, d + 1.6, roof, { center: true });
@@ -430,13 +430,13 @@
       p.rotation.z = -s * slope;
       g.add(p);
     }
-    // acrotère doré au faîte
+    // gilded acroterion on the ridge
     g.add(sphere(0.22, gold, { y: top + 2.55, z: d / 2 + 0.6 }));
     g.add(sphere(0.22, gold, { y: top + 2.55, z: -d / 2 - 0.6 }));
     g.userData.height = top + 2.6;
     return place(g, o);
   }
-  /** Maison simple : murs, toit (deux pans, croupe, plat, dôme), porte, fenêtres, cheminée. */
+  /** Simple house: walls, roof (gable, hip, flat, dome), door, windows, chimney. */
   function house(o = {}) {
     const w = o.w || 3, d = o.d || 3, h = o.h || 2.4, g = new THREE.Group();
     const wall = o.wall || '#f4efe1', roofC = o.roofColor || '#c0392b', dark = o.dark || '#1c2a4a';
@@ -486,7 +486,7 @@
     g.add(cone(0.3, 0.2, o.cap || '#3b2a22', { y: h + 0.42, seg: 4 }));
     return place(g, o);
   }
-  /** Marches le long d'un chemin, posées sur heightAt ; renvoie un groupe statique. */
+  /** Steps along a path, set on heightAt; returns a static group. */
   function steps(pathObj, o = {}) {
     const g = new THREE.Group(), n = o.count || 30, w = o.width || 2.6, depth = o.depth || 1.0;
     const cs = o.colors || ['#f4efe1', '#d9c6a0'];
@@ -494,7 +494,7 @@
       const u = (o.from || 0) + ((o.to == null ? 1 : o.to) - (o.from || 0)) * (i / (n - 1));
       const a = pathObj.at(u);
       const y = o.heightAt ? o.heightAt(a.p.x, a.p.z) : a.p.y;
-      // profondeur le long du chemin (axe x local), largeur en travers (axe z local)
+      // depth along the path (local x axis), width across it (local z axis)
       const s = box(depth, Math.max(0.2, y + 0.25 - (o.floor || 0)), w, cs[i % cs.length], { x: a.p.x, y: o.floor || 0, z: a.p.z });
       s.rotation.y = a.yaw;
       g.add(s);
@@ -519,7 +519,7 @@
     }
     return g;
   }
-  /** Bateau : coque effilée, mât, voile (latine ou carrée). */
+  /** Boat: tapered hull, mast, sail (lateen or square). */
   function boat(o = {}) {
     const len = o.len || 4, wid = o.width || 1.3, g = new THREE.Group();
     const shape = new THREE.Shape();
@@ -538,7 +538,7 @@
       else { sail.moveTo(0, 0); sail.lineTo(-len * 0.45, 0.1); sail.lineTo(0, mh * 0.85); sail.lineTo(0, 0); }
       const sg = new THREE.ShapeGeometry(sail);
       const s = mesh(sg, mat(o.sailColor || '#f4efe1', { side: THREE.DoubleSide }), { y: 0.95 });
-      // Voile bordée en biais (trim, radians) : elle reste lisible quel que soit le cap.
+      // Sail trimmed at an angle (trim, radians): it stays readable whatever the heading.
       s.rotation.y = o.square ? Math.PI / 2 : (o.trim == null ? 0.45 : o.trim);
       g.add(s);
       g.userData.sail = s;
@@ -546,12 +546,12 @@
     return place(g, o);
   }
 
-  /* ---------------------------------------------------------- petites vies */
-  /** Silhouette humaine articulée ; pose(phase, amount) pour la marche. */
+  /* ------------------------------------------------------------ small lives */
+  /** Articulated human figure; pose(phase, amount) for walking. */
   function figure(o = {}) {
     const h = o.h || 1.6, g = new THREE.Group(), body = o.body || '#c0392b', skin = o.skin || '#e0b088', legs = o.legs || '#3b2a22';
     const hip = h * 0.48;
-    // regarde vers +x, comme tout ce que `follow` déplace
+    // faces +x, like everything `follow` moves
     const torso = box(h * 0.17, h * 0.32, h * 0.28, body, { y: hip });
     g.add(torso);
     if (o.robe) g.add(cone(h * 0.24, hip + 0.02, body, { seg: 6 }));
@@ -581,7 +581,7 @@
     pose(0, 0);
     return { group: place(g, o), pose, parts: { torso, head, lL, lR, aL, aR } };
   }
-  /** Quadrupède (chèvre, chien, cheval, cerf, renard) ; pose(phase) anime les pattes. */
+  /** Quadruped (goat, dog, horse, deer, fox); pose(phase) animates the legs. */
   function quadruped(o = {}) {
     const s = o.size || 1, g = new THREE.Group(), c = o.color || '#f4efe1', c2 = o.color2 || c, legC = o.legs || c2;
     const bodyL = (o.long || 1.1) * s, bodyH = 0.45 * s, legH = (o.legH || 0.55) * s;
@@ -619,7 +619,7 @@
     pose(0, 0);
     return { group: place(g, o), pose, graze, parts: { torso, neck, legs, tail } };
   }
-  /** Oiseau en V ; flap(phase) bat des ailes. */
+  /** V-shaped bird; flap(phase) beats the wings. */
   function bird(o = {}) {
     const s = o.size || 1, g = new THREE.Group(), c = o.color || '#f4efe1';
     g.add(box(0.5 * s, 0.12 * s, 0.14 * s, c, { center: true, cast: o.cast === true }));
@@ -650,7 +650,7 @@
     const swim = (phase) => { tail.rotation.y = Math.sin(phase * TAU) * 0.5; body.rotation.y = -Math.sin(phase * TAU) * 0.08; };
     return { group: place(g, o), swim };
   }
-  /** Chemin lissé (Catmull-Rom) : at(u) -> { p, tangent, yaw } avec yaw pour un objet qui regarde +x. */
+  /** Smoothed path (Catmull-Rom): at(u) -> { p, tangent, yaw }, yaw being for an object facing +x. */
   function path(points, closed = true, o = {}) {
     const pts = points.map((q) => new THREE.Vector3(q[0], q[1] || 0, q[2] != null ? q[2] : q[1]));
     if (points[0].length === 2) pts.forEach((v, i) => v.set(points[i][0], 0, points[i][1]));
@@ -663,7 +663,7 @@
     };
     return { curve, at, length: curve.getLength(), closed };
   }
-  /** Place un objet sur le chemin, orienté (axe +x vers l'avant), posé sur heightAt si fourni. */
+  /** Places an object on the path, oriented (+x axis forward), set on heightAt if given. */
   function follow(obj, pathObj, u, heightAt, yOff = 0) {
     const a = pathObj.at(u);
     obj.position.set(a.p.x, (heightAt ? heightAt(a.p.x, a.p.z) : a.p.y) + yOff, a.p.z);
@@ -671,8 +671,8 @@
     return a;
   }
 
-  /* --------------------------------------------------------------- effets */
-  /** Flamme : cônes lumineux qui vacillent + lumière ponctuelle optionnelle. */
+  /* ---------------------------------------------------------------- effects */
+  /** Flame: flickering glowing cones + an optional point light. */
   function fire(o = {}) {
     const g = new THREE.Group(), s = o.size || 1, seed = o.seed || 1;
     const layers = [
@@ -697,7 +697,7 @@
     };
     return { group: place(g, o), update, light };
   }
-  /** Fumée en bouffées qui montent et s'estompent ; boucle parfaite (cycles entiers). */
+  /** Smoke in puffs that rise and fade; exact loop (whole cycles). */
   function smoke(o = {}) {
     const g = new THREE.Group(), n = o.count || 8, P = o.period || 12, cycles = o.cycles || 2;
     const geo = new THREE.IcosahedronGeometry(1, 0);
@@ -722,8 +722,8 @@
     return { group: place(g, o), update };
   }
   /**
-   * Particules instanciées bouclées : rain, snow, motes, fireflies, petals, leaves, bubbles, embers, sparks.
-   * area = [largeur, hauteur, profondeur] centrée sur (x, y0 + h/2, z).
+   * Looped instanced particles: rain, snow, motes, fireflies, petals, leaves, bubbles, embers, sparks.
+   * area = [width, height, depth] centred on (x, y0 + h/2, z).
    */
   function particles(o = {}) {
     const kind = o.kind || 'snow', n = o.count || 300, P = o.period || 12, R = rng(o.seed || 21);
@@ -767,7 +767,7 @@
           z += wind[1] * u * 3;
           sc = kind === 'bubbles' ? 0.6 + u * 0.8 : Math.max(0.05, 1 - u);
         } else {
-          // motes / fireflies : errance bouclée autour d'un point.
+          // motes / fireflies: looped wandering around a point.
           y = y0 + s.y * ah + Math.sin(TAU * (ph * cyc + s.p)) * 0.6;
           x += Math.sin(TAU * (ph + s.q)) * 1.2;
           z += Math.cos(TAU * (ph * 2 + s.p)) * 1.2;
@@ -784,7 +784,7 @@
     update(0);
     return { object: im, update };
   }
-  /** Nuages en amas de boules, qui dérivent et reviennent (enroulement hors champ). */
+  /** Clouds made of clustered balls that drift and come back (wrapping off screen). */
   function clouds(o = {}) {
     const g = new THREE.Group(), n = o.count || 6, R = rng(o.seed || 31), P = o.period || 12;
     const span = o.span || 120, cyc = o.cycles || 1, items = [];
@@ -805,13 +805,13 @@
     update(0);
     return { group: g, update };
   }
-  /** Lumière ponctuelle qui vacille (lanternes, fenêtres). */
+  /** Flickering point light (lanterns, windows). */
   function flicker(light, t, L, base, amount = 0.25, seed = 0, cycles = 5) {
     light.intensity = base * (1 - amount / 2 + amount * L.noise(t, seed, cycles));
   }
 
-  /* ---------------------------------------------- fusion des objets statiques */
-  /** Fusionne les maillages statiques d'un groupe par matériau (moins d'appels de dessin). */
+  /* ------------------------------------------------- merging static objects */
+  /** Merges a group's static meshes by material (fewer draw calls). */
   function bake(grp) {
     grp.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(grp.matrixWorld).invert();

@@ -1,28 +1,28 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Port des aéronefs — diorama tramé</title>
+<title>Airship harbour — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Port aérien accroché à un rocher volant, rétrofuturisme vers 1900, heure dorée d'un soir d'été,
-// humeur d'aventure : quais de bois au-dessus du vide, dirigeables à l'amarre et en approche,
-// hélices, grue qui charge une nacelle, fanions, cascade qui se perd dans le vide, mer de nuages.
+// An air harbour clinging to a flying rock, retro-futurism around 1900, golden hour on a summer evening,
+// a mood of adventure: wooden quays over the void, airships moored and coming in,
+// propellers, a crane loading a gondola, pennants, a waterfall lost in the void, a sea of clouds.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
-// Palette « Cristal (FF) » nommée : chaque couleur de la scène vient d'ici.
+// Named "Crystal (FF)" palette: every colour in the scene comes from it.
 const C = {
   ink: '#0d0f3a', navy: '#18216b', blue: '#2537a3', azure: '#3a5ad1', sky: '#6f8ff0', ice: '#b6c9ff',
   white: '#ffffff', cream: '#fff0a8', gold: '#f2c14e', amber: '#c47f2a', wood: '#7a4219', bark: '#3d1f12',
   crimson: '#8c1f3b', rose: '#d64b6a', mint: '#7fe0c4',
 };
 
-/* ------------------------------------------------------------------ rocher */
-// Plateau : ovale irrégulier, butte à l'arrière pour la capitainerie.
+/* -------------------------------------------------------------------- rock */
+// Plateau: an irregular oval, a mound at the back for the harbour master's tower.
 const ISLE = {
   x: 0, z: 0, seed: 3, depth: 25, tip: [1.5, -2],
   radius: (a) => 13 * (1 + 0.2 * Math.cos(2 * a) + 0.07 * Math.sin(3 * a + 1.3) + 0.05 * Math.sin(5 * a + 0.4)),
@@ -31,7 +31,7 @@ const ISLE = {
 const TOP = ISLE.top;
 const rimAt = (a, inset = 0) => { const r = ISLE.radius(a) - inset, x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, TOP(x, z), z]; };
 
-// Point de la falaise : s = 0 au bord du plateau, s = 1 à la pointe sous le rocher.
+// Point on the cliff: s = 0 at the edge of the plateau, s = 1 at the tip under the rock.
 function cliffAt(o, a, s) {
   const rr = o.radius(a), ca = Math.cos(a), sa = Math.sin(a);
   const ey = o.top(o.x + ca * rr, o.z + sa * rr), yTip = o.top(o.x, o.z) - o.depth;
@@ -41,7 +41,7 @@ function cliffAt(o, a, s) {
   return [cx + ca * r, ey + (yTip - ey) * Math.pow(s, 1.1), cz + sa * r];
 }
 
-// Rocher volant en un seul maillage : plateau polaire puis cône renversé, une couleur par facette.
+// Flying rock in a single mesh: polar plateau then an upside-down cone, one colour per facet.
 function floatingRock(o) {
   const NT = o.sectors || 48, RK = o.rings || 6, CM = o.cliff || 14, rows = [];
   for (let i = 1; i <= RK + CM; i++) {
@@ -79,7 +79,7 @@ function floatingRock(o) {
   return K.mesh(g, K.mat('#ffffff', { vertexColors: true }));
 }
 
-// Couleurs : herbe dorée au soleil couchant, strates de grès, bande rouge, pointe sombre.
+// Colours: grass gilded by the setting sun, sandstone strata, a red band, a dark tip.
 function rockColor(x, y, z, s, a) {
   if (s === 0) {
     const n = Dither.fbm2(x * 0.14, z * 0.14, 2, 11);
@@ -97,7 +97,7 @@ function rockColor(x, y, z, s, a) {
   if (d < 18.5) return C.amber;
   return d < 21 ? C.wood : C.bark;
 }
-// Cristaux de lévitation plantés sous le rocher : octaèdres menthe et blancs, pointe vers le vide.
+// Levitation crystals set under the rock: mint and white octahedra, point towards the void.
 function crystals(R, mat, matW) {
   const g = new THREE.Group(), geo = new THREE.OctahedronGeometry(0.5, 0), up = new THREE.Vector3(0, -1, 0);
   for (let i = 0; i < 16; i++) {
@@ -114,8 +114,8 @@ function crystals(R, mat, matW) {
   return g;
 }
 
-/* ------------------------------------------------------------- charpentes */
-// Poutre (cylindre) d'un point à un autre : étais, haubans, cordes.
+/* ---------------------------------------------------------------- timbers */
+// Beam (cylinder) from one point to another: struts, stays, ropes.
 function beam(a, b, r, color) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
   const m = K.cyl(r, r, d.length(), color, { center: true, seg: 5 });
@@ -123,7 +123,7 @@ function beam(a, b, r, color) {
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   return m;
 }
-// Quai en porte-à-faux : plancher, garde-corps, étais obliques ancrés dans la falaise.
+// Cantilevered quay: decking, railing, slanting struts anchored in the cliff.
 function pier(o) {
   const g = new THREE.Group(), dx = Math.cos(o.angle), dz = Math.sin(o.angle);
   const at = (d, side = 0, y = o.y) => [o.root[0] + dx * d - dz * side, y, o.root[2] + dz * d + dx * side];
@@ -141,7 +141,7 @@ function pier(o) {
   }
   return { group: g, at };
 }
-// Mât d'amarrage : treillis de quatre montants, anneau doré au sommet.
+// Mooring mast: a lattice of four uprights, a gold ring at the top.
 function mooringMast(p, h) {
   const g = new THREE.Group(), [x, y, z] = p, foot = 0.7, head = 0.18;
   const corner = (k, f) => { const a = (k / 4) * TAU + Math.PI / 4, w = foot + (head - foot) * f; return [x + Math.cos(a) * w, y + h * f, z + Math.sin(a) * w]; };
@@ -152,7 +152,7 @@ function mooringMast(p, h) {
   g.add(K.cyl(0.32, 0.32, 0.3, C.gold, { x, y: y + h, z, seg: 10 }));
   return g;
 }
-// Capitainerie : tour de pierre claire, galerie, toit d'ardoise bleue, fenêtres allumées.
+// Harbour master's tower: pale stone, gallery, blue slate roof, lit windows.
 function harbourTower(x, z) {
   const y = TOP(x, z) - 0.3, g = new THREE.Group(), H = 5.6;
   g.add(K.cyl(1.6, 1.9, H, C.cream, { x, y, z, seg: 10 }));
@@ -164,14 +164,14 @@ function harbourTower(x, z) {
     const a = (i / 6) * TAU + 0.3, r = 1.72;
     g.add(K.box(0.12, 0.75, 0.45, null, { material: K.glow(C.cream, 1.25), x: x + Math.cos(a) * r, y: y + 1.6 + (i % 2) * 1.8, z: z + Math.sin(a) * r, ry: -a, cast: false }));
   }
-  // moyeu de la roue à vent, tourné vers la caméra
+  // hub of the wind wheel, turned towards the camera
   const fx = Math.sin(0.52), fz = Math.cos(0.52);
   g.add(K.cyl(0.35, 0.35, 0.8, C.gold, { center: true, x: x + fx * 1.9, y: y + 3.6, z: z + fz * 1.9, rx: Math.PI / 2, ry: 0.52 }));
   return { group: g, rotor: [x + fx * 2.35, y + 3.6, z + fz * 2.35], vane: [x, y + H + 5.6, z] };
 }
 
-/* --------------------------------------------------------------- dirigeable */
-// Hélice : moyeu et pales qui tournent autour de l'axe x local (axe z si side : vue de profil).
+/* ----------------------------------------------------------------- airship */
+// Propeller: hub and blades turning about the local x axis (z axis if side: seen in profile).
 function propeller(parent, x, y, z, r, blades, color, width = 0.22, side = false) {
   const hub = new THREE.Group();
   hub.position.set(x, y, z);
@@ -183,11 +183,11 @@ function propeller(parent, x, y, z, r, blades, color, width = 0.22, side = false
     hub.add(arm);
   }
   hub.add(K.sphere(r * 0.16, C.gold, { seg: 6, rings: 4, cast: false }));
-  hub.name = 'hélice';
+  hub.name = 'propeller';
   parent.add(hub);
   return hub;
 }
-// Dirigeable rétro : ballon cerclé d'or, ailerons en croix, nacelle vitrée, moteurs à hélices.
+// Retro airship: gold-hooped envelope, cross fins, glazed gondola, propeller engines.
 function airship(o) {
   const g = new THREE.Group(), L = o.len, R = o.r, cy = R + o.gap, props = [];
   const env = K.sphere(1, o.envelope, { seg: 18, rings: 10 });
@@ -218,8 +218,8 @@ function airship(o) {
   return { group: g, props, height: cy + R, cargo: [gw * 0.05, 0, R * 0.35 + 0.65] };
 }
 
-/* ------------------------------------------------------------- petites vies */
-// Guirlande de fanions : corde en chaînette, triangles pivotant autour de la corde.
+/* ------------------------------------------------------------- small lives */
+// Pennant garland: rope in a catenary, triangles swinging about the rope.
 function bunting(a, b, n, sag, colors) {
   const g = new THREE.Group(), flags = [];
   const P0 = new THREE.Vector3(...a), P1 = new THREE.Vector3(...b), d = P1.clone().sub(P0);
@@ -233,12 +233,12 @@ function bunting(a, b, n, sag, colors) {
     pivot.rotation.order = 'YXZ';
     pivot.rotation.y = yaw;
     pivot.add(K.mesh(tri, K.mat(colors[i % colors.length], { side: THREE.DoubleSide }), { cast: false }));
-    pivot.name = 'fanion';
+    pivot.name = 'pennant';
     flags.push(pivot);
   }
   return { group: g, flags };
 }
-// Bande d'eau dont les couleurs de sommets défilent (ruisseau du plateau, rideau de la cascade).
+// Strip of water whose vertex colours scroll (plateau stream, curtain of the waterfall).
 function flowStrip(rows, cols, place) {
   const pos = new Float32Array((rows + 1) * (cols + 1) * 3), idx = [], lane = [];
   for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
@@ -266,14 +266,14 @@ function flowStrip(rows, cols, place) {
     }
     col.needsUpdate = true;
   };
-  m.name = 'eau';
+  m.name = 'water';
   return { mesh: m, update };
 }
-// Gouttes de la cascade qui tombent en accélérant, s'étirent puis se dissipent dans le vide.
+// Waterfall drops that fall faster and faster, stretch, then fade into the void.
 function fallingDrops(n, R) {
   const geo = new THREE.BoxGeometry(0.16, 1, 0.16);
   const im = new THREE.InstancedMesh(geo, K.mat('#ffffff'), n);
-  im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; im.name = 'gouttes';
+  im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; im.name = 'drops';
   const seeds = [], c = new THREE.Color(), cols = [C.white, C.ice, C.white, C.sky];
   for (let i = 0; i < n; i++) {
     seeds.push({ p: (i + 0.5) / n, lane: R() - 0.5, out: R() });
@@ -295,9 +295,9 @@ function fallingDrops(n, R) {
   };
   return { mesh: im, update };
 }
-/* ------------------------------------------------------------ nuages toon */
-// Les nuages ne sont pas éclairés par le moteur : leur modelé est calculé ici, en couleurs
-// exactes de la palette (crème au soleil, blanc, glace, ciel dans l'ombre). Pas de gris boueux.
+/* -------------------------------------------------------------- toon clouds */
+// The clouds are not lit by the engine: their shading is computed here, in exact palette
+// colours (cream in the sun, white, ice, sky in the shade). No muddy greys.
 const SUN = new THREE.Vector3(0.85, 0.4, 0.5).normalize();
 const TOON = [C.azure, C.sky, C.ice, C.white, C.cream].map((h) => new THREE.Color(h));
 const toonLevel = (l) => (l > 0.62 ? 4 : l > 0.22 ? 3 : l > -0.12 ? 2 : l > -0.45 ? 1 : 0);
@@ -316,7 +316,7 @@ function toonPaint(geo, o = {}) {
   if (!cloudMat) cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   return cloudMat;
 }
-// Ombre portée du rocher sur la mer de nuages : le rayon vers le soleil traverse-t-il l'île ?
+// Shadow of the rock on the sea of clouds: does the ray towards the sun cross the island?
 function rockShadow(x, y, z) {
   for (let k = 0; k <= 6; k++) {
     const s = k / 6, hy = TOP(0, 0) - ISLE.depth * Math.pow(s, 1.1), d = (hy - y) / SUN.y;
@@ -326,7 +326,7 @@ function rockShadow(x, y, z) {
   }
   return false;
 }
-// Amas de nuages : boules facettées peintes en toon.
+// Cloud clusters: faceted balls painted in toon shading.
 function cloudBank(R, o) {
   const g = new THREE.Group();
   for (let j = 0; j < o.puffs; j++) {
@@ -336,10 +336,10 @@ function cloudBank(R, o) {
     g.add(b);
   }
   g.position.set(o.x, o.y, o.z);
-  g.name = 'nuage';
+  g.name = 'cloud';
   return g;
 }
-// Grue de quai : socle, fût, tête pivotante avec flèche rouge et contrepoids.
+// Quay crane: base, mast, slewing head with a red jib and a counterweight.
 function crane(p) {
   const base = new THREE.Group();
   base.position.set(p[0], p[1], p[2]);
@@ -347,7 +347,7 @@ function crane(p) {
   base.add(K.cyl(0.22, 0.3, 4.4, C.wood, { y: 0.4, seg: 6 }));
   const head = new THREE.Group();
   head.position.y = 4.9;
-  head.name = 'grue';
+  head.name = 'crane';
   head.add(K.box(1.1, 0.9, 1.0, C.gold, { center: true }));
   head.add(K.box(0.5, 0.35, 1.02, null, { material: K.glow(C.cream, 1.1), center: true, x: 0.3, y: 0.1, cast: false }));
   const jib = K.box(6.2, 0.3, 0.3, C.crimson, { center: true, x: 2.9, y: 0.25 });
@@ -358,7 +358,7 @@ function crane(p) {
   const tipLocal = [2.9 + 3.1 * Math.cos(0.16), 0.25 + 3.1 * Math.sin(0.16)];
   return { base, head, tipLocal };
 }
-// Flamme longue en trois segments chaînés : chacun ondule un peu plus que le précédent.
+// Long flame in three chained segments: each sways a little more than the one before.
 function pennant(p, n, len, color) {
   const root = new THREE.Group(), segs = [];
   root.position.set(p[0], p[1], p[2]);
@@ -367,14 +367,14 @@ function pennant(p, n, len, color) {
     const s = new THREE.Group(), h = 0.5 * (1 - i / (n + 0.5));
     s.add(K.box(len, h, 0.05, color, { center: true, x: len / 2, y: -h / 2, cast: false }));
     if (i) s.position.x = len;
-    s.name = 'flamme';
+    s.name = 'flame';
     parent.add(s);
     segs.push(s);
     parent = s;
   }
   return { group: root, segs };
 }
-// Îlot lointain : même rocher, plus petit, couleurs adoucies par la distance.
+// Distant islet: the same rock, smaller, colours softened by distance.
 function islet(o) {
   const y0 = o.y;
   return floatingRock({
@@ -385,14 +385,14 @@ function islet(o) {
   });
 }
 
-/* ------------------------------------------------------------------- scène */
-const PIER_A = Math.PI * 0.96;     // grand quai, vers la gauche
-const PIER_B = -1.05;              // petit quai, à droite vers l'arrière
-const FALL_A = -0.22;              // la cascade tombe sur le flanc droit, contre le ciel
+/* ------------------------------------------------------------------- scene */
+const PIER_A = Math.PI * 0.96;     // big quay, towards the left
+const PIER_B = -1.05;              // small quay, on the right towards the back
+const FALL_A = -0.22;              // the waterfall drops down the right flank, against the sky
 const seg = (ph, a, b) => Dither.clamp((ph - a) / (b - a));
 
 Dither.diorama({
-  title: 'Port des aéronefs',
+  title: 'Airship harbour',
   palette: 'ff',
   period: P,
   still: 2.5,
@@ -404,7 +404,7 @@ Dither.diorama({
 
   build(k) {
     const R = k.rng, still = new THREE.Group();
-    // Mer de nuages loin sous le rocher : moutonnement doux, peint en toon avec l'ombre de l'île.
+    // Sea of clouds far below the rock: soft billows, toon-painted with the island's shadow.
     const sea = K.terrain({
       size: [900, 900], seg: [110, 110], x: -120, z: -200, cast: false,
       height: (x, z) => -40 + 10 * Dither.fbm2(x * 0.018, z * 0.018, 3, 21) + 3 * Dither.fbm2(x * 0.07, z * 0.07, 2, 22),
@@ -423,7 +423,7 @@ Dither.diorama({
     [{ x: -92, z: -62, y: 2, r: 5, depth: 8, seed: 5 }, { x: 43, z: -40, y: -10, r: 7, depth: 11, seed: 6 }, { x: -53, z: 6, y: -9, r: 6, depth: 10, seed: 7 }]
       .forEach((o) => still.add(islet(o)));
 
-    // Quais, mât d'amarrage, capitainerie, entrepôts.
+    // Quays, mooring mast, harbour master's tower, warehouses.
     const deck = K.mat('#ffffff', { map: K.tex.planks({ colors: [C.amber, C.wood], plank: 8, repeat: [5, 1] }) });
     const rootA = rimAt(PIER_A, 1.5), yA = rootA[1] + 0.35;
     const pierA = pier({ angle: PIER_A, root: rootA, y: yA, len: 12, width: 2.4, deck, struts: 3 });
@@ -441,46 +441,46 @@ Dither.diorama({
     for (const [x, z, h] of [[8.5, -3, 4.2], [9.6, -1.4, 3.2], [-5.5, 6.5, 3.6], [1, 8.4, 3], [-11.5, -1, 4], [-0.5, -9, 4.6]]) still.add(K.tree.pine({ x, y: TOP(x, z) - 0.1, z, h, r: 1.0, tiers: 3, colors: [C.navy, C.blue], trunk: C.bark }));
     for (const [d, s] of [[0.8, -1], [0.8, 1], [11.6, -1], [11.6, 1]]) { const p = pierA.at(d, s * 1.1); still.add(K.lantern({ x: p[0], y: yA, z: p[2], light: C.cream, pole: C.bark, cap: C.bark })); }
 
-    // Grand dirigeable à quai (ballon cramoisi) et courrier au petit quai.
+    // Big airship at the quay (crimson envelope) and the mail ship at the small quay.
     const big = airship({ len: 12.5, r: 2.4, gap: 0.9, envelope: C.crimson, band: C.gold, fin: C.gold, gondola: C.wood, prop: C.white });
     big.group.add(K.box(2.6, 0.14, 1.7, C.wood, { center: true, y: 0.05, z: 2.4 * 0.35 + 0.8 }));
     const bigAt = pierA.at(8, -(1.2 + 2.4 + 0.4), yA - 0.4);
     big.group.position.set(bigAt[0], bigAt[1], bigAt[2]);
     big.group.rotation.order = 'YXZ';
     big.group.rotation.y = -PIER_A;
-    big.group.name = 'dirigeable à quai';
+    big.group.name = 'moored airship';
     k.add(big.group);
     const small = airship({ len: 8, r: 1.6, gap: 0.6, envelope: C.gold, band: C.crimson, fin: C.crimson, gondola: C.wood, prop: C.white });
     const smallAt = pierB.at(4.2, 1 + 1.6 + 0.4, yB - 0.3);
     small.group.position.set(smallAt[0], smallAt[1], smallAt[2]);
     small.group.rotation.order = 'YXZ';
     small.group.rotation.y = -PIER_B;
-    small.group.name = 'courrier à quai';
+    small.group.name = 'moored mail ship';
     k.add(small.group);
     still.add(beam(pierA.at(11.2, 0, yA + 6), [bigAt[0] + Math.cos(PIER_A) * 6.4, bigAt[1] + 3.3, bigAt[2] + Math.sin(PIER_A) * 6.4], 0.03, C.bark));
 
-    // Dirigeable en vol : un tour de l'île, il ralentit le long du petit quai.
+    // Airship in flight: one lap of the island, slowing down along the small quay.
     const flyer = airship({ len: 10, r: 2, gap: 0.8, envelope: C.blue, band: C.gold, fin: C.rose, gondola: C.wood, prop: C.white });
     flyer.group.rotation.order = 'YXZ';
-    flyer.group.name = 'dirigeable en vol';
+    flyer.group.name = 'airship in flight';
     k.add(flyer.group);
     const route = K.path([[26, 5, -10], [24, 1, 16], [2, -3, 28], [-24, -1, 22], [-30, 5, -12], [-6, 6, -26], [18, 6, -22]], true);
     const far = airship({ len: 7, r: 1.4, gap: 0.5, envelope: C.cream, band: C.crimson, fin: C.crimson, gondola: C.wood, prop: C.white });
     far.group.rotation.order = 'YXZ';
-    far.group.name = 'dirigeable lointain';
+    far.group.name = 'distant airship';
     k.add(far.group);
     const farRoute = K.path([[-70, 18, -150], [-10, 22, -175], [40, 16, -160], [-20, 12, -135]], true);
 
-    // Grue : un pied sur le quai, sa flèche va d'une pile de caisses au balcon du dirigeable.
+    // Crane: one foot on the quay, its jib swings from a stack of crates to the airship's balcony.
     const cr = crane(pierA.at(2.4, -0.8));
     k.add(cr.base);
     const crate = K.box(0.9, 0.8, 0.9, C.amber, { center: true });
-    crate.name = 'caisse';
+    crate.name = 'crate';
     const rope = K.box(0.05, 1, 0.05, C.bark, { center: true, cast: false });
-    rope.name = 'câble';
+    rope.name = 'cable';
     k.add(crate, rope);
 
-    // Éolienne de la capitainerie, flammes, guirlandes de fanions.
+    // Wind wheel of the harbour master's tower, flames, pennant garlands.
     const mount = new THREE.Group();
     mount.position.set(...tower.rotor);
     mount.rotation.y = -(Math.PI / 2 - 0.52);
@@ -493,7 +493,7 @@ Dither.diorama({
     const pens = [pennant(tower.vane, 3, 0.9, C.rose), pennant(pierA.at(11.2, 0, yA + 6.3), 3, 0.7, C.gold)];
     pens.forEach((p) => k.add(p.group));
 
-    // Ruisseau du plateau et cascade qui tombe dans le vide depuis l'avant droit.
+    // Plateau stream and the waterfall dropping into the void from the front right.
     const brook = K.path([[-0.5, -2.5], [2.5, 0.5], [4.5, 3.5], [rimAt(FALL_A, 0.2)[0], rimAt(FALL_A, 0.2)[2]]], false);
     const stream = flowStrip(22, 2, (v, c) => { const a = brook.at(v), nx = -a.tangent.z, nz = a.tangent.x, w = (c - 0.5) * 1.1, x = a.p.x + nx * w, z = a.p.z + nz * w; return [x, TOP(x, z) + 0.16, z]; });
     k.add(stream.mesh);
@@ -506,7 +506,7 @@ Dither.diorama({
     const spray = K.smoke({ x: lip[0] + ca * 0.8, y: lip[1] - 1, z: lip[2] + sa * 0.8, period: P, cycles: 4, count: 6, rise: 1.6, drift: [ca * 1.2, sa * 1.2], size: 0.4, color: C.white, opacity: 0.55 });
     k.add(spray.group);
 
-    // Nuages : amas qui respirent autour du rocher, traînées rapides au premier plan.
+    // Clouds: clusters breathing round the rock, fast streaks in the foreground.
     const banks = [[-27, -12, 15, 3.2], [19, -15, 13, 3], [34, -6, -20, 3.6], [-37, -4, -26, 3.4], [7, -25, 5, 3.4], [-12, -27, 26, 3.8]]
       .map(([x, y, z, size], i) => { const b = cloudBank(R, { x, y, z, size, puffs: 5 + (i % 3), seed: 40 + i * 9 }); k.add(b); return { g: b, x, y, off: R() }; });
     const wisps = [[-30, -17, 44, 2.6], [10, -22, 52, 3], [40, -13, 38, 2.4]]
@@ -514,7 +514,7 @@ Dither.diorama({
 
     k.add(K.bake(still));
     k.state = { big, small, flyer, route, far, farRoute, cr, crate, rope, rotor, flags, pens, stream, sheet, drops, frame, spray, banks, wisps };
-    // Points de dépose de la grue : sur le quai et sur le balcon du dirigeable (repère au repos).
+    // Crane drop points: on the quay and on the airship's balcony (rest frame).
     big.group.updateMatrixWorld(true);
     const balcony = big.group.localToWorld(new THREE.Vector3(0, 0.15, 2.4 * 0.35 + 0.8));
     const cp = cr.base.position, yawShip = Math.atan2(-(balcony.z - cp.z), balcony.x - cp.x);
@@ -526,7 +526,7 @@ Dither.diorama({
 
   update(k, t) {
     const s = k.state, L = k.L, ph = t / P, E = k.ease.inOutSine, lerp = k.lerp;
-    // Dirigeables à quai : ils dansent sur leurs amarres, hélices au ralenti.
+    // Moored airships: they bob on their mooring lines, propellers idling.
     s.big.group.position.y = s.bigY + 0.22 * L.sin(t, 2) + 0.08 * L.sin(t, 5, 0.3);
     s.big.group.rotation.x = 0.025 * L.sin(t, 3, 0.1);
     s.big.group.rotation.z = 0.015 * L.sin(t, 2, 0.4);
@@ -536,7 +536,7 @@ Dither.diorama({
     s.small.props.forEach((p, i) => { p.rotation.x = TAU * (9 * ph + i * 0.2); });
     s.rotor.rotation.x = TAU * 4 * ph;
 
-    // Dirigeable en vol : lent le long du petit quai, vif à l'avant ; il s'incline dans les virages.
+    // Airship in flight: slow along the small quay, brisk at the front; it banks in the turns.
     const u = ph - (0.7 * Math.sin(TAU * ph)) / TAU, speed = 1 - 0.7 * Math.cos(TAU * ph);
     K.follow(s.flyer.group, s.route, u);
     const turn = s.route.at(u + 0.01).yaw - s.route.at(u - 0.01).yaw;
@@ -547,7 +547,7 @@ Dither.diorama({
     K.follow(s.far.group, s.farRoute, ph);
     s.far.props.forEach((p) => { p.rotation.x = TAU * 40 * ph; });
 
-    // Grue : la caisse va du quai au balcon du dirigeable, y reste, puis revient (pauses comprises).
+    // Crane: the crate goes from the quay to the airship's balcony, stays, then comes back (pauses included).
     const c = s.crane, cp = s.cr.base.position, up = 1.2;
     const pierLen = c.tipY - (c.deckY + 0.8), shipTop = c.balconyY + s.big.group.position.y, shipLen = c.tipY - (shipTop + 0.8);
     let yaw = c.yawPier, lr = pierLen, hooked = true;
@@ -568,17 +568,17 @@ Dither.diorama({
     if (hooked) { s.crate.position.set(tx, c.tipY - lr - 0.4, tz); s.crate.rotation.y = yaw; }
     else s.crate.position.set(cp.x + c.reach * Math.cos(c.yawShip), shipTop + 0.4, cp.z - c.reach * Math.sin(c.yawShip));
 
-    // Fanions et flammes au vent (rythmes premiers entre eux).
+    // Pennants and flames in the wind (coprime rhythms).
     s.flags.forEach((f, i) => { f.rotation.x = 0.5 + 0.3 * L.sin(t, 7, i * 0.13) + 0.12 * L.sin(t, 11, i * 0.29); });
     s.pens.forEach((p, j) => p.segs.forEach((g, i) => { g.rotation.y = 0.3 * L.sin(t, 5, j * 0.3 - i * 0.14) + 0.1 * L.sin(t, 7, i * 0.2); }));
 
-    // Eau : ruisseau, rideau et gouttes de la cascade, embruns au bord.
+    // Water: stream, curtain and drops of the waterfall, spray at the edge.
     s.stream.update(t, 6, 3);
     s.sheet.update(t, 8, 3);
     s.drops.update(t, s.frame);
     s.spray.update(t);
 
-    // Nuages : les amas respirent sur place, les traînées proches filent et reviennent hors champ.
+    // Clouds: the clusters breathe in place, the near streaks race by and come back out of frame.
     s.banks.forEach((b) => {
       b.g.position.x = b.x + 2.5 * L.sin(t, 1, b.off);
       b.g.position.y = b.y + 0.4 * L.sin(t, 2, b.off + 0.3);

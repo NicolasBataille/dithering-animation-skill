@@ -1,7 +1,7 @@
-// scripts/capture.mjs piloté par un faux Playwright branché sur le navigateur simulé :
-// vérifie le déroulé (démarrage, boucle en temps réel, images, affiche, bande, GIF, rapport)
-// sans vrai navigateur. Le WebGL simulé rend du noir : une scène 3D y paraît figée, ce que
-// la capture doit signaler. Le rendu réel reste vérifié par la capture elle-même.
+// scripts/capture.mjs driven by a fake Playwright wired to the simulated browser:
+// checks the sequence (start-up, real-time loop, frames, poster, strip, GIF, report)
+// without a real browser. The simulated WebGL renders black: a 3D scene looks frozen there, which
+// the capture has to report. The real render is still checked by the capture itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ import { decodePNG } from '../scripts/lib/png.mjs';
 import { decodeGIF } from '../scripts/lib/gif.mjs';
 import { makeBrowser } from './lib/fake-browser.mjs';
 
-/** Contexte Playwright minimal : une page = un navigateur simulé. */
+/** Minimal Playwright context: one page = one simulated browser. */
 function fakeContext() {
   return {
     async newPage() {
@@ -37,7 +37,7 @@ function fakeContext() {
         },
         async waitForFunction(fn, arg, opts) {
           for (let i = 0; i < 300; i++) { if (call(fn, arg)) return; b.tick(1); }
-          throw new Error('délai dépassé (' + opts.timeout + ' ms)');
+          throw new Error('timed out (' + opts.timeout + ' ms)');
         },
         async waitForTimeout(ms) { b.tick(Math.round(ms / (1000 / 60))); flush(); },
         async evaluate(fn, arg) { return call(fn, arg); },
@@ -50,48 +50,48 @@ function fakeContext() {
 const tmp = () => fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'dk-capture-'));
 const opts = (out, extra) => Object.assign({ out, frames: 4, gif: false, fps: 4, modes: null, view: [960, 540], dpr: 1, timeout: 5000 }, extra);
 
-test('capture : scène 2D animée -> affiche, bande, GIF et rapport', async () => {
+test('capture: animated 2D scene -> poster, strip, GIF and report', async () => {
   const out = tmp();
   const file = path.join(SKILL_DIR, 'templates', fs.readdirSync(path.join(SKILL_DIR, 'templates')).find((f) => /scene|pixel/i.test(f)));
   const r = await captureOne(fakeContext(), file, opts(out, { gif: true, modes: 'dither' }));
   assert.equal(r.ok, true, r.error);
-  assert.ok(r.motion >= 0.001, 'mouvement mesuré');
-  assert.ok(r.fps > 30, 'boucle en temps réel : ' + r.fps + ' i/s');
+  assert.ok(r.motion >= 0.001, 'motion measured');
+  assert.ok(r.fps > 30, 'real-time loop: ' + r.fps + ' fps');
   const slug = path.basename(file, '.html');
   const poster = decodePNG(fs.readFileSync(path.join(out, slug + '.png')));
-  assert.ok(poster.w >= 640 && poster.w <= 960, 'affiche agrandie d\'un facteur entier : ' + poster.w);
+  assert.ok(poster.w >= 640 && poster.w <= 960, 'poster scaled by a whole factor: ' + poster.w);
   assert.equal(poster.w % r.poster.w, 0);
   assert.ok(fs.existsSync(path.join(out, slug + '.frames.png')));
   assert.ok(fs.existsSync(path.join(out, slug + '.dither.png')));
   const gif = decodeGIF(fs.readFileSync(path.join(out, slug + '.gif')));
-  assert.ok(gif.frames.length >= 8, 'GIF de la boucle entière');
-  assert.ok(gif.frames.some((f) => !f.every((v, i) => v === gif.frames[0][i])), 'le GIF bouge');
+  assert.ok(gif.frames.length >= 8, 'GIF of the whole loop');
+  assert.ok(gif.frames.some((f) => !f.every((v, i) => v === gif.frames[0][i])), 'the GIF moves');
   assert.deepEqual(r.errors, []);
 });
 
-test('capture : une scène qui ne bouge pas est signalée', async () => {
+test('capture: a scene that does not move is reported', async () => {
   const out = tmp();
-  // WebGL simulé : le diorama rend une image noire constante.
+  // Simulated WebGL: the diorama renders a constant black image.
   const r = await captureOne(fakeContext(), path.join(SKILL_DIR, 'examples', '01-sanctuaire-egeen.html'), opts(out));
   assert.equal(r.ok, false);
-  assert.match(r.error, /ne change pas/);
+  assert.match(r.error, /does not change/);
 });
 
-test('capture : la galerie liste tout le catalogue', async () => {
+test('capture: the gallery lists the whole catalog', async () => {
   const g = await checkGallery(fakeContext(), opts(tmp()));
   assert.equal(g.ok, true, g.error);
   assert.ok(g.cards >= 50);
 });
 
-test('capture : options', () => {
+test('capture: options', () => {
   const o = parseArgs(['--frames', '8', '--gif', '--modes', 'all', '--view', '1280x720', '--dpr', '2']);
   assert.equal(o.frames, 8);
   assert.equal(o.gif, true);
   assert.deepEqual(o.view, [1280, 720]);
-  assert.equal(o.gallery, true, 'sans fichier : exemples, gabarits et galerie');
+  assert.equal(o.gallery, true, 'no file given: examples, templates and gallery');
   const pages = fs.readdirSync(path.join(SKILL_DIR, 'examples')).filter((f) => /^\d\d-.+\.html$/.test(f)).length + fs.readdirSync(path.join(SKILL_DIR, 'templates')).filter((f) => f.endsWith('.html')).length;
   assert.equal(o.files.length, pages);
-  assert.throws(() => parseArgs(['--view', 'grand']), /LxH/);
-  assert.throws(() => parseArgs(['--vite']), /inconnue/);
-  assert.throws(() => parseArgs(['examples/inexistant.html']), /introuvable/);
+  assert.throws(() => parseArgs(['--view', 'big']), /WxH/);
+  assert.throws(() => parseArgs(['--vite']), /unknown option/);
+  assert.throws(() => parseArgs(['examples/nonexistent.html']), /not found/);
 });

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page avec fond animé — gabarit</title>
+<title>Page with an animated background — template</title>
 <style>
-  /* Le fond tramé est fixé derrière la page (backdrop: true). Le contenu reste du HTML normal.
-     Titres et boutons en police pixel (Dither.pixelText) : jamais de police fine sur du pixel art. */
+  /* The dithered background is fixed behind the page (backdrop: true). The content stays plain HTML.
+     Headings and buttons in the pixel font (Dither.pixelText): never a thin font over pixel art. */
   body { margin: 0; color: #fff0e8; font: 700 16px/1.5 ui-monospace, Menlo, Consolas, monospace; }
   main { max-width: 760px; margin: 0 auto; padding: 12vh 24px 20vh; }
   .card { background: rgba(5, 3, 11, 0.78); padding: 20px 22px; margin: 0 0 28px; outline: 3px solid #3a2470; }
@@ -19,13 +19,13 @@
 <body>
 <main>
   <section class="card">
-    <h1 data-scale="5" data-color="#ffe066" data-shadow="#24154a">Nuit de kermesse</h1>
-    <p>Le fond est une scène 2D tramée qui boucle toutes les douze secondes. Elle se met en pause hors de l'écran et respecte la réduction des animations.</p>
-    <button class="btn" type="button" data-pixel="Entrer" data-scale="3" data-color="#130b26">Entrer</button>
+    <h1 data-scale="5" data-color="#ffe066" data-shadow="#24154a">Funfair night</h1>
+    <p>The background is a dithered 2D scene that loops every twelve seconds. It pauses when off screen and respects reduced motion.</p>
+    <button class="btn" type="button" data-pixel="Enter" data-scale="3" data-color="#130b26">Enter</button>
   </section>
   <section class="card">
-    <h2 data-scale="3" data-color="#5fb7ff">Trois lignes, pas plus</h2>
-    <p>Un fond animé doit rester calme derrière le texte : contraste bas, mouvement lent, rien qui clignote.</p>
+    <h2 data-scale="3" data-color="#5fb7ff">Three lines, no more</h2>
+    <p>An animated background has to stay calm behind the text: low contrast, slow motion, nothing that blinks.</p>
   </section>
 </main>
 <script src="../engine/vendor/three.min.js"></script>
@@ -35,11 +35,11 @@ Dither.pixelText('h1, h2, .btn');
 
 const P = 12;
 Dither.pixels({
-  backdrop: true,            // fixé derrière la page, sans interface, sans capture du pointeur
+  backdrop: true,            // fixed behind the page, no UI, does not capture the pointer
   palette: 'funfair',
   period: P,
-  pixelSize: 4,              // gros pixels : le fond reste discret et peu coûteux
-  fps: 30,                   // un fond n'a pas besoin de 60 images/s
+  pixelSize: 4,              // big pixels: the background stays quiet and cheap
+  fps: 30,                   // a background does not need 60 frames/s
   setup(g, k) {
     const R = k.rng;
     k.state.lamps = Array.from({ length: 24 }, (_, i) => ({ i, p: R() }));
@@ -49,7 +49,7 @@ Dither.pixels({
     const { w, h, L, state: s } = k, ph = t / P;
     g.vgrad([[0, '#05030b'], [0.65, '#24154a'], [1, '#3a2470']]);
     s.stars.forEach((st) => { if (Math.sin(k.TAU * (ph * 2 + st.p)) > 0.2) g.px(st.x * w, st.y * h, '#c6ecff'); });
-    // Grande roue : un sixième de tour par période (12 rayons, 2 couleurs alternées : raccord invisible).
+    // Ferris wheel: a sixth of a turn per period (12 spokes, 2 alternating colours: the seam is invisible).
     const cx = w * 0.72, cy = h * 0.55, r = h * 0.3, rot = ph * (k.TAU / 6);
     g.ring(cx, cy, r, 1.5, '#583a8f');
     for (let i = 0; i < 12; i++) {
@@ -58,7 +58,7 @@ Dither.pixels({
       g.rect(x - 2, y, 4, 3, i % 2 ? '#ffa23a' : '#e0245e');
     }
     g.line(cx, cy, cx - r * 0.6, h, '#24154a', 1, 2).line(cx, cy, cx + r * 0.6, h, '#24154a', 1, 2);
-    // Guirlande de lampions qui se balance doucement.
+    // A string of paper lanterns swaying gently.
     for (const l of s.lamps) {
       const u = l.i / (s.lamps.length - 1), x = u * w, y = h * 0.2 + Math.sin(u * Math.PI) * h * 0.12 + L.sin(t, 1, u) * 1.5;
       const on = 0.5 + 0.5 * L.sin(t, 3, l.p);

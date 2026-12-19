@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cristaux — scène 2D tramée au bruit bleu</title>
+<title>Crystals — 2D scene dithered with blue noise</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Cristaux de Voronoï sur un tore : les germes dérivent d'une largeur d'écran par boucle en
-// oscillant, chaque cellule est une gemme à facettes éclairée par une lumière tournante,
-// les arêtes s'allument au passage d'une onde. Bruit bleu. Boucle de 20 s.
+// Voronoi crystals on a torus: the seeds drift one screen width per loop while
+// oscillating, each cell is a faceted gem lit by a turning light,
+// and the edges light up as a wave passes. Blue noise. 20 s loop.
 const W = 320, H = 180, P = 20, NS = 22;
-// Rampes de la palette aurore (sombre -> clair) : sarcelle, bleu ardoise, violet, rose rare.
+// Ramps of the aurora palette (dark -> light): teal, slate blue, violet, a touch of pink.
 const RAMPS = [[2, 3, 4, 5, 6, 7, 8], [1, 2, 15, 14, 13, 9], [1, 11, 10, 13, 9], [11, 10, 12, 9]];
 
 Dither.pixels({
-  title: 'Cristaux',
+  title: 'Crystals',
   palette: 'aurora',
   dither: 'blue',
   period: P,

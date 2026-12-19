@@ -1,29 +1,29 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Serre botanique — diorama tramé</title>
+<title>Botanical glasshouse — dithered diorama</title>
 </head>
 <body>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script src="../engine/scene-kit.js"></script>
 <script>
-// Grande serre victorienne d'un jardin botanique londonien, matin de printemps, en coupe :
-// la moitié avant de la verrière est ôtée pour montrer le jardin tropical. Nef haute et deux
-// ailes basses en fer blanc, reflets du soleil qui glissent sur les vitres, palmiers et
-// bananiers qui ondulent, bassin aux nénuphars avec jet d'eau et carpes, jardinière qui
-// arrose, papillons, perroquet sur son perchoir, brumisateurs, rais de lumière et pollen.
-// Dehors : parterres victoriens, pelouse tondue en bandes et promeneuse à l'ombrelle.
+// A great Victorian glasshouse in a London botanical garden, a spring morning, in cutaway:
+// the front half of the glass roof is taken off to show the tropical garden. A tall nave and two
+// low wings in white iron, sun glints sliding across the panes, palms and
+// banana plants swaying, a lily pool with a fountain and carp, a gardener
+// watering, butterflies, a parrot on its perch, misters, light shafts and pollen.
+// Outside: Victorian flower beds, a lawn mown in stripes and a woman strolling with a parasol.
 const K = Dither.kit, P = 24, TAU = Math.PI * 2;
-// Palette « serre » : chaque couleur de la scène vient d'ici.
+// "Greenhouse" palette: every colour in the scene comes from it.
 const C = {
   ink: '#08100c', deep: '#102418', forest: '#1b3a26', pine: '#285536', leaf: '#3a7448', green: '#56955a', sage: '#86ba6e', lime: '#c4e09a',
   paper: '#f2f8e8', aqua: '#a8dcd8', teal: '#5fb5c0', iron: '#e4e9ec', terracotta: '#b85a3c', pink: '#e07a9a', yellow: '#f2c94c', purple: '#6a3f8c',
 };
 const sm = Dither.smoothstep;
-// Plan : nef centrale (|x| < NX) et ailes (|x| < WX), voûtes en quart de cylindre de même axe.
+// Plan: central nave (|x| < NX) and wings (|x| < WX), quarter-cylinder vaults on the same axis.
 const NX = 8, WX = 21, SPRING = 3, PLINTH = 1.1;
 const NAVE = 12, WING = 8;
 const radiusAt = (x) => (Math.abs(x) < NX ? NAVE : WING);
@@ -43,7 +43,7 @@ function groundColor(x, y, z) {
   return Math.floor((x + 300) / 3) % 2 ? C.sage : C.green;
 }
 
-// Verrière d'une travée : quart de cylindre de verre (une couleur par carreau), côtes, pannes.
+// Glazing of one bay: a quarter cylinder of glass (one colour per pane), ribs, purlins.
 function vault(k, still, IRON, x0, x1, r, panes) {
   const bays = Math.round((x1 - x0) / 2.7), rows = Math.round(r / 1.6);
   const geo = new THREE.CylinderGeometry(r, r, x1 - x0, rows, bays, true, Math.PI / 2, Math.PI / 2).toNonIndexed();
@@ -79,7 +79,7 @@ function vault(k, still, IRON, x0, x1, r, panes) {
   still.add(K.box(x1 - x0, PLINTH, 0.5, C.terracotta, { x: (x0 + x1) / 2, z: -r }));
   still.add(K.box(x1 - x0, 0.6, 0.5, C.terracotta, { x: (x0 + x1) / 2, z: r }));
 }
-// Pignon en éventail (quart de disque ou couronne) au bout d'une voûte.
+// Fan gable (quarter disc or ring) at the end of a vault.
 function gable(k, still, IRON, x, r0, r1, glassMat) {
   const geo = r0 > 0 ? new THREE.RingGeometry(r0, r1, 14, 1, 0, Math.PI / 2) : new THREE.CircleGeometry(r1, 14, 0, Math.PI / 2);
   const m = new THREE.Mesh(geo, glassMat);
@@ -129,7 +129,7 @@ function flowers(still, x, z, r, colors, seed) {
 }
 
 Dither.diorama({
-  title: 'Serre botanique',
+  title: 'Botanical glasshouse',
   palette: 'greenhouse',
   period: P,
   still: 4.6,
@@ -144,7 +144,7 @@ Dither.diorama({
     const IRON = K.glow(C.iron, 1);
     k.add(K.terrain({ size: [160, 110], seg: [160, 110], x: 0, z: -28, height: H, color: groundColor }));
 
-    // Verrière : nef haute au centre, ailes basses, pignons en éventail, faîtage à épis.
+    // Glass roof: tall nave in the middle, low wings, fan gables, ridge with finials.
     vault(k, still, IRON, -NX, NX, NAVE, panes);
     vault(k, still, IRON, -WX, -NX, WING, panes);
     vault(k, still, IRON, NX, WX, WING, panes);
@@ -160,7 +160,7 @@ Dither.diorama({
       still.add(K.cone(0.16, Math.abs(x) % NX === 0 ? 1.4 : 0.8, null, { material: IRON, x, y: top, seg: 4 }));
     }
 
-    // Allées dallées de l'intérieur (dalles claires sur la terre sombre des massifs).
+    // Paved paths inside (pale slabs on the dark soil of the beds).
     const slab = (x, z, w, d) => still.add(K.box(w, 0.06, d, C.paper, { x, y: 0.15, z, cast: false }));
     slab(-14.5, AISLE, 13, 1.5);
     slab(14.5, AISLE, 13, 1.5);
@@ -173,7 +173,7 @@ Dither.diorama({
     ringPath.receiveShadow = true;
     still.add(ringPath);
 
-    // Jardin tropical : grands palmiers dans la nef, bananiers, fougères, massifs fleuris.
+    // Tropical garden: tall palms in the nave, banana plants, ferns, flowering beds.
     const palms = [];
     for (const [x, z, h, lean, sc] of [[-4.6, -6, 10.5, 0.12, 1.6], [0.8, -4.2, 12, -0.08, 1.8], [5, -6.8, 9.6, -0.15, 1.5], [-6, 0.2, 6.5, 0.2, 1.2], [6.2, 0.6, 6, -0.22, 1.2], [-17, -3.5, 6, 0.18, 1.1], [17.5, -3, 5.6, -0.2, 1.1]]) {
       const p = K.tree.palm({ h, lean, trunk: C.pine, colors: [C.leaf, C.green, C.sage], leaves: 10, seed: x * 3 + z, x, y: H(x, z), z, ry: x * 0.4 });
@@ -199,7 +199,7 @@ Dither.diorama({
       still.add(K.blob(r, [C.leaf, C.green, C.sage, C.pine][n % 4], { detail: 1, jitter: 0.3, seed: n + 40, squash: 0.8, x, y: H(x, z) + r * 0.55, z }));
       n++;
     }
-    // Paniers suspendus aux pannes des ailes, qui se balancent.
+    // Baskets hanging from the purlins of the wings, swinging.
     const baskets = [];
     for (const x of [-17.5, -11, 11, 17.5]) {
       const pivot = new THREE.Group();
@@ -211,7 +211,7 @@ Dither.diorama({
       baskets.push(pivot);
     }
 
-    // Bassin : margelle, eau non éclairée aux ondes concentriques, nénuphars, jet d'eau, carpes.
+    // Pool: kerb, unlit water with concentric ripples, water lilies, fountain, carp.
     const rim = new THREE.Mesh(new THREE.TorusGeometry(PR, 0.35, 6, 40), K.mat(C.iron));
     rim.rotation.x = Math.PI / 2;
     rim.position.set(POND[0], 0.5, POND[1]);
@@ -244,7 +244,7 @@ Dither.diorama({
       koi.push(f);
     }
 
-    // Brumisateurs le long de la voûte, et vapeur tiède au-dessus du bassin (bouffées non éclairées).
+    // Misters along the vault, and warm steam above the pool (unlit puffs).
     const mist = [];
     const mistMat = () => new THREE.MeshBasicMaterial({ color: K.col(C.paper), transparent: true, opacity: 0.4, depthWrite: false });
     const puffGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -255,7 +255,7 @@ Dither.diorama({
     }
     const steam = [];
     for (let j = 0; j < 6; j++) { const m = new THREE.Mesh(puffGeo, mistMat()); k.add(m); steam.push({ m, j }); }
-    // Rais de soleil et pollen dans l'air humide.
+    // Sunbeams and pollen in the humid air.
     const shafts = [];
     const sunDir = new THREE.Vector3(-0.55, 0.78, 0.3).normalize();
     for (const [x, z, w] of [[-12, -3, 1.6], [-1, -2, 2.4], [9, -3.5, 1.8], [16, -1, 1.2]]) {
@@ -269,7 +269,7 @@ Dither.diorama({
     const motes = K.particles({ kind: 'motes', count: 140, area: [40, 9, 14], x: 0, z: -1, y0: 1.5, size: 0.09, colors: [C.paper, C.yellow], period: P, cycles: 2, seed: 8 });
     k.add(motes.object);
 
-    // Jardinière : robe violette, chapeau de paille, arrosoir de cuivre ; arrose, longe le bassin, arrose encore.
+    // Gardener: purple dress, straw hat, copper watering can; waters, walks along the pool, waters again.
     const gardener = K.figure({ h: 1.7, body: C.purple, skin: C.pink, legs: C.deep, arms: C.paper, hat: C.yellow, robe: true });
     const can = new THREE.Group();
     can.position.y = -0.45;
@@ -282,7 +282,7 @@ Dither.diorama({
     const pour = [];
     for (let i = 0; i < 9; i++) { const m = K.box(0.07, 0.16, 0.07, null, { material: K.glow(C.aqua, 1.1), center: true, cast: false }); k.add(m); pour.push(m); }
 
-    // Papillons sur des courbes de Lissajous autour des massifs.
+    // Butterflies on Lissajous curves round the beds.
     const butterflies = [];
     const wingGeo = new THREE.PlaneGeometry(0.5, 0.42);
     wingGeo.rotateX(-Math.PI / 2);
@@ -302,7 +302,7 @@ Dither.diorama({
       butterflies.push({ g, wings, c: [cx, 1.8 + (i % 3) * 0.7, 6.5 - (i % 2) * 4], a: 1 + (i % 2), b: 2 + (i % 3), o: i * 0.13 });
     }
 
-    // Perroquet (ara) sur un perchoir en T, dans l'aile droite.
+    // Parrot (macaw) on a T-perch, in the right wing.
     const PER = [10.6, 7.2];
     still.add(K.cyl(0.07, 0.09, 2.4, C.iron, { x: PER[0], y: 0.15, z: PER[1], seg: 6 }));
     still.add(K.box(1.5, 0.1, 0.1, C.iron, { center: true, x: PER[0], y: 2.55, z: PER[1] }));
@@ -330,7 +330,7 @@ Dither.diorama({
     parrot.scale.setScalar(1.3);
     k.add(parrot);
 
-    // Dehors : parterres victoriens en anneaux, haie taillée, grands arbres du jardin botanique.
+    // Outside: Victorian flower beds in rings, a clipped hedge, the botanical garden's big trees.
     for (const s of [-1, 1]) {
       [[2.6, C.yellow], [1.8, C.pink], [1.0, C.purple]].forEach(([r, c], i) => {
         k.add(K.tufts({ count: Math.round(70 * r), area: [6.4, 6.4], x: s * 11, z: 16.5, where: (x, z) => { const d = Math.hypot(x - s * 11, z - 16.5); return d < r && d > r - 0.8; }, heightAt: H, colors: [c], r: 0.22, h: 0.45, seed: 30 + i + s }));
@@ -351,7 +351,7 @@ Dither.diorama({
     for (const [x, z] of [[-14, -25], [13, -23]]) still.add(K.tree.pine({ h: 15, r: 3.6, tiers: 5, colors: [C.forest, C.pine], trunk: C.forest, x, y: H(x, z), z }));
     for (const [x, z] of [[-27, 9], [-27, 15], [27, 9], [27, 15]]) still.add(K.tree.cypress({ h: 6, r: 0.9, color: C.forest, color2: C.pine, x, y: H(x, z), z, seed: x + z }));
 
-    // Promeneuse à l'ombrelle sur la terrasse.
+    // Woman with a parasol on the terrace.
     const lady = K.figure({ h: 1.7, body: C.terracotta, skin: C.pink, legs: C.ink, arms: C.terracotta, hat: C.paper, robe: true });
     const parasol = new THREE.Group();
     parasol.position.y = -0.4;
@@ -370,7 +370,7 @@ Dither.diorama({
     s.sway.forEach((cr, i) => K.sway(cr, t, L, 0.05, 3, i + 7));
     s.baskets.forEach((b, i) => { b.rotation.x = 0.06 * L.sin(t, 2, i * 0.27); b.rotation.z = 0.05 * L.sin(t, 3, i * 0.19); });
 
-    // Verrière : un reflet de soleil en biais glisse sur les carreaux (sort par les bouts).
+    // Glass roof: a slanting sun glint slides over the panes (and runs off at the ends).
     const glassA = K.col(C.aqua), glassB = K.col(C.teal), glassC = K.col(C.paper);
     const sweep = -44 + 88 * k.fract(ph);
     s.panes.forEach(({ geo, list }) => {
@@ -383,7 +383,7 @@ Dither.diorama({
       col.needsUpdate = true;
     });
 
-    // Eau du bassin : ondes concentriques depuis le jet.
+    // Pool water: concentric ripples from the fountain.
     const geo = s.pond.geometry, pos = geo.attributes.position, wcol = geo.attributes.color, ca = K.col(C.teal), cb = K.col(C.aqua), cc = K.col(C.paper);
     for (let i = 0; i < pos.count; i++) {
       const r = Math.hypot(pos.getX(i), pos.getZ(i)), w = 0.5 + 0.5 * Math.sin(r * 2.8 - TAU * 6 * ph);
@@ -403,7 +403,7 @@ Dither.diorama({
       f.rotation.y = -th + (i === 1 ? Math.PI / 2 : -Math.PI / 2) + 0.25 * L.sin(t, 8 + i * 2, i * 0.3);
     });
 
-    // Brume qui tombe des buses ; vapeur qui monte du bassin.
+    // Mist falling from the nozzles; steam rising from the pool.
     s.mist.forEach((p) => {
       const u = k.fract(ph * 3 + p.j / 4 + p.x * 0.013);
       p.m.position.set(p.x + p.side * 1.6 * u + 0.3 * Math.sin(TAU * u + p.j), p.y - p.fall * u, p.z + 2.2 * u);
@@ -419,7 +419,7 @@ Dither.diorama({
     s.shafts.forEach((sh, i) => { sh.material.opacity = 0.1 + 0.07 * L.wave(t, 2, i * 0.29); });
     s.motes.update(t);
 
-    // Jardinière : arrose en A face au massif, longe le bassin jusqu'en B, arrose, revient.
+    // Gardener: waters at A facing the bed, walks along the pool to B, waters, comes back.
     const u = sm2(0.30, 0.46, ph) - sm2(0.80, 0.96, ph), th = (120 - 60 * u) * Math.PI / 180, g = s.gardener;
     g.group.position.set(POND[0] + Math.cos(th) * (PR + 1.2), 0.21, POND[1] + Math.sin(th) * (PR + 1.2));
     const walkYaw = Math.atan2(Math.cos(th), Math.sin(th)), wAB = sm2(0.26, 0.30, ph) - sm2(0.46, 0.50, ph), wBA = sm2(0.75, 0.80, ph) - sm2(0.96, 1, ph);
@@ -437,7 +437,7 @@ Dither.diorama({
       m.scale.setScalar(0.001 + sm2(0.35, 0.75, tilt) * Math.sqrt(Math.sin(Math.PI * v)));
     });
 
-    // Papillons.
+    // Butterflies.
     s.butterflies.forEach((b) => {
       const th = TAU * (b.a * ph + b.o), x = b.c[0] + 2.4 * Math.sin(th), z = b.c[2] + 1.6 * Math.cos(th), y = b.c[1] + 0.6 * Math.sin(TAU * (b.b * ph + b.o * 2));
       b.g.position.set(x, y, z);
@@ -446,7 +446,7 @@ Dither.diorama({
       b.wings.forEach(({ w, s: sd }) => { w.rotation.x = -sd * f; });
     });
 
-    // Perroquet : tourne la tête, se dandine, déploie les ailes deux fois par boucle.
+    // Parrot: turns its head, shuffles, spreads its wings twice per loop.
     s.head.rotation.y = 0.8 * L.sin(t, 3) * (0.5 + 0.5 * L.sin(t, 1, 0.1));
     s.head.rotation.z = 0.25 * L.wave(t, 4, 0.2);
     s.parrot.rotation.y = -0.9 + 0.3 * L.sin(t, 1, 0.3);
@@ -454,7 +454,7 @@ Dither.diorama({
     const flap = sm2(0.14, 0.17, ph) * sm2(0.26, 0.23, ph) + sm2(0.64, 0.67, ph) * sm2(0.76, 0.73, ph);
     s.wingsP.forEach(({ w, s: sd }) => { w.rotation.x = sd * flap * (0.7 + 0.6 * Math.sin(TAU * 24 * ph)); });
 
-    // Promeneuse : va et vient sur la terrasse, demi-tours lents.
+    // Stroller: walks to and fro on the terrace, slow turns.
     const lu = sm2(0.02, 0.46, ph) - sm2(0.52, 0.96, ph), ly = s.lady;
     ly.group.position.set(-15 + 30 * lu, H(0, 14), 14.2);
     ly.group.rotation.y = Math.PI * (sm2(0.46, 0.52, ph) + sm2(0.96, 1, ph));

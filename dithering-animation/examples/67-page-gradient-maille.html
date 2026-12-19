@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page avec fond en gradient maillé — démonstration</title>
+<title>Page on a mesh gradient background — demo</title>
 <style>
-  /* Démonstration d'un fond de site : la scène tramée est fixée derrière la page (backdrop: true),
-     le contenu reste du HTML normal. Titres et boutons en police pixel (Dither.pixelText). */
+  /* Demo of a site background: the dithered scene is fixed behind the page (backdrop: true),
+     the content stays plain HTML. Headings and buttons in the pixel font (Dither.pixelText). */
   :root { --ink: #16233a; --paper: rgba(243, 236, 236, 0.9); --line: #24375a; }
   body { margin: 0; color: var(--ink); font: 700 16px/1.6 ui-monospace, Menlo, Consolas, monospace; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1040px; margin: 0 auto; padding: 22px 24px; }
@@ -29,70 +29,70 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="#" data-scale="3" data-color="#16233a" data-pixel="Jardin numérique">Jardin numérique</a>
-  <nav aria-label="Navigation principale">
-    <a href="#carnet" data-scale="2" data-color="#16233a">Carnet</a>
-    <a href="#atelier" data-scale="2" data-color="#16233a">Atelier</a>
+  <a class="brand" href="#" data-scale="3" data-color="#16233a" data-pixel="Digital garden">Digital garden</a>
+  <nav aria-label="Main navigation">
+    <a href="#notebook" data-scale="2" data-color="#16233a">Notebook</a>
+    <a href="#workshop" data-scale="2" data-color="#16233a">Workshop</a>
     <a href="#contact" data-scale="2" data-color="#16233a">Contact</a>
   </nav>
 </header>
 <main>
   <section class="hero">
-    <h1 data-scale="5" data-color="#16233a" data-shadow="#f27f5b">Des fonds qui respirent</h1>
-    <p>Le fond de cette page est un gradient maillé tramé : six couleurs glissent lentement, se mêlent et se séparent. Il suit le pointeur et change d'heure quand on fait défiler la page, de l'aube rose au crépuscule bleu.</p>
-    <p>Il boucle toutes les quarante secondes, se fige si le système demande moins d'animations, et son intensité se règle en bas à droite.</p>
+    <h1 data-scale="5" data-color="#16233a" data-shadow="#f27f5b">Backgrounds that breathe</h1>
+    <p>The background of this page is a dithered mesh gradient: six colours slide slowly, blend and pull apart. It follows the pointer and changes the time of day as you scroll, from pink dawn to blue dusk.</p>
+    <p>It loops every forty seconds, stands still when the system asks for reduced motion, and its intensity can be set at the bottom right.</p>
     <div class="actions">
-      <a class="btn" href="#carnet" data-pixel="Lire le carnet" data-scale="3" data-color="#ffd9a0">Lire le carnet</a>
-      <a class="btn ghost" href="#atelier" data-pixel="Voir l'atelier" data-scale="3" data-color="#16233a">Voir l'atelier</a>
+      <a class="btn" href="#notebook" data-pixel="Read the notebook" data-scale="3" data-color="#ffd9a0">Read the notebook</a>
+      <a class="btn ghost" href="#workshop" data-pixel="See the workshop" data-scale="3" data-color="#16233a">See the workshop</a>
     </div>
   </section>
   <div class="cards">
-    <section class="card" id="carnet">
-      <h2 data-scale="3" data-color="#c95a5a">Calme</h2>
-      <p>Un fond se regarde de loin : mouvement lent, rien qui clignote, contraste bas derrière le texte.</p>
+    <section class="card" id="notebook">
+      <h2 data-scale="3" data-color="#c95a5a">Calm</h2>
+      <p>A background is seen from a distance: slow movement, nothing that blinks, low contrast behind the text.</p>
     </section>
-    <section class="card" id="atelier">
-      <h2 data-scale="3" data-color="#2f7069">Léger</h2>
-      <p>Gros pixels de trame, trente images par seconde au plus, aucune ressource externe.</p>
+    <section class="card" id="workshop">
+      <h2 data-scale="3" data-color="#2f7069">Light</h2>
+      <p>Large dither pixels, thirty frames per second at most, no external resource.</p>
     </section>
     <section class="card" id="contact">
-      <h2 data-scale="3" data-color="#3a4f7a">Vivant</h2>
-      <p>Le défilement fait tourner l'heure ; le pointeur pose une lumière là où il passe.</p>
+      <h2 data-scale="3" data-color="#3a4f7a">Alive</h2>
+      <p>Scrolling turns the time of day; the pointer leaves a light where it passes.</p>
     </section>
   </div>
 </main>
-<footer>Exemple 67 du skill dithering-animation · scène 2D sur le processeur, rendu DITHER.</footer>
-<label class="control">Intensité du fond <input id="intensite" type="range" min="0.2" max="1" step="0.05" value="0.9"></label>
+<footer>Example 67 of the dithering-animation skill · 2D scene on the CPU, DITHER render.</footer>
+<label class="control">Background intensity <input id="intensity" type="range" min="0.2" max="1" step="0.05" value="0.9"></label>
 <script src="../engine/vendor/three.min.js"></script>
 <script src="../engine/dither.js"></script>
 <script>
-// Gradient maillé lent : six points dérivent sur des courbes de Lissajous (fréquences entières :
-// boucle exacte) ; chaque pixel mélange leurs valeurs par distance inverse, après une légère
-// ondulation des coordonnées (les fronts ondoient au lieu d'être des cercles). On mélange une
-// position sur un chemin de couleurs voisines de la palette (rose, pêche, crème, lilas, bleus),
-// jamais deux couleurs RVB lointaines : chaque fondu se trame entre deux couleurs proches, sans
-// grouillement. Le défilement glisse de l'aube (haut de page) au crépuscule (bas) et remonte les
-// points en parallaxe ; le pointeur éclaircit doucement ce qu'il survole. 40 s.
+// Slow mesh gradient: six points drift on Lissajous curves (whole frequencies:
+// an exact loop); each pixel blends their values by inverse distance, after a slight
+// ripple of the coordinates (the fronts undulate instead of being circles). What is blended is a
+// position along a path of neighbouring palette colours (pink, peach, cream, lilac, blues),
+// never two distant RGB colours: each blend is dithered between two close colours, with no
+// crawling. Scrolling slides from dawn (top of the page) to dusk (bottom) and moves the
+// points up in parallax; the pointer gently lightens what it passes over. 40 s.
 Dither.pixelText('h1, h2, .brand, header nav a, .btn');
 
 const P = 40;
-// Chemin de couleurs (index de la palette « fjord ») : rose, pêche, abricot, crème, lilas, bleus.
+// Colour path (indices into the "fjord" palette): pink, peach, apricot, cream, lilac, blues.
 const PATH = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
-// [x, y, ampx, ampy, fx, fy, phase, position à l'aube, position au crépuscule (sur PATH), parallaxe]
+// [x, y, ampx, ampy, fx, fy, phase, position at dawn, position at dusk (on PATH), parallax]
 const NODES = [
   [0.15, 0.2, 0.12, 0.1, 1, 2, 0.0, 3.2, 6.5, 0.2], [0.72, 0.15, 0.16, 0.08, 2, 1, 0.3, 2.2, 5.2, 0.5], [0.45, 0.55, 0.2, 0.14, 1, 1, 0.6, 1.0, 7.4, 0.8],
   [0.9, 0.7, 0.1, 0.16, 1, 2, 0.2, 3.8, 8.6, 0.35], [0.1, 0.85, 0.14, 0.1, 2, 1, 0.8, 0.2, 6.0, 0.6], [0.6, 0.95, 0.18, 0.08, 1, 3, 0.45, 4.6, 8.9, 0.9],
 ];
 
 const bg = Dither.pixels({
-  title: 'Gradient maillé',
-  backdrop: true,             // fixé derrière la page, sans interface ; le pointeur est suivi sur la fenêtre
+  title: 'Mesh gradient page',
+  backdrop: true,             // fixed behind the page, no interface; the pointer is followed across the window
   palette: 'fjord',
   period: P,
   still: 12,
-  pixelSize: 4,               // gros pixels : discret et peu coûteux
+  pixelSize: 4,               // large pixels: discreet and cheap
   fps: 30,
-  intensity: 0.9,             // contraste du fond (réglable : ?intensite=0.6 ou le curseur)
+  intensity: 0.9,             // background contrast (adjustable: ?intensity=0.6 or the slider)
   setup(g, k) {
     k.state = { path: PATH.map((i) => Dither.parseColor(k.pal(i))), pos: new Float32Array(NODES.length * 3) };
   },
@@ -114,7 +114,7 @@ const bg = Dither.pixels({
           v += s.pos[i * 3 + 2] * w; ws += w;
         }
         v /= ws;
-        // Lumière du pointeur : la valeur glisse vers la crème (index 3 du chemin).
+        // Pointer light: the value slides towards cream (index 3 of the path).
         if (lit) { const d2 = (x - px) ** 2 + (y - py) ** 2; if (d2 < 4 * R2) v += (3 - v) * 0.6 * Math.exp(-d2 / R2); }
         const j = Math.max(0, Math.min(last - 0.001, v)), i0 = Math.floor(j), f = j - i0, a = path[i0], b = path[i0 + 1], o = (y * W + x) * 3;
         B[o] = a[0] + (b[0] - a[0]) * f; B[o + 1] = a[1] + (b[1] - a[1]) * f; B[o + 2] = a[2] + (b[2] - a[2]) * f;
@@ -123,8 +123,8 @@ const bg = Dither.pixels({
   },
 });
 
-// Curseur d'intensité : l'image se rapproche de la couleur la plus sombre de la palette.
-const slider = typeof document !== 'undefined' ? document.getElementById('intensite') : null;
+// Intensity slider: the image moves towards the darkest colour of the palette.
+const slider = typeof document !== 'undefined' ? document.getElementById('intensity') : null;
 if (slider) slider.addEventListener('input', () => { if (bg && bg.app) bg.app.setIntensity(+slider.value); });
 </script>
 </body>
