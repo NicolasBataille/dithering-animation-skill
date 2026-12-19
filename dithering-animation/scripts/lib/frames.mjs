@@ -17,11 +17,16 @@ export function prepare(file, o = {}) {
   const D = loadEngine();
   const list = loadExample(file);
   if (!list.length) throw new Error(path.basename(file) + ' : aucune scène déclarée (Dither.diorama ou Dither.pixels)');
-  const { kind, spec } = list[0];
+  const { kind } = list[0];
+  // fixedCamera: hold the automatic camera still (no sweep, push or bob), so that only what
+  // moves in the scene changes from frame to frame. Used for the gallery's animated previews.
+  const spec = o.fixedCamera && list[0].spec.camera !== false
+    ? Object.assign({}, list[0].spec, { camera: Object.assign({}, list[0].spec.camera, { sweep: 0, push: 0, bob: 0 }) })
+    : list[0].spec;
   const view = o.view || VIEW;
   const period = spec.period > 0 ? spec.period : 12;
   const still = spec.still != null ? spec.still : period * 0.3;
-  const pal = D.palette(spec.palette || 'mediterranee');
+  const pal = D.palette(spec.palette || 'mediterranean');
   const base = { file, kind, spec, title: spec.title || path.basename(file, '.html'), period, still, mode: spec.mode || 'dither', palette: pal.name };
   if (kind === 'diorama') {
     const ps = spec.pixelSize || 2;
@@ -38,7 +43,7 @@ export function prepare(file, o = {}) {
         world.step(t);
         const r = softRender(globalThis.THREE, world.scene, world.camera, L.srcW, L.srcH, { ss: o.ss || 2 });
         const lin = tilt ? tiltShift(r.rgb, L.srcW, L.srcH, Object.assign({}, tilt, { blurSrc: tilt.blur / Math.max(0.5, L.cssW / L.srcW) })) : r.rgb;
-        return emulateMode(mode, { lin, L, palette: spec.palette || 'mediterranee', algo: algo || spec.dither, grade, softClip: true, penalty: spec.penalty, t });
+        return emulateMode(mode, { lin, L, palette: spec.palette || 'mediterranean', algo: algo || spec.dither, grade, softClip: true, penalty: spec.penalty, t });
       },
       render(t, algo) {
         world.step(t);
@@ -65,7 +70,7 @@ export function prepare(file, o = {}) {
       let cw = view.w, ch = view.w / ar;
       if (ch > view.h) { ch = view.h; cw = ch * ar; }
       const L = D.layoutFor(mode, cw, ch, 1, spec);
-      const common = { L, palette: spec.palette || 'mediterranee', algo: algo || spec.dither, grade: spec.grade || {}, softClip: false, penalty: spec.penalty, t };
+      const common = { L, palette: spec.palette || 'mediterranean', algo: algo || spec.dither, grade: spec.grade || {}, softClip: false, penalty: spec.penalty, t };
       if (mode === 'crt') return emulateMode('crt', Object.assign(common, { dithered: d.rgba, dw: d.w, dh: d.h }));
       return emulateMode(mode, Object.assign(common, { lin: downsampleLinear(px.g.buf, px.g.w, px.g.h, L.srcW, L.srcH) }));
     },

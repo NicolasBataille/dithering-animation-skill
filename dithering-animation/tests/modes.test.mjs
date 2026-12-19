@@ -16,7 +16,7 @@ function uniform(L, v) {
 const at = (img, x, y) => { const o = (y * img.w + x) * 4; return [img.rgba[o], img.rgba[o + 1], img.rgba[o + 2]]; };
 const run = (mode, v, extra) => {
   const L = D.layoutFor(mode, VIEW[0], VIEW[1], 1, {});
-  return { L, img: emulateMode(mode, Object.assign({ lin: uniform(L, v), L, palette: 'mediterranee', t: 1 }, extra)) };
+  return { L, img: emulateMode(mode, Object.assign({ lin: uniform(L, v), L, palette: 'mediterranean', t: 1 }, extra)) };
 };
 
 test('rendus émulés : taille de sortie de la page, pixels opaques', () => {
@@ -39,7 +39,7 @@ test('halftone : papier crème sous le blanc, encre sous le noir', () => {
 });
 
 test('braille et ASCII : le noir reste la couleur la plus sombre, le clair allume des points', () => {
-  const P = D.palette('mediterranee'), dark = P.bytes.slice(P.dark * 3, P.dark * 3 + 3);
+  const P = D.palette('mediterranean'), dark = P.bytes.slice(P.dark * 3, P.dark * 3 + 3);
   for (const mode of ['braille', 'ascii']) {
     const off = run(mode, 0).img;
     const lit = (img) => { let n = 0; for (let i = 0; i < img.rgba.length; i += 4) if (img.rgba[i] !== dark[0] || img.rgba[i + 1] !== dark[1] || img.rgba[i + 2] !== dark[2]) n++; return n / (img.w * img.h); };
@@ -57,7 +57,7 @@ test('CRT : bords noirs (courbure), centre lumineux, couleurs hors palette (fais
 
 test('blocs : couleurs de palette, assombries d\'un cinquième sur les joints', () => {
   const { img } = run('blocks', 0.4);
-  const P = D.palette('mediterranee');
+  const P = D.palette('mediterranean');
   const keys = new Set(P.hex.map((h, i) => P.bytes[i * 3] * 65536 + P.bytes[i * 3 + 1] * 256 + P.bytes[i * 3 + 2]));
   const inside = at(img, 3, 3);
   assert.ok(keys.has(inside[0] * 65536 + inside[1] * 256 + inside[2]), 'intérieur de bloc à la palette');

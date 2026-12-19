@@ -32,7 +32,7 @@ Produire vite une animation tramée soignée : diorama 3D vivant en tilt-shift (
 <script>
 const K = Dither.kit;
 Dither.diorama({
-  title: 'Mon diorama', palette: 'printemps', period: 20,
+  title: 'Mon diorama', palette: 'spring', period: 20,
   camera: { fov: 24, distance: 60, pitch: 38, yaw: 30, sweep: 7, target: [0, 2, 0] },
   tilt: { focus: 0.45, band: 0.16, falloff: 0.25, blur: 8 },
   build(k) {

@@ -13,7 +13,7 @@ Tout est local : `engine/vendor/three.min.js` (Three.js r180, global `THREE`), `
 | Option | Rôle | Défaut |
 |---|---|---|
 | `title` | titre en police pixel, en haut à gauche | aucun |
-| `palette` | nom (voir `palettes.md`), tableau de couleurs ou `{colors, name, label}` | `'mediterranee'` |
+| `palette` | nom (voir `palettes.md`), tableau de couleurs ou `{colors, name, label}` | `'mediterranean'` |
 | `period` | durée de la boucle (s) | 12 |
 | `still` | instant affiché quand le mouvement est réduit | `period * 0.3` |
 | `mode` | rendu initial : `dither`, `halftone`, `crt`, `braille`, `blocks`, `ascii` | `dither` |
@@ -109,7 +109,7 @@ Pour un véhicule ou un animal, `obj.rotation.order = 'YXZ'` puis `follow` (cap)
 
 ## Paramètres d'URL
 
-`?capture=1` (sans interface), `ui=0|1`, `mode=crt`, `algo=blue`, `palette=nuit`, `t=3.5` (instant de départ), `intensite=0.6` (scènes 2D : contraste du fond).
+`?capture=1` (sans interface), `ui=0|1`, `mode=crt`, `algo=blue`, `palette=night`, `t=3.5` (instant de départ), `intensite=0.6` (scènes 2D : contraste du fond).
 
 ## Clavier
 

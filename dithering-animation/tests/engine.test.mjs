@@ -200,8 +200,8 @@ test('documentation : chaque fichier cité par SKILL.md existe', () => {
 });
 
 test('intensité d\'un fond : 1 ne change rien, 0 fond tout dans la couleur sombre, entre deux reste dans la palette', () => {
-  const spec = { palette: 'nuit', size: [32, 18], period: 4, draw(g) { g.clear('#e4ecf5'); g.rect(0, 0, 16, 18, '#f7d98b'); } };
-  const P = D.palette('nuit');
+  const spec = { palette: 'night', size: [32, 18], period: 4, draw(g) { g.clear('#e4ecf5'); g.rect(0, 0, 16, 18, '#f7d98b'); } };
+  const P = D.palette('night');
   const plain = D.headless.pixels(spec).render(1).rgba;
   assert.deepEqual(D.headless.pixels(Object.assign({}, spec, { intensity: 1 })).render(1).rgba, plain);
   const off = D.headless.pixels(Object.assign({}, spec, { intensity: 0 })).render(1).rgba;
@@ -216,7 +216,7 @@ test('intensité d\'un fond : 1 ne change rien, 0 fond tout dans la couleur somb
 });
 
 test('contexte 2D : pointeur et défilement par défaut hors navigateur', () => {
-  const k = D.headless.pixels({ palette: 'nuit', size: [8, 8], draw() {} }).k;
+  const k = D.headless.pixels({ palette: 'night', size: [8, 8], draw() {} }).k;
   assert.deepEqual(k.scroll, { y: 0, p: 0 });
   assert.equal(k.pointer.active, false);
 });

@@ -49,7 +49,7 @@ The agent copies a template, picks a palette and builds the scene. A diorama is 
 <script>
 const K = Dither.kit;
 Dither.diorama({
-  title: 'Hill walk', palette: 'printemps', period: 20,
+  title: 'Hill walk', palette: 'spring', period: 20,
   camera: { fov: 24, distance: 60, pitch: 38, yaw: 30, sweep: 7, target: [0, 2, 0] },
   tilt: { focus: 0.45, band: 0.16, falloff: 0.25, blur: 8 },
   build(k) {

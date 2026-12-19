@@ -138,44 +138,49 @@
   /* --------------------------------------------------------------- palettes */
   // Chaque palette va du sombre au clair par familles ; 16 couleurs au plus sauf mention.
   const PALETTES = {
-    mediterranee: { label: 'Méditerranée', colors: ['#0b1026', '#1c2a4a', '#234f7a', '#2f7fa6', '#4fb3c8', '#a8e0e0', '#f4efe1', '#d9c6a0', '#a8875a', '#6b4a33', '#3b2a22', '#2e4a2b', '#5c7a3a', '#9bb05a', '#c0392b', '#e8b04a'] },
+    mediterranean: { label: 'Mediterranean', colors: ['#0b1026', '#1c2a4a', '#234f7a', '#2f7fa6', '#4fb3c8', '#a8e0e0', '#f4efe1', '#d9c6a0', '#a8875a', '#6b4a33', '#3b2a22', '#2e4a2b', '#5c7a3a', '#9bb05a', '#c0392b', '#e8b04a'] },
     gameboy: { label: 'Game Boy', colors: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
     pico8: { label: 'PICO-8', colors: ['#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8', '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa'] },
-    nuit: { label: 'Nuit', colors: ['#04050d', '#0b1029', '#141d45', '#1f2e63', '#2d4682', '#46659f', '#6e8fbf', '#a9c1de', '#e4ecf5', '#f7d98b', '#e8a33d', '#b8642b', '#6b2f2a', '#2a3b33', '#3f5c4b', '#7a8f6a'] },
-    desert: { label: 'Désert', colors: ['#1b0f0b', '#3d2016', '#6b3a20', '#9c5a2c', '#c7833c', '#e2ac5a', '#f1cf8b', '#fbedc7', '#fffaf0', '#9cc3d5', '#5e8fae', '#35546f', '#6f7d3a', '#475226', '#a3402b', '#e06d3b'] },
-    neige: { label: 'Neige', colors: ['#0a0f1a', '#17233a', '#2a3d5e', '#40618c', '#6589b5', '#94b4d6', '#c6daee', '#eef5fc', '#ffffff', '#3b2a20', '#6e4b32', '#a8794e', '#263d30', '#41614b', '#b23a32', '#e7b65a'] },
-    ff: { label: 'Cristal (FF)', colors: ['#05051a', '#0d0f3a', '#18216b', '#2537a3', '#3a5ad1', '#6f8ff0', '#b6c9ff', '#ffffff', '#fff0a8', '#f2c14e', '#c47f2a', '#7a4219', '#3d1f12', '#8c1f3b', '#d64b6a', '#7fe0c4'] },
+    night: { label: 'Night', colors: ['#04050d', '#0b1029', '#141d45', '#1f2e63', '#2d4682', '#46659f', '#6e8fbf', '#a9c1de', '#e4ecf5', '#f7d98b', '#e8a33d', '#b8642b', '#6b2f2a', '#2a3b33', '#3f5c4b', '#7a8f6a'] },
+    desert: { label: 'Desert', colors: ['#1b0f0b', '#3d2016', '#6b3a20', '#9c5a2c', '#c7833c', '#e2ac5a', '#f1cf8b', '#fbedc7', '#fffaf0', '#9cc3d5', '#5e8fae', '#35546f', '#6f7d3a', '#475226', '#a3402b', '#e06d3b'] },
+    snow: { label: 'Snow', colors: ['#0a0f1a', '#17233a', '#2a3d5e', '#40618c', '#6589b5', '#94b4d6', '#c6daee', '#eef5fc', '#ffffff', '#3b2a20', '#6e4b32', '#a8794e', '#263d30', '#41614b', '#b23a32', '#e7b65a'] },
+    ff: { label: 'Crystal (FF)', colors: ['#05051a', '#0d0f3a', '#18216b', '#2537a3', '#3a5ad1', '#6f8ff0', '#b6c9ff', '#ffffff', '#fff0a8', '#f2c14e', '#c47f2a', '#7a4219', '#3d1f12', '#8c1f3b', '#d64b6a', '#7fe0c4'] },
     cyberpunk: { label: 'Cyberpunk', colors: ['#06020d', '#120626', '#240b45', '#3d0f6b', '#6a148f', '#a41fb0', '#ff2bd6', '#ff8ae6', '#2bf5ff', '#0aa8d6', '#0b5e8a', '#142c57', '#f9f871', '#ff9d2b', '#ff3860', '#e8e8ff'] },
-    automne: { label: 'Automne', colors: ['#140b07', '#2e1710', '#4f2614', '#7a3a17', '#a8541c', '#d0782a', '#eba443', '#f6d07c', '#fff3d6', '#5b6b2e', '#3a4720', '#8c8f3c', '#7d2f22', '#b5452d', '#566d8c', '#a7b9c9'] },
-    printemps: { label: 'Printemps', colors: ['#1a1420', '#3a2a3e', '#5e4560', '#8c6d86', '#c49bb5', '#f2c4d6', '#ffe4ee', '#fffaf7', '#3e5c3a', '#5f8a4a', '#97bd6a', '#d4e59b', '#5b4636', '#8f6f52', '#6fa3c7', '#c7e2f0'] },
-    abysses: { label: 'Abysses', colors: ['#01040d', '#021025', '#04203f', '#073059', '#0b4878', '#106a96', '#1a92b5', '#3fc0d0', '#8de8e0', '#e0fff8', '#ff7b5c', '#ff4d6d', '#ffd166', '#7b3fa0', '#2b8a5e', '#5fd38d'] },
-    volcan: { label: 'Volcan', colors: ['#070302', '#1a0805', '#3a0f08', '#62160b', '#931f0d', '#c4320f', '#ec5a14', '#ff8c1a', '#ffc23d', '#fff07a', '#3d3d45', '#5c5a62', '#85828a', '#2d3b2a', '#4e6b3a', '#d8d2c8'] },
-    aurore: { label: 'Aurore boréale', colors: ['#02040a', '#061226', '#0b2340', '#123a5e', '#1b5c7d', '#20898f', '#35c495', '#8ff0a4', '#e3ffd6', '#ffffff', '#9a7bd6', '#5b3f9e', '#e86fb2', '#b6c7dd', '#6f86a6', '#3a4e6e'] },
-    foret: { label: 'Forêt enchantée', colors: ['#03080a', '#08161a', '#0f2622', '#183b2c', '#24543a', '#357046', '#4f8f52', '#7db35e', '#c1d97a', '#f0f5c4', '#2be0d0', '#a43ee0', '#ff7ad9', '#f5d76e', '#5a3b2e', '#8c6247'] },
-    orage: { label: 'Orage', colors: ['#030507', '#0b1117', '#151f29', '#22303d', '#334555', '#4a5e70', '#67798a', '#8b9aa8', '#b8c3cc', '#e6ecf0', '#fff6b0', '#ffe14a', '#1d3b3a', '#2f5c58', '#a33a2a', '#d9822b'] },
-    braise: { label: 'Braise', colors: ['#050202', '#170605', '#2e0b07', '#4d130a', '#75200c', '#a3300e', '#d1480f', '#f26b16', '#ff9a2e', '#ffc861', '#fff0a6', '#3b3533', '#5e5552', '#8a7d76', '#2a2f3d', '#495266'] },
+    autumn: { label: 'Autumn', colors: ['#140b07', '#2e1710', '#4f2614', '#7a3a17', '#a8541c', '#d0782a', '#eba443', '#f6d07c', '#fff3d6', '#5b6b2e', '#3a4720', '#8c8f3c', '#7d2f22', '#b5452d', '#566d8c', '#a7b9c9'] },
+    spring: { label: 'Spring', colors: ['#1a1420', '#3a2a3e', '#5e4560', '#8c6d86', '#c49bb5', '#f2c4d6', '#ffe4ee', '#fffaf7', '#3e5c3a', '#5f8a4a', '#97bd6a', '#d4e59b', '#5b4636', '#8f6f52', '#6fa3c7', '#c7e2f0'] },
+    abyss: { label: 'Abyss', colors: ['#01040d', '#021025', '#04203f', '#073059', '#0b4878', '#106a96', '#1a92b5', '#3fc0d0', '#8de8e0', '#e0fff8', '#ff7b5c', '#ff4d6d', '#ffd166', '#7b3fa0', '#2b8a5e', '#5fd38d'] },
+    volcano: { label: 'Volcano', colors: ['#070302', '#1a0805', '#3a0f08', '#62160b', '#931f0d', '#c4320f', '#ec5a14', '#ff8c1a', '#ffc23d', '#fff07a', '#3d3d45', '#5c5a62', '#85828a', '#2d3b2a', '#4e6b3a', '#d8d2c8'] },
+    aurora: { label: 'Aurora', colors: ['#02040a', '#061226', '#0b2340', '#123a5e', '#1b5c7d', '#20898f', '#35c495', '#8ff0a4', '#e3ffd6', '#ffffff', '#9a7bd6', '#5b3f9e', '#e86fb2', '#b6c7dd', '#6f86a6', '#3a4e6e'] },
+    forest: { label: 'Enchanted forest', colors: ['#03080a', '#08161a', '#0f2622', '#183b2c', '#24543a', '#357046', '#4f8f52', '#7db35e', '#c1d97a', '#f0f5c4', '#2be0d0', '#a43ee0', '#ff7ad9', '#f5d76e', '#5a3b2e', '#8c6247'] },
+    storm: { label: 'Storm', colors: ['#030507', '#0b1117', '#151f29', '#22303d', '#334555', '#4a5e70', '#67798a', '#8b9aa8', '#b8c3cc', '#e6ecf0', '#fff6b0', '#ffe14a', '#1d3b3a', '#2f5c58', '#a33a2a', '#d9822b'] },
+    embers: { label: 'Embers', colors: ['#050202', '#170605', '#2e0b07', '#4d130a', '#75200c', '#a3300e', '#d1480f', '#f26b16', '#ff9a2e', '#ffc861', '#fff0a6', '#3b3533', '#5e5552', '#8a7d76', '#2a2f3d', '#495266'] },
     cga: { label: 'CGA', colors: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
     macintosh: { label: '1 bit', colors: ['#101010', '#f4f1e8'] },
-    vapeur: { label: 'Vapeur (sépia)', colors: ['#120c08', '#2a1d14', '#44301f', '#5f442b', '#7c5b39', '#9b7449', '#b98f5c', '#d4ad78', '#ead0a0', '#f8edd5', '#4c5a5c', '#6f8183', '#9fb0ad', '#7a2e22', '#b0543a', '#e0b04a'] },
-    phosphore: { label: 'Phosphore vert', colors: ['#000a02', '#012106', '#03390c', '#065215', '#0a6e1f', '#13912c', '#25b53b', '#4cd85a', '#8ff58e', '#d8ffd0'] },
-    tropique: { label: 'Tropique', colors: ['#100a1f', '#2b1440', '#4f1d57', '#7d2861', '#b53a62', '#e2585b', '#f88a52', '#ffbf5e', '#ffe8a3', '#fff8e1', '#1f6f8b', '#2aa5b5', '#6fd6c8', '#1f4d3a', '#2f7a4a', '#5fb85e'] },
+    steam: { label: 'Steam (sepia)', colors: ['#120c08', '#2a1d14', '#44301f', '#5f442b', '#7c5b39', '#9b7449', '#b98f5c', '#d4ad78', '#ead0a0', '#f8edd5', '#4c5a5c', '#6f8183', '#9fb0ad', '#7a2e22', '#b0543a', '#e0b04a'] },
+    phosphor: { label: 'Green phosphor', colors: ['#000a02', '#012106', '#03390c', '#065215', '#0a6e1f', '#13912c', '#25b53b', '#4cd85a', '#8ff58e', '#d8ffd0'] },
+    tropics: { label: 'Tropics', colors: ['#100a1f', '#2b1440', '#4f1d57', '#7d2861', '#b53a62', '#e2585b', '#f88a52', '#ffbf5e', '#ffe8a3', '#fff8e1', '#1f6f8b', '#2aa5b5', '#6fd6c8', '#1f4d3a', '#2f7a4a', '#5fb85e'] },
     jungle: { label: 'Jungle', colors: ['#030a05', '#0a1a0c', '#142e14', '#1f451c', '#2c5e25', '#3f7a2e', '#5b9937', '#86b842', '#bad35e', '#eef0a0', '#6b5a3a', '#968058', '#c2b08a', '#2b6f8c', '#e24a3b', '#f2c037'] },
-    lune: { label: 'Lune', colors: ['#020204', '#0b0c12', '#181a24', '#2a2d3a', '#414553', '#5d6170', '#80848f', '#a8abb3', '#d2d4d8', '#f5f5f5', '#1d3f8c', '#3b74d6', '#7fb2ff', '#2f8a4f', '#ff5a3c', '#ffc845'] },
-    riziere: { label: 'Rizière', colors: ['#0e0a08', '#2a1d12', '#4a3620', '#6d5230', '#94723d', '#bf9a4d', '#e6c46a', '#f9e8a8', '#fff8e0', '#2c4a2e', '#467045', '#6f9a55', '#a5c46a', '#5d8aa8', '#9cc4d6', '#d97a4a'] },
-    kermesse: { label: 'Kermesse', colors: ['#05030b', '#130b26', '#24154a', '#3a2470', '#583a8f', '#2d6bd0', '#5fb7ff', '#c6ecff', '#fffbe8', '#ffe066', '#ffa23a', '#ff5c3a', '#e0245e', '#9c1f5f', '#3cd07a', '#1b7a4a'] },
+    moon: { label: 'Moon', colors: ['#020204', '#0b0c12', '#181a24', '#2a2d3a', '#414553', '#5d6170', '#80848f', '#a8abb3', '#d2d4d8', '#f5f5f5', '#1d3f8c', '#3b74d6', '#7fb2ff', '#2f8a4f', '#ff5a3c', '#ffc845'] },
+    paddy: { label: 'Rice paddy', colors: ['#0e0a08', '#2a1d12', '#4a3620', '#6d5230', '#94723d', '#bf9a4d', '#e6c46a', '#f9e8a8', '#fff8e0', '#2c4a2e', '#467045', '#6f9a55', '#a5c46a', '#5d8aa8', '#9cc4d6', '#d97a4a'] },
+    funfair: { label: 'Funfair', colors: ['#05030b', '#130b26', '#24154a', '#3a2470', '#583a8f', '#2d6bd0', '#5fb7ff', '#c6ecff', '#fffbe8', '#ffe066', '#ffa23a', '#ff5c3a', '#e0245e', '#9c1f5f', '#3cd07a', '#1b7a4a'] },
     himalaya: { label: 'Himalaya', colors: ['#070a12', '#151d30', '#26334f', '#3b4d70', '#5a7096', '#8299bd', '#b4c6de', '#e8eff8', '#ffffff', '#8a2f2a', '#c9472f', '#e8a03a', '#f2d27a', '#3a5a3e', '#5f8458', '#6b4a35'] },
-    acier: { label: 'Acier art déco', colors: ['#0a0b0f', '#1a1d26', '#2c313f', '#434b5e', '#5f6a80', '#8591a6', '#b3bccb', '#e1e5ec', '#fffdf6', '#4a3a1f', '#7d6233', '#b39047', '#e0c26a', '#a33b2b', '#3e6b8a', '#8fb7d1'] },
-    marais: { label: 'Marais', colors: ['#04070a', '#0b1412', '#14231d', '#1f3528', '#2f4a33', '#466441', '#678252', '#94a366', '#c9c78a', '#f0e7b5', '#ffd56a', '#f59a3c', '#7a4a8c', '#3b2c4f', '#5b6d7d', '#a3b3b8'] },
-    nil: { label: 'Nil', colors: ['#160c06', '#33200f', '#5a3a1a', '#875a26', '#b58038', '#d9a954', '#efcd85', '#fbecc2', '#2a6f8f', '#4aa3bf', '#9fd6de', '#2f5a2a', '#5a8a3a', '#9c2f24', '#2a2560', '#e8e0d0'] },
-    tulipes: { label: 'Tulipes', colors: ['#0c1016', '#1f2b38', '#3a5068', '#5e7d99', '#93b3cc', '#d2e4f0', '#ffffff', '#2e4a24', '#4d7536', '#7eaa4a', '#c3dd7a', '#e8263b', '#ff7a3d', '#ffd23f', '#b8467c', '#6d4c3a'] },
-    pluie: { label: 'Pluie (ame)', colors: ['#06080b', '#0e1519', '#18242a', '#24353b', '#344a4f', '#4b6466', '#6b8582', '#97aca4', '#cbd6cc', '#f3f1e6', '#ffd98a', '#f2a33c', '#d2622a', '#8f2f24', '#3b4f6b', '#6d86a8'] },
-    banquise: { label: 'Banquise', colors: ['#06101c', '#0e2238', '#1b3d5e', '#2d5f88', '#4a86b3', '#78b0d6', '#aed6ef', '#dff0fb', '#ffffff', '#1a1a24', '#3c3f4f', '#6b6f80', '#e8743b', '#f2b33d', '#8f3b2f', '#3c8f8a'] },
-    brume: { label: 'Brume du matin', colors: ['#121820', '#232d38', '#38444f', '#4f5c66', '#6b7880', '#8b979c', '#adb7b8', '#cfd6d3', '#eef0ea', '#f4d9c6', '#e8b49a', '#c46a4f', '#9e3b2e', '#f2c94c', '#2f4a5c', '#5b7f8f'] },
-    venise: { label: 'Venise', colors: ['#140c10', '#2b1a1f', '#4a2c2c', '#73423a', '#a35d45', '#cf8657', '#e8b77d', '#f6e3c2', '#fffaf0', '#123c40', '#1f6466', '#3d9690', '#8cc7b8', '#7a1f2e', '#c4a14a', '#3b3f6e'] },
-    mine: { label: 'Mine naine', colors: ['#050406', '#120e10', '#221b1c', '#382d2a', '#54443a', '#76604c', '#9c8263', '#c9ab80', '#f0dcb0', '#ff6a1a', '#ffae3d', '#ffe38a', '#2bd4e0', '#1b7f9e', '#7a3fbf', '#3b5c3a'] },
-    fjord: { label: 'Soleil de minuit', colors: ['#0a0f1a', '#16233a', '#24375a', '#3a4f7a', '#5c6f96', '#8d97b3', '#c3c3d3', '#f3ecec', '#ffd9a0', '#ffb070', '#f27f5b', '#c95a5a', '#1d4a48', '#2f7069', '#6a4a3a', '#e8c25a'] },
-    serre: { label: 'Serre', colors: ['#08100c', '#102418', '#1b3a26', '#285536', '#3a7448', '#56955a', '#86ba6e', '#c4e09a', '#f2f8e8', '#a8dcd8', '#5fb5c0', '#e4e9ec', '#b85a3c', '#e07a9a', '#f2c94c', '#6a3f8c'] },
+    steel: { label: 'Art deco steel', colors: ['#0a0b0f', '#1a1d26', '#2c313f', '#434b5e', '#5f6a80', '#8591a6', '#b3bccb', '#e1e5ec', '#fffdf6', '#4a3a1f', '#7d6233', '#b39047', '#e0c26a', '#a33b2b', '#3e6b8a', '#8fb7d1'] },
+    swamp: { label: 'Swamp', colors: ['#04070a', '#0b1412', '#14231d', '#1f3528', '#2f4a33', '#466441', '#678252', '#94a366', '#c9c78a', '#f0e7b5', '#ffd56a', '#f59a3c', '#7a4a8c', '#3b2c4f', '#5b6d7d', '#a3b3b8'] },
+    nile: { label: 'Nile', colors: ['#160c06', '#33200f', '#5a3a1a', '#875a26', '#b58038', '#d9a954', '#efcd85', '#fbecc2', '#2a6f8f', '#4aa3bf', '#9fd6de', '#2f5a2a', '#5a8a3a', '#9c2f24', '#2a2560', '#e8e0d0'] },
+    tulips: { label: 'Tulips', colors: ['#0c1016', '#1f2b38', '#3a5068', '#5e7d99', '#93b3cc', '#d2e4f0', '#ffffff', '#2e4a24', '#4d7536', '#7eaa4a', '#c3dd7a', '#e8263b', '#ff7a3d', '#ffd23f', '#b8467c', '#6d4c3a'] },
+    rain: { label: 'Rain (ame)', colors: ['#06080b', '#0e1519', '#18242a', '#24353b', '#344a4f', '#4b6466', '#6b8582', '#97aca4', '#cbd6cc', '#f3f1e6', '#ffd98a', '#f2a33c', '#d2622a', '#8f2f24', '#3b4f6b', '#6d86a8'] },
+    ice: { label: 'Pack ice', colors: ['#06101c', '#0e2238', '#1b3d5e', '#2d5f88', '#4a86b3', '#78b0d6', '#aed6ef', '#dff0fb', '#ffffff', '#1a1a24', '#3c3f4f', '#6b6f80', '#e8743b', '#f2b33d', '#8f3b2f', '#3c8f8a'] },
+    mist: { label: 'Morning mist', colors: ['#121820', '#232d38', '#38444f', '#4f5c66', '#6b7880', '#8b979c', '#adb7b8', '#cfd6d3', '#eef0ea', '#f4d9c6', '#e8b49a', '#c46a4f', '#9e3b2e', '#f2c94c', '#2f4a5c', '#5b7f8f'] },
+    venice: { label: 'Venice', colors: ['#140c10', '#2b1a1f', '#4a2c2c', '#73423a', '#a35d45', '#cf8657', '#e8b77d', '#f6e3c2', '#fffaf0', '#123c40', '#1f6466', '#3d9690', '#8cc7b8', '#7a1f2e', '#c4a14a', '#3b3f6e'] },
+    mine: { label: 'Dwarf mine', colors: ['#050406', '#120e10', '#221b1c', '#382d2a', '#54443a', '#76604c', '#9c8263', '#c9ab80', '#f0dcb0', '#ff6a1a', '#ffae3d', '#ffe38a', '#2bd4e0', '#1b7f9e', '#7a3fbf', '#3b5c3a'] },
+    fjord: { label: 'Midnight sun', colors: ['#0a0f1a', '#16233a', '#24375a', '#3a4f7a', '#5c6f96', '#8d97b3', '#c3c3d3', '#f3ecec', '#ffd9a0', '#ffb070', '#f27f5b', '#c95a5a', '#1d4a48', '#2f7069', '#6a4a3a', '#e8c25a'] },
+    greenhouse: { label: 'Greenhouse', colors: ['#08100c', '#102418', '#1b3a26', '#285536', '#3a7448', '#56955a', '#86ba6e', '#c4e09a', '#f2f8e8', '#a8dcd8', '#5fb5c0', '#e4e9ec', '#b85a3c', '#e07a9a', '#f2c94c', '#6a3f8c'] },
   };
+  // Names used before 1.1.0, still accepted so older pages keep working.
+  const RENAMED = { mediterranee: 'mediterranean', nuit: 'night', neige: 'snow', automne: 'autumn', printemps: 'spring',
+    abysses: 'abyss', volcan: 'volcano', aurore: 'aurora', foret: 'forest', orage: 'storm', braise: 'embers', vapeur: 'steam',
+    phosphore: 'phosphor', tropique: 'tropics', lune: 'moon', riziere: 'paddy', kermesse: 'funfair', acier: 'steel',
+    marais: 'swamp', nil: 'nile', tulipes: 'tulips', pluie: 'rain', banquise: 'ice', brume: 'mist', venise: 'venice', serre: 'greenhouse' };
   const paletteCache = new Map();
   function addPalette(name, colors, label) {
     if (!name || !Array.isArray(colors) || colors.length < 2) throw new Error('Palette invalide : ' + name);
@@ -188,6 +193,7 @@
     if (p && p.isPalette) return p;
     let name = 'custom', label = 'Personnalisée', colors;
     if (typeof p === 'string') {
+      if (!PALETTES[p] && RENAMED[p]) p = RENAMED[p];
       const def = PALETTES[p];
       if (!def) throw new Error('Palette inconnue : ' + p + ' (connues : ' + Object.keys(PALETTES).join(', ') + ')');
       if (paletteCache.has(p)) return paletteCache.get(p);
@@ -197,7 +203,7 @@
     } else if (p && Array.isArray(p.colors)) {
       colors = p.colors; name = p.name || name; label = p.label || label;
     } else {
-      return palette('mediterranee');
+      return palette('mediterranean');
     }
     if (colors.length < 2 || colors.length > PAL_MAX) throw new Error('Une palette doit avoir de 2 à ' + PAL_MAX + ' couleurs');
     const rgb = colors.map(parseColor);
@@ -1372,7 +1378,7 @@ void main(){
       algo: q.get('algo') || undefined,
       palette: q.get('palette') || undefined,
       t: q.has('t') ? parseFloat(q.get('t')) : undefined,
-      intensity: q.has('intensite') ? parseFloat(q.get('intensite')) : undefined,
+      intensity: q.has('intensity') ? parseFloat(q.get('intensity')) : q.has('intensite') ? parseFloat(q.get('intensite')) : undefined,
     };
   }
   function b64(bytes) {
@@ -1391,9 +1397,9 @@ void main(){
       this.L = makeLoop(this.period);
       this.mode = MODES.includes(this.flags.mode) ? this.flags.mode : (MODES.includes(spec.mode) ? spec.mode : 'dither');
       this.algo = ALGOS.includes(this.flags.algo) ? this.flags.algo : (ALGOS.includes(spec.dither) ? spec.dither : 'bayer8');
-      this.paletteList = [spec.palette || 'mediterranee'].concat(Object.keys(PALETTES).filter((n) => n !== spec.palette));
+      this.paletteList = [spec.palette || 'mediterranean'].concat(Object.keys(PALETTES).filter((n) => n !== spec.palette));
       this.paletteName = this.flags.palette && PALETTES[this.flags.palette] ? this.flags.palette : null;
-      this.pal = palette(this.paletteName || spec.palette || 'mediterranee');
+      this.pal = palette(this.paletteName || spec.palette || 'mediterranean');
       this.clock = new Clock(this.period, spec.speed || 1);
       this.frame = 0;
       this.dirty = true;
@@ -1659,7 +1665,7 @@ void main(){
     const scene = new THREE.Scene();
     const cs = cameraSpec(spec.camera);
     const camera = cs.type === 'ortho' ? new THREE.OrthographicCamera(-1, 1, 1, -1, cs.near, cs.far) : new THREE.PerspectiveCamera(cs.fov, aspect, cs.near, cs.far);
-    const P = palette(spec.palette || 'mediterranee');
+    const P = palette(spec.palette || 'mediterranean');
     const li = spec.light || {};
     const bg = spec.background != null && typeof spec.background !== 'boolean' ? spec.background : (spec.sky ? null : P.hex[P.dark]);
     if (bg) scene.background = new THREE.Color(bg);
@@ -1992,7 +1998,7 @@ void main(){
     pixels(spec, size) {
       const s = size || (Array.isArray(spec.size) ? spec.size : [320, 180]);
       const g = new Raster(s[0], s[1]);
-      const P = palette(spec.palette || 'mediterranee');
+      const P = palette(spec.palette || 'mediterranean');
       const k = makePixelsContext(spec, g, P);
       if (typeof spec.setup === 'function') spec.setup(g, k);
       return {
