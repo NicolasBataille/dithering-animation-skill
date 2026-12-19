@@ -4,8 +4,8 @@
 // in a row), how far things move from one frame to the next, and dither flicker (pixels that
 // change and change straight back).
 //
-//   node tools/motion-stats.mjs assets/hero.gif assets/loops/38-bassin-koi.gif
-//   node tools/motion-stats.mjs --grid 2 assets/hero.gif     analyse at 1/2 size (the scene's own grid)
+//   node tools/motion-stats.mjs assets/hero.webp assets/loops/38-bassin-koi.gif
+//   node tools/motion-stats.mjs --grid 2 assets/hero.webp    analyse at 1/2 size (the scene's own grid)
 //   node tools/motion-stats.mjs --json …                       one JSON object per file
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -151,6 +151,25 @@ export function tileHolds(steps) {
   return { meanHold: +meanHold.toFixed(2), longHoldPct: holds.length ? +(100 * holds.filter((x) => x >= 3).length / holds.length).toFixed(1) : 0, tiles };
 }
 
+/**
+ * How the stored delays land on a display refreshing at `hz`: each frame appears at the first
+ * refresh at or after its start time and stays until the next one appears. Returns the hold
+ * of each shown frame in refreshes ({ holds: { '1': n, '2': m }, unevenPct }), where unevenPct
+ * is the share of frames held longer or shorter than the most common hold: 0 means an even
+ * pace; a 50 fps animation on a 60 Hz screen alternates 1 and 2 refreshes (judder).
+ */
+export function cadence(durationsMs, hz) {
+  const v = 1000 / hz, shown = [];
+  let t = 0;
+  for (const d of durationsMs) { shown.push(Math.ceil(t / v - 1e-9)); t += d; }
+  shown.push(Math.ceil(t / v - 1e-9) + shown[0]);   // next loop's first frame
+  const holds = {};
+  const list = [];
+  for (let i = 0; i < durationsMs.length; i++) { const h = shown[i + 1] - shown[i]; list.push(h); holds[h] = (holds[h] || 0) + 1; }
+  const mode = Number(Object.entries(holds).sort((a, b) => b[1] - a[1])[0][0]);
+  return { holds, unevenPct: +(100 * list.filter((h) => h !== mode).length / list.length).toFixed(1) };
+}
+
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 
@@ -198,6 +217,8 @@ export function summarise({ durations, changed, flicker, motion, tiles = [] }) {
     movingBlocksPerStep: +mean(motion.map((m) => m.length)).toFixed(1),
     flickerPct: +(100 * mean(flicker)).toFixed(1),
     holds: tileHolds(tiles),
+    on60Hz: cadence(durations, 60),
+    on120Hz: cadence(durations, 120),
   };
 }
 
@@ -243,11 +264,14 @@ export function measure(file, { grid = 1 } = {}) {
   });
 }
 
+const fmtHolds = (c) => Object.entries(c.holds).map(([h, n]) => `${h}×${n}`).join(' ') + ` refreshes, ${c.unevenPct}% uneven`;
+
 function line(r) {
   return `${r.file}\n  ${r.frames} frames, ${(r.durationMs / 1000).toFixed(2)} s, ${r.fps} fps (delays ms: ${Object.entries(r.delays).map(([d, c]) => `${d}×${c}`).join(' ')})`
     + `\n  distinct ${r.distinct}/${r.frames}, plateaus ${r.plateaus} (longest ${r.longestPlateau}, ${r.heldFrames} held frames)`
     + `\n  changed px/step ${r.changedPct.mean}% (p95 ${r.changedPct.p95}%), flicker ${r.flickerPct}%`
     + `\n  motion/step ${r.motionPx.mean} px (p95 ${r.motionPx.p95}) at ${r.analysed}, ${r.motionPx.stepsWithoutMotion} steps without motion, jerk ${r.jerk}, ${r.movingBlocksPerStep} moving blocks/step`
+    + `\n  on a 60 Hz screen: frames held ${fmtHolds(r.on60Hz)}; on 120 Hz: ${fmtHolds(r.on120Hz)}`
     + `\n  local plateaus: a changing ${BLOCK}×${BLOCK} tile holds ${r.holds.meanHold} frames on average (${r.holds.longHoldPct}% of its updates after ≥ 3 held frames, ${r.holds.tiles} tiles)\n`;
 }
 

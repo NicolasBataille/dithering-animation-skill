@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rebuilds the README images (animated hero, social card, loops) from the skill's software preview.
-// The gallery posters are made by tools/gallery-posters.mjs. Needs ffmpeg. Scaling is always by
+// The gallery posters are made by tools/gallery-posters.mjs. Needs ffmpeg and img2webp. Scaling is always by
 // a whole factor of the scene's own pixel grid, so the dither pattern is never resampled:
 // a 320×180 scene becomes 320×180 or 640×360, never 480×270.
 //
@@ -17,14 +17,18 @@ const SKILL = path.join(ROOT, 'dithering-animation');
 const ASSETS = path.join(ROOT, 'assets');
 
 export const LOOPS = ['16-chateau-hiver', '38-bassin-koi', '41-combat-jrpg', '48-gb-plateforme', '56-champ-de-flux', '57-polyedres'];
-const HERO = '01-sanctuaire-egeen';
+const HERO_SCENE = '01-sanctuaire-egeen';
 const LOOP_MIN_WIDTH = 400;
 /**
- * The README hero: one whole loop as a GIF at 50 fps. GIF frame delays are whole centiseconds
- * and browsers slow a 1 cs delay down to 10 cs, so 2 cs (50 fps) is the smoothest even rate;
- * 60 fps cannot be played and 30 fps alternates 3 and 4 cs. maxBytes keeps GitHub showing it.
+ * The README hero: one whole loop as a lossless animated WebP at 60 fps (1.5 MB).
+ * Measured with tools/motion-stats.mjs, the former 50 fps GIF (3.4 MB) could not pace evenly:
+ * on a 60 Hz screen one frame in five stayed twice as long, and on a 120 Hz screen (recent
+ * iPhones) 40% of frames did, which reads as stutter however many frames there are. A GIF's
+ * delays are whole centiseconds, so no GIF rate above 20 fps divides 60 Hz; a WebP's are whole
+ * milliseconds, and 16, 17, 17 ms land on every refresh of a 60 or 120 Hz screen.
+ * maxBytes keeps GitHub showing it.
  */
-export const HERO_GIF = { fps: 50, maxBytes: 8e6 };
+export const HERO = { fps: 60, maxBytes: 8e6 };
 const PALETTE = 'split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=none';
 
 /** Smallest whole multiple of the scene's grid at least minWidth wide. */
@@ -62,39 +66,52 @@ async function gridSizes() {
 
 /**
  * Instants of one whole loop for the hero: period × fps frames, evenly spaced from `still`,
- * so the step after the last frame lands back on the first (no seam). Unlike the gallery's
- * loopTimes there is no cap on the count, and the rate must be a whole GIF delay of ≥ 2 cs.
+ * so the step after the last frame lands back on the first (no seam). Unlike the gallery
+ * there is no cap on the count.
  */
 export function heroTimes(period, still, fps) {
-  const cs = 100 / fps;
-  if (!Number.isInteger(cs) || cs < 2) throw new Error(`${fps} fps is not a whole GIF delay of at least 2 centiseconds`);
   const n = Math.round(period * fps);
   return Array.from({ length: n }, (_, i) => (still + (period * i) / n) % period);
 }
 
 /**
- * The hero as an animated GIF: the whole loop with the camera held still (only what moves
- * changes, so GIF frame differences stay small), at ×2 of the scene's grid, at HERO_GIF.fps.
- * Fails rather than dropping frames if the file outgrows HERO_GIF.maxBytes. Returns { fps, frames, bytes }.
+ * Whole-millisecond frame delays for n frames at fps: frame i starts at floor(i × 1000 / fps),
+ * never after its exact instant, so it lands on the refresh it belongs to (16, 17, 17 at 60 fps;
+ * 33, 33, 34 at 30 fps). Only rates that divide 60 Hz pace evenly, and browsers slow delays
+ * under 11 ms down to 100 ms, so the rate must be 60, 30, 20, 15… frames per second.
+ */
+export function heroDelays(fps, n) {
+  if (!(fps > 0 && fps <= 60 && Number.isInteger(60 / fps))) throw new Error(`${fps} fps does not divide a 60 Hz refresh`);
+  const at = (i) => Math.floor((i * 1000) / fps + 1e-9);
+  return Array.from({ length: n }, (_, i) => at(i + 1) - at(i));
+}
+
+/**
+ * The hero as an animated WebP: the whole loop with the camera held still (only what moves
+ * changes, so frames stay small), at ×2 of the scene's grid, at HERO.fps, lossless (a lossy
+ * WebP smears the dither). Fails rather than dropping frames if the file outgrows
+ * HERO.maxBytes. Returns { fps, frames, bytes }.
  */
 function heroLoop({ prepare }, { encodePNG, upscale }, tmp) {
-  const ex = prepare(path.join(SKILL, 'examples', HERO + '.html'), { fixedCamera: true });
-  const out = path.join(ASSETS, 'hero.gif');
-  const { fps, maxBytes } = HERO_GIF;
+  const ex = prepare(path.join(SKILL, 'examples', HERO_SCENE + '.html'), { fixedCamera: true });
+  const out = path.join(ASSETS, 'hero.webp');
+  const { fps, maxBytes } = HERO;
   const dir = path.join(tmp, 'hero');
   fs.mkdirSync(dir, { recursive: true });
   const times = heroTimes(ex.period, ex.still, fps);
+  const delays = heroDelays(fps, times.length);
+  const args = ['-loop', '0', '-lossless', '-m', '4'];
   times.forEach((t, i) => {
     const f = ex.renderAs(ex.mode, t);
     const up = upscale(f.w, f.h, f.rgba, Math.max(1, Math.floor(960 / f.w)));
-    fs.writeFileSync(path.join(dir, String(i).padStart(4, '0') + '.png'), encodePNG(up.w, up.h, up.rgba));
+    const png = path.join(dir, String(i).padStart(4, '0') + '.png');
+    fs.writeFileSync(png, encodePNG(up.w, up.h, up.rgba));
+    args.push('-d', String(delays[i]), png);
   });
-  run('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(dir, '%04d.png'),
-    '-vf', 'split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
-    '-loop', '0', out]);
+  run('img2webp', [...args, '-o', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   const bytes = fs.statSync(out).size;
-  if (bytes > maxBytes) throw new Error(`hero.gif is ${Math.round(bytes / 1024)} KB, over ${Math.round(maxBytes / 1024)} KB`);
-  process.stdout.write(`hero.gif  ${fps} fps  ${times.length} frames  ${Math.round(bytes / 1024)} KB\n`);
+  if (bytes > maxBytes) throw new Error(`hero.webp is ${Math.round(bytes / 1024)} KB, over ${Math.round(maxBytes / 1024)} KB`);
+  process.stdout.write(`hero.webp  ${fps} fps  ${times.length} frames  ${Math.round(bytes / 1024)} KB\n`);
   return { fps, frames: times.length, bytes };
 }
 
@@ -103,8 +120,8 @@ async function main() {
   try {
     const sizes = await gridSizes();
     heroLoop(await import(path.join(SKILL, 'scripts', 'lib', 'frames.mjs')), await import(path.join(SKILL, 'scripts', 'lib', 'png.mjs')), tmp);
-    preview([path.join(SKILL, 'examples', HERO + '.html'), '--view', '1280x640'], path.join(tmp, 'social'));
-    ffmpeg(path.join(tmp, 'social', HERO + '.png'), PALETTE, path.join(ASSETS, 'social.png'));
+    preview([path.join(SKILL, 'examples', HERO_SCENE + '.html'), '--view', '1280x640'], path.join(tmp, 'social'));
+    ffmpeg(path.join(tmp, 'social', HERO_SCENE + '.png'), PALETTE, path.join(ASSETS, 'social.png'));
 
     fs.mkdirSync(path.join(ASSETS, 'loops'), { recursive: true });
     for (const slug of LOOPS) {

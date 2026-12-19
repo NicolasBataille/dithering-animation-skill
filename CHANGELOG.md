@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The gallery cards play the scene itself, live: the example page runs in an inert frame over the card's still poster while the card is on screen, at most four at a time (two on narrow screens), unloaded off screen and while the viewer is open; reduced motion, or a scene that cannot start, keeps the poster. The precomputed WebP loops (2 to 6 frames per second, 22 MB) are gone: the site drops from 25 MB to 3 MB. `tools/gallery-loops.mjs` becomes `tools/gallery-posters.mjs`.
+- The README hero is a lossless animated WebP at 60 frames per second (`assets/hero.webp`, 1.5 MB) instead of the 50 fps GIF (3.4 MB). The GIF had every frame distinct and its time continuous, but 50 fps cannot pace evenly on a screen: on 60 Hz one frame in five stayed twice as long, on 120 Hz (recent iPhones) 40 % of frames did. WebP delays of 16, 17, 17 ms land on every refresh of a 60 or 120 Hz screen.
 - `tools/motion-stats.mjs` measures how smoothly an animated GIF or WebP really plays (distinct and held frames, per-tile holds, motion per frame, dither flicker).
 
 ## 1.1.0 · 2026-12-19
