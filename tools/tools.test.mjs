@@ -78,3 +78,36 @@ test('heroTimes refuses a rate a GIF cannot play evenly', () => {
   assert.throws(() => heroTimes(24, 0, 100), /centisecond/);
   assert.equal(HERO_GIF.fps, 50);
 });
+
+test('motion-stats: plateaus are runs of frames identical to the one before', async () => {
+  const { plateaus } = await import('./motion-stats.mjs');
+  // frame 0, then steps 0→1 … : 1 and 2 repeat frame 0, 4 repeats 3.
+  assert.deepEqual(plateaus([true, false, false, true, false, true]), [{ start: 0, length: 3 }, { start: 3, length: 2 }]);
+  assert.deepEqual(plateaus([true, true, true]), []);
+});
+
+test('motion-stats: changed and flicker shares', async () => {
+  const { changedShare, flickerShare } = await import('./motion-stats.mjs');
+  const a = Uint8Array.from([0, 0, 0, 9, 9, 9]), b = Uint8Array.from([1, 0, 0, 8, 8, 8]), c = Uint8Array.from([0, 0, 0, 7, 7, 7]);
+  assert.equal(changedShare(a, a), 0);
+  assert.equal(changedShare(a, b), 1);
+  assert.equal(flickerShare(a, b, c), 0.5, 'one of the two changed pixels went straight back');
+});
+
+test('motion-stats: Lucas–Kanade finds a sub-pixel shift of a smooth pattern', async () => {
+  const { blockMotion } = await import('./motion-stats.mjs');
+  const w = 64, h = 64;
+  const img = (sx) => Float32Array.from({ length: w * h }, (_, i) => 128 + 60 * Math.sin((i % w - sx) / 4) * Math.cos(Math.floor(i / w) / 5));
+  const moves = blockMotion(img(0), img(0.5), w, h);
+  assert.ok(moves.length > 10, 'textured blocks are tracked');
+  const m = moves.reduce((s, x) => s + x, 0) / moves.length;
+  assert.ok(Math.abs(m - 0.5) < 0.1, `mean shift ${m} ≈ 0.5 px`);
+  assert.deepEqual(blockMotion(img(0), img(0), w, h), [], 'nothing moves between identical frames');
+});
+
+test('motion-stats: tile holds count the frames a changing tile stays put', async () => {
+  const { tileHolds } = await import('./motion-stats.mjs');
+  // one tile that changes every 4th step over a 12-step loop, one that never changes
+  const steps = Array.from({ length: 12 }, (_, i) => Uint8Array.from([i % 4 === 0 ? 1 : 0, 0]));
+  assert.deepEqual(tileHolds(steps), { meanHold: 4, longHoldPct: 100, tiles: 1 });
+});
