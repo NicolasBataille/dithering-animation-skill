@@ -6,6 +6,7 @@
 - Palette names are English (`spring`, `snow`, `embers`, `mist`…). The former names are still accepted, as is `?intensite=` next to the new `?intensity=`.
 - The gallery previews are animated: each card plays its scene's whole loop as an animated WebP while it is on screen, and stays on a still frame with reduced motion. `tools/gallery-loops.mjs` makes them.
 - The README's top image is an animated loop of the Aegean sanctuary (`assets/hero.gif`, made by `tools/readme-media.mjs`).
+- The README hero plays at 50 frames per second, the smoothest rate a GIF plays evenly, instead of 6: the whole 24 s loop, 1200 frames, with no jump where it loops.
 
 ## 1.0.0 · 2026-12-18
 

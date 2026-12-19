@@ -10,7 +10,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loopTimes } from './gallery-loops.mjs';
 export { thumbSize } from './gallery-loops.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,8 +19,12 @@ const ASSETS = path.join(ROOT, 'assets');
 export const LOOPS = ['16-chateau-hiver', '38-bassin-koi', '41-combat-jrpg', '48-gb-plateforme', '56-champ-de-flux', '57-polyedres'];
 const HERO = '01-sanctuaire-egeen';
 const LOOP_MIN_WIDTH = 400;
-/** The README hero: one whole loop as a GIF, under GitHub-friendly weight. */
-export const HERO_GIF = { maxBytes: 1.9e6, fpsLadder: [6, 4, 3, 2] };
+/**
+ * The README hero: one whole loop as a GIF at 50 fps. GIF frame delays are whole centiseconds
+ * and browsers slow a 1 cs delay down to 10 cs, so 2 cs (50 fps) is the smoothest even rate;
+ * 60 fps cannot be played and 30 fps alternates 3 and 4 cs. maxBytes keeps GitHub showing it.
+ */
+export const HERO_GIF = { fps: 50, maxBytes: 8e6 };
 const PALETTE = 'split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=none';
 
 /** Smallest whole multiple of the scene's grid at least minWidth wide. */
@@ -58,31 +61,41 @@ async function gridSizes() {
 }
 
 /**
+ * Instants of one whole loop for the hero: period × fps frames, evenly spaced from `still`,
+ * so the step after the last frame lands back on the first (no seam). Unlike the gallery's
+ * loopTimes there is no cap on the count, and the rate must be a whole GIF delay of ≥ 2 cs.
+ */
+export function heroTimes(period, still, fps) {
+  const cs = 100 / fps;
+  if (!Number.isInteger(cs) || cs < 2) throw new Error(`${fps} fps is not a whole GIF delay of at least 2 centiseconds`);
+  const n = Math.round(period * fps);
+  return Array.from({ length: n }, (_, i) => (still + (period * i) / n) % period);
+}
+
+/**
  * The hero as an animated GIF: the whole loop with the camera held still (only what moves
- * changes, so GIF frame differences stay small), at ×2 of the scene's grid. The frame rate
- * steps down until the file fits HERO_GIF.maxBytes. Returns { fps, bytes }.
+ * changes, so GIF frame differences stay small), at ×2 of the scene's grid, at HERO_GIF.fps.
+ * Fails rather than dropping frames if the file outgrows HERO_GIF.maxBytes. Returns { fps, frames, bytes }.
  */
 function heroLoop({ prepare }, { encodePNG, upscale }, tmp) {
   const ex = prepare(path.join(SKILL, 'examples', HERO + '.html'), { fixedCamera: true });
   const out = path.join(ASSETS, 'hero.gif');
-  for (const fps of HERO_GIF.fpsLadder) {
-    const dir = path.join(tmp, 'hero-' + fps);
-    fs.mkdirSync(dir, { recursive: true });
-    loopTimes(ex.period, ex.still, fps).forEach((t, i) => {
-      const f = ex.renderAs(ex.mode, t);
-      const up = upscale(f.w, f.h, f.rgba, Math.max(1, Math.floor(960 / f.w)));
-      fs.writeFileSync(path.join(dir, String(i).padStart(4, '0') + '.png'), encodePNG(up.w, up.h, up.rgba));
-    });
-    run('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(dir, '%04d.png'),
-      '-vf', 'split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
-      '-loop', '0', out]);
-    const bytes = fs.statSync(out).size;
-    if (bytes <= HERO_GIF.maxBytes || fps === HERO_GIF.fpsLadder.at(-1)) {
-      process.stdout.write(`hero.gif  ${fps} fps  ${Math.round(bytes / 1024)} KB\n`);
-      return { fps, bytes };
-    }
-  }
-  return null;
+  const { fps, maxBytes } = HERO_GIF;
+  const dir = path.join(tmp, 'hero');
+  fs.mkdirSync(dir, { recursive: true });
+  const times = heroTimes(ex.period, ex.still, fps);
+  times.forEach((t, i) => {
+    const f = ex.renderAs(ex.mode, t);
+    const up = upscale(f.w, f.h, f.rgba, Math.max(1, Math.floor(960 / f.w)));
+    fs.writeFileSync(path.join(dir, String(i).padStart(4, '0') + '.png'), encodePNG(up.w, up.h, up.rgba));
+  });
+  run('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(dir, '%04d.png'),
+    '-vf', 'split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
+    '-loop', '0', out]);
+  const bytes = fs.statSync(out).size;
+  if (bytes > maxBytes) throw new Error(`hero.gif is ${Math.round(bytes / 1024)} KB, over ${Math.round(maxBytes / 1024)} KB`);
+  process.stdout.write(`hero.gif  ${fps} fps  ${times.length} frames  ${Math.round(bytes / 1024)} KB\n`);
+  return { fps, frames: times.length, bytes };
 }
 
 async function main() {

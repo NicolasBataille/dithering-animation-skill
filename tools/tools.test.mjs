@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rewriteHead, SITE_URL, check } from './build-site.mjs';
 import { markdownLinks, htmlLinks } from './check-links.mjs';
-import { loopSize } from './readme-media.mjs';
+import { loopSize, heroTimes, HERO_GIF } from './readme-media.mjs';
 import { thumbSize, loopTimes, LOOP } from './gallery-loops.mjs';
 
 test('rewriteHead swaps the title for title, description, Open Graph and Twitter tags', () => {
@@ -61,4 +61,20 @@ test('loopTimes keeps the frame count between its bounds', () => {
 
 test('docs/ matches a fresh build of the site and has every preview', () => {
   assert.deepEqual(check(), []);
+});
+
+test('heroTimes covers the whole loop at an even GIF frame delay, with no cap on the frame count', () => {
+  const t = heroTimes(24, 7.2, 50);
+  assert.equal(t.length, 1200);
+  assert.equal(t[0], 7.2);
+  const step = 24 / 1200;
+  for (let i = 1; i < t.length; i++) assert.ok(Math.abs((((t[i] - t[i - 1]) % 24) + 24) % 24 - step) < 1e-9);
+  assert.ok(Math.abs(((t.at(-1) + step) % 24) - t[0]) < 1e-9, 'the step after the last frame lands on the first: no seam');
+});
+
+test('heroTimes refuses a rate a GIF cannot play evenly', () => {
+  assert.throws(() => heroTimes(24, 0, 60), /centisecond/);
+  assert.throws(() => heroTimes(24, 0, 30), /centisecond/);
+  assert.throws(() => heroTimes(24, 0, 100), /centisecond/);
+  assert.equal(HERO_GIF.fps, 50);
 });
