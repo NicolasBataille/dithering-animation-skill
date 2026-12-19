@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The gallery cards play the scene itself, live: the example page runs in an inert frame over the card's still poster while the card is on screen, at most four at a time (two on narrow screens), unloaded off screen and while the viewer is open; reduced motion, or a scene that cannot start, keeps the poster. The precomputed WebP loops (2 to 6 frames per second, 22 MB) are gone: the site drops from 25 MB to 3 MB. `tools/gallery-loops.mjs` becomes `tools/gallery-posters.mjs`.
+- The README hero is a lossless animated WebP at 30 frames per second (`assets/hero.webp`, about 1.2 MB) instead of the 50 fps GIF (3.4 MB). The GIF's frames were all distinct and its scene time continuous, but 50 fps cannot pace evenly on a screen: computed against the refresh, one frame in five stays twice as long at 60 Hz and 40 % of frames do at 120 Hz. WebP delays of 33, 33, 34 ms land on every other refresh at 60 Hz and every fourth at 120 Hz.
+- `tools/motion-stats.mjs` measures how smoothly an animated GIF or WebP really plays (distinct and held frames, per-tile holds, motion per frame, dither flicker).
+
 ## 1.1.0 · 2026-12-19
 
 - The skill is now in English: SKILL.md, references, catalog, example titles, comments and on-screen text, engine and tool messages, gallery.

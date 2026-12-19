@@ -18,11 +18,20 @@
   nav.filters button[aria-pressed="true"] { outline-color: var(--accent); }
   nav.filters button:focus-visible, .card button:focus-visible, dialog button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 22px; padding: 18px 24px 40px; max-width: 1560px; margin: 0 auto; }
-  .card { background: var(--panel); outline: 2px solid var(--line); display: flex; flex-direction: column; }
+  .card { position: relative; background: var(--panel); outline: 2px solid var(--line); display: flex; flex-direction: column; }
   .card button.open { all: unset; cursor: pointer; display: block; }
   .media { position: relative; aspect-ratio: 16 / 9; background: #05060b; overflow: hidden; display: grid; place-items: center; }
   .media img, .media canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
-  .media .tag { position: absolute; left: 8px; top: 8px; line-height: 0; }
+  .media .tag { position: absolute; left: 8px; top: 8px; line-height: 0; z-index: 2; }
+  /* Live scene over the poster: inert (the card's button gets the clicks and the focus). A dithered
+     diorama sizes its pixel grid from the window, so it is drawn at twice the card's size then halved
+     (the grid of its own page, as on the poster); 2D scenes have a fixed grid that the engine scales by
+     a whole factor itself, and the full-resolution modes keep readable glyphs, so they run at card size. */
+  .live { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 1; }
+  .live.on { opacity: 1; }
+  .live iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #05060b; }
+  .live.grid2 iframe { width: 200%; height: 200%; transform: scale(0.5); transform-origin: 0 0; }
+  @media (prefers-reduced-motion: reduce) { .live { transition: none; } }
   .meta { padding: 10px 12px 12px; display: grid; gap: 6px; }
   .meta .title { line-height: 0; min-height: 20px; }
   .meta .where { color: var(--ink); }
@@ -42,12 +51,12 @@
 <body>
 <header>
   <h1 data-scale="4" data-color="#f4efe1" data-shadow="#3a2470">Dithering animation</h1>
-  <p id="intro">Living dioramas and pixel-art scenes, dithered to a palette. Each preview plays the scene's whole loop; click one to open the live page. In the page, keys 1 to 6 switch the render mode, A the algorithm, P the palette.</p>
+  <p id="intro">Living dioramas and pixel-art scenes, dithered to a palette. Each card plays its scene live while it is on screen; click one to open it full size. In the page, keys 1 to 6 switch the render mode, A the algorithm, P the palette.</p>
 </header>
 <nav class="filters" aria-label="Filter the examples"></nav>
 <main id="grid" aria-live="polite"></main>
 <footer>
-  <p id="note">Previews: one whole loop of each scene from the software renderer (<code>node tools/gallery-loops.mjs</code>), with the camera held still; the live page in the viewer is the reference. With reduced motion, previews stay on a still frame. Each example is a standalone page in <code>examples/</code>; the full catalog is in <code>CATALOG.md</code>.</p>
+  <p id="note">Cards run the example page itself, a few at a time and only while on screen; the still under each one is a frame from the software renderer (<code>node tools/gallery-posters.mjs</code>), shown with reduced motion or if the scene cannot start. Each example is a standalone page in <code>examples/</code>; the full catalog is in <code>CATALOG.md</code>.</p>
 </footer>
 <dialog id="viewer" aria-label="Live scene">
   <div class="bar">
@@ -63,8 +72,8 @@
 <script src="engine/dither.js"></script>
 <script src="examples/catalog.js"></script>
 <script>
-// Gallery: one looping preview per example (animated WebP, played only while on screen);
-// one live scene at a time, in a dialog (a single WebGL context, released on close).
+// Gallery: one card per example, playing the example page itself while it is on screen
+// (a few at a time, over a still poster); one scene full size at a time, in a dialog.
 (function () {
   const C = window.DITHER_CATALOG || [];
   const D = window.Dither;
@@ -98,41 +107,89 @@
     cv.style.width = '100%'; cv.style.height = '100%';
     return cv;
   }
-  // Looping previews: a card's still poster is swapped for its animated WebP while the card is
-  // on screen, and back when it leaves, so off-screen loops cost no decoding. With reduced motion
-  // (or without IntersectionObserver) the poster stays.
-  // The src as written (relative), whatever the browser resolves img.src to.
-  const srcOf = (img) => img.getAttribute('src') || img.src;
-  const loops = (function () {
+  // Live cards: a card on screen runs its example page in an inert iframe over the poster.
+  // At most MAX_LIVE run at once (each is a WebGL context and a render loop); the others wait
+  // on their poster and take a slot, in page order, when one frees. Off screen, while the
+  // viewer is open, or with reduced motion, the iframe is unloaded (about:blank releases its
+  // context). The layer is shown once the scene has drawn a frame. A scene that reports an
+  // error is dropped for good and the poster stays; one that draws nothing within READY_MS
+  // (a slow device starting several) is unloaded and tried again when the card comes back.
+  const live = (function () {
+    const MAX_LIVE = (window.innerWidth || 0) < 720 ? 2 : 4;
+    const READY_MS = 8000;
     const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     const still = () => !!(reduce && reduce.matches);
-    const watched = new Map();   // img -> { poster, loop, onscreen }
+    let cards = [];          // { layer, e, onscreen, frame, since, failed } in page order
+    let held = false;        // viewer open
+    let polling = false;
     const io = typeof IntersectionObserver === 'function'
-      ? new IntersectionObserver((entries) => entries.forEach((en) => {
-        const w = watched.get(en.target);
-        if (w) { w.onscreen = en.isIntersecting; play(en.target, w); }
-      }), { rootMargin: '150px 0px' })
+      ? new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          const c = cards.find((x) => x.layer === en.target);
+          if (!c) return;
+          c.onscreen = en.isIntersecting;
+          if (!c.onscreen) c.slow = false;
+        });
+        update();
+      })
       : null;
-    function play(img, w) {
-      const want = w.onscreen && !still() ? w.loop : w.poster;
-      if (srcOf(img) !== want) img.src = want;
+    function stop(c) {
+      if (!c.frame) return;
+      c.frame.src = 'about:blank';
+      c.frame.remove();
+      c.frame = null;
+      c.layer.classList.remove('on');
     }
-    if (reduce && reduce.addEventListener) reduce.addEventListener('change', () => watched.forEach((w, img) => play(img, w)));
+    function start(c) {
+      const f = document.createElement('iframe');
+      f.title = c.e.title;
+      f.setAttribute('tabindex', '-1');
+      f.setAttribute('aria-hidden', 'true');
+      f.src = 'examples/' + c.e.file + '?ui=0';
+      c.frame = f;
+      c.since = performance.now();
+      c.layer.appendChild(f);
+      poll();
+    }
+    function fail(c) { c.failed = true; stop(c); update(); }
+    function giveUp(c) { c.slow = true; stop(c); update(); }
+    // Watches the scenes on each animation frame while any is loaded.
+    function poll() {
+      if (polling) return;
+      polling = true;
+      requestAnimationFrame(function check(now) {
+        let waiting = false;
+        for (const c of cards) {
+          if (!c.frame) continue;
+          let dk = null;
+          try { dk = c.frame.contentWindow && c.frame.contentWindow.__DK; } catch (err) { dk = { frame: 1 }; } // another origin: trust its load
+          if (dk && dk.error) { fail(c); continue; }
+          if (dk && dk.frame > 0) { c.layer.classList.add('on'); continue; }
+          if (!c.layer.classList.contains('on') && (now || performance.now()) - c.since > READY_MS) { giveUp(c); continue; }
+          waiting = true;
+        }
+        // Running scenes stay watched too: one that fails later gives its poster back.
+        const running = cards.some((c) => c.frame);
+        if (waiting || running) requestAnimationFrame(check); else polling = false;
+      });
+    }
+    function update() {
+      const want = (c) => c.onscreen && !c.failed && !c.slow && !held && !still();
+      cards.forEach((c) => { if (!want(c)) stop(c); });
+      let n = cards.filter((c) => c.frame).length;
+      for (const c of cards) {
+        if (n >= MAX_LIVE) break;
+        if (want(c) && !c.frame) { start(c); n++; }
+      }
+    }
+    if (reduce && reduce.addEventListener) reduce.addEventListener('change', update);
     return {
-      watch(img, base) {
-        if (!io || watched.has(img)) return;
-        watched.set(img, { poster: base + '.png', loop: base + '.webp', onscreen: false });
-        io.observe(img);
+      watch(layer, e) {
+        cards.push({ layer, e, onscreen: false, frame: null, since: 0, failed: false, slow: false });
+        if (io) io.observe(layer);
       },
-      // A missing or unreadable loop falls back to the poster for good.
-      failed(img) {
-        const w = watched.get(img);
-        if (!w || srcOf(img) !== w.loop) return false;
-        w.loop = w.poster;
-        img.src = w.poster;
-        return true;
-      },
-      reset() { if (io) io.disconnect(); watched.clear(); },
+      hold(on) { held = on; update(); },
+      reset() { if (io) io.disconnect(); cards.forEach(stop); cards = []; },
     };
   })();
   function card(e, i) {
@@ -150,12 +207,8 @@
     // Poster from the demo site (captures/), else the software preview (preview/, made by
     // scripts/preview.mjs in the skill folder), else a card in the palette's colours.
     const sources = ['captures/' + e.id + '.png', 'preview/' + e.id + '.png'];
-    img.onload = () => {
-      fitInteger(img, media);
-      if (srcOf(img) === 'captures/' + e.id + '.png') loops.watch(img, 'captures/' + e.id);
-    };
+    img.onload = () => fitInteger(img, media);
     img.onerror = () => {
-      if (loops.failed(img)) return;
       sources.shift();
       if (sources.length) img.src = sources[0];
       else { img.remove(); media.prepend(swatchCard(e)); }
@@ -178,12 +231,16 @@
     const sw = document.createElement('div'); sw.className = 'swatches'; sw.setAttribute('aria-hidden', 'true');
     D.palette(e.palette).hex.forEach((c) => { const s = document.createElement('i'); s.style.background = c; sw.appendChild(s); });
     meta.append(t, where, how, sw);
-    art.append(open, meta);
+    const layer = document.createElement('div');
+    layer.className = e.kind === 'diorama' && e.mode === 'dither' ? 'live grid2' : 'live';
+    layer.setAttribute('aria-hidden', 'true');
+    art.append(open, layer, meta);
+    live.watch(layer, e);
     open.addEventListener('click', () => show(C.indexOf(e)));
     return art;
   }
   function render() {
-    loops.reset();
+    live.reset();
     shown = C.filter((e) => filter === 'all' || (filter === 'diorama' ? e.category === 'diorama' : e.category === filter));
     grid.replaceChildren(...shown.map(card));
   }
@@ -208,6 +265,7 @@
     const vt = document.getElementById('vtitle');
     vt.replaceChildren(px(e.title));
     viewer.setAttribute('aria-label', e.title);
+    live.hold(true);
     if (!viewer.open) viewer.showModal();
     frame.focus();
   }
@@ -215,7 +273,7 @@
     viewer.close();
   }
   // Release the scene's WebGL context on close.
-  viewer.addEventListener('close', () => { frame.src = 'about:blank'; current = -1; });
+  viewer.addEventListener('close', () => { frame.src = 'about:blank'; current = -1; live.hold(false); });
   document.getElementById('close').addEventListener('click', close);
   document.getElementById('prev').addEventListener('click', () => show(current - 1));
   document.getElementById('next').addEventListener('click', () => show(current + 1));

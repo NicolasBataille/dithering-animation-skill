@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://nicolasbataille.github.io/dithering-animation-skill/"><img src="assets/hero.gif" width="960" alt="A small Greek island with a temple, rendered in a Bayer dither and seen from above like a scale model: waves break on the shore and a sailing boat goes by"></a>
+  <a href="https://nicolasbataille.github.io/dithering-animation-skill/"><img src="assets/hero.webp" width="960" alt="A small Greek island with a temple, rendered in a Bayer dither and seen from above like a scale model: waves break on the shore and a sailing boat goes by"></a>
 </p>
 
 # dithering-animation

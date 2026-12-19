@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rewriteHead, SITE_URL, check } from './build-site.mjs';
 import { markdownLinks, htmlLinks } from './check-links.mjs';
-import { loopSize, heroTimes, HERO_GIF } from './readme-media.mjs';
-import { thumbSize, loopTimes, LOOP } from './gallery-loops.mjs';
+import { loopSize, heroTimes, heroDelays, HERO } from './readme-media.mjs';
+import { thumbSize } from './gallery-posters.mjs';
 
 test('rewriteHead swaps the title for title, description, Open Graph and Twitter tags', () => {
   const out = rewriteHead('<head><title>Galerie</title></head>');
@@ -46,35 +46,71 @@ test('loopSize picks the smallest whole multiple at least 400 px wide', () => {
   assert.deepEqual(loopSize(160, 144), { w: 480, h: 432 });
 });
 
-test('loopTimes covers one whole loop from the still instant, wrapping at the period', () => {
-  const t = loopTimes(10, 3, 6);
-  assert.equal(t.length, 60);
-  assert.equal(t[0], 3);
-  assert.ok(t.every((x) => x >= 0 && x < 10));
-  assert.ok(Math.abs(t[42] - 0) < 1e-9, 'wraps to 0 after the period');
-});
-
-test('loopTimes keeps the frame count between its bounds', () => {
-  assert.equal(loopTimes(0.5, 0).length, LOOP.minFrames);
-  assert.equal(loopTimes(600, 0).length, LOOP.maxFrames);
-});
-
-test('docs/ matches a fresh build of the site and has every preview', () => {
+test('docs/ matches a fresh build of the site and has every poster', () => {
   assert.deepEqual(check(), []);
 });
 
-test('heroTimes covers the whole loop at an even GIF frame delay, with no cap on the frame count', () => {
-  const t = heroTimes(24, 7.2, 50);
-  assert.equal(t.length, 1200);
+test('heroTimes covers the whole loop at an even step, with no cap on the frame count', () => {
+  const t = heroTimes(24, 7.2, 60);
+  assert.equal(t.length, 1440);
   assert.equal(t[0], 7.2);
-  const step = 24 / 1200;
+  const step = 24 / 1440;
   for (let i = 1; i < t.length; i++) assert.ok(Math.abs((((t[i] - t[i - 1]) % 24) + 24) % 24 - step) < 1e-9);
   assert.ok(Math.abs(((t.at(-1) + step) % 24) - t[0]) < 1e-9, 'the step after the last frame lands on the first: no seam');
 });
 
-test('heroTimes refuses a rate a GIF cannot play evenly', () => {
-  assert.throws(() => heroTimes(24, 0, 60), /centisecond/);
-  assert.throws(() => heroTimes(24, 0, 30), /centisecond/);
-  assert.throws(() => heroTimes(24, 0, 100), /centisecond/);
-  assert.equal(HERO_GIF.fps, 50);
+test('heroDelays: whole milliseconds that never start a frame late, so 60 and 30 fps pace evenly', async () => {
+  const { cadence } = await import('./motion-stats.mjs');
+  assert.deepEqual(heroDelays(60, 6), [16, 17, 17, 16, 17, 17]);
+  assert.deepEqual(heroDelays(30, 3), [33, 33, 34]);
+  assert.equal(heroDelays(60, 1440).reduce((s, d) => s + d, 0), 24000, 'the loop keeps its exact length');
+  for (const hz of [60, 120]) assert.equal(cadence(heroDelays(HERO.fps, 24 * HERO.fps), hz).unevenPct, 0, `even on a ${hz} Hz screen`);
+});
+
+test('heroDelays refuses a rate a screen cannot pace evenly or a browser would slow down', () => {
+  assert.throws(() => heroDelays(50, 10), /60 Hz/);
+  assert.throws(() => heroDelays(120, 10), /60 Hz/);
+  assert.equal(HERO.fps, 30);
+});
+
+test('motion-stats: plateaus are runs of frames identical to the one before', async () => {
+  const { plateaus } = await import('./motion-stats.mjs');
+  // frame 0, then steps 0→1 … : 1 and 2 repeat frame 0, 4 repeats 3.
+  assert.deepEqual(plateaus([true, false, false, true, false, true]), [{ start: 0, length: 3 }, { start: 3, length: 2 }]);
+  assert.deepEqual(plateaus([true, true, true]), []);
+});
+
+test('motion-stats: changed and flicker shares', async () => {
+  const { changedShare, flickerShare } = await import('./motion-stats.mjs');
+  const a = Uint8Array.from([0, 0, 0, 9, 9, 9]), b = Uint8Array.from([1, 0, 0, 8, 8, 8]), c = Uint8Array.from([0, 0, 0, 7, 7, 7]);
+  assert.equal(changedShare(a, a), 0);
+  assert.equal(changedShare(a, b), 1);
+  assert.equal(flickerShare(a, b, c), 0.5, 'one of the two changed pixels went straight back');
+});
+
+test('motion-stats: Lucas–Kanade finds a sub-pixel shift of a smooth pattern', async () => {
+  const { blockMotion } = await import('./motion-stats.mjs');
+  const w = 64, h = 64;
+  const img = (sx) => Float32Array.from({ length: w * h }, (_, i) => 128 + 60 * Math.sin((i % w - sx) / 4) * Math.cos(Math.floor(i / w) / 5));
+  const moves = blockMotion(img(0), img(0.5), w, h);
+  assert.ok(moves.length > 10, 'textured blocks are tracked');
+  const m = moves.reduce((s, x) => s + x, 0) / moves.length;
+  assert.ok(Math.abs(m - 0.5) < 0.1, `mean shift ${m} ≈ 0.5 px`);
+  assert.deepEqual(blockMotion(img(0), img(0), w, h), [], 'nothing moves between identical frames');
+});
+
+test('motion-stats: tile holds count the frames a changing tile stays put', async () => {
+  const { tileHolds } = await import('./motion-stats.mjs');
+  // one tile that changes every 4th step over a 12-step loop, one that never changes
+  const steps = Array.from({ length: 12 }, (_, i) => Uint8Array.from([i % 4 === 0 ? 1 : 0, 0]));
+  assert.deepEqual(tileHolds(steps), { meanHold: 4, longHoldPct: 100, tiles: 1 });
+});
+
+test('motion-stats: cadence shows judder when the frame rate does not divide the refresh rate', async () => {
+  const { cadence } = await import('./motion-stats.mjs');
+  assert.deepEqual(cadence(Array(50).fill(20), 60), { holds: { 1: 40, 2: 10 }, unevenPct: 20 }, '50 fps on 60 Hz: one frame in five stays twice as long');
+  assert.equal(cadence(Array(30).fill(33.33), 60).unevenPct, 0, '30 fps on 60 Hz is even');
+  assert.equal(cadence(Array.from({ length: 30 }, (_, i) => [33, 33, 34][i % 3]), 60).unevenPct, 0, 'whole-ms delays averaging 33.3 stay even');
+  assert.equal(cadence(Array.from({ length: 60 }, (_, i) => [16, 17, 17][i % 3]), 120).unevenPct, 0, '60 fps as 16, 17, 17 ms is even on 120 Hz');
+  assert.ok(cadence(Array.from({ length: 60 }, (_, i) => [17, 17, 16][i % 3]), 120).unevenPct > 0, 'but 17, 17, 16 starts late and stutters');
 });
