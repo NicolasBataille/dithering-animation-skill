@@ -5,7 +5,7 @@
 // with reduced motion, before the scene has drawn, or if it cannot start. Needs ffmpeg.
 //
 //   node tools/gallery-posters.mjs                  every example
-//   node tools/gallery-posters.mjs 38-bassin-koi    a selection (ids or file names)
+//   node tools/gallery-posters.mjs 38-koi-pond    a selection (ids or file names)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

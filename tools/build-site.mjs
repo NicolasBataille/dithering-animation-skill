@@ -2,6 +2,8 @@
 // Builds the GitHub Pages site into docs/ (served from the main branch, no workflow):
 // the skill's gallery (index.html), the engine, the examples and the social card.
 // The gallery posters live in docs/captures/ (made by tools/gallery-posters.mjs) and are kept.
+// So are the redirect pages in docs/examples/ left at the addresses of renamed examples
+// (marked by <meta name="moved-to">): links shared before a rename keep working.
 // Only the gallery's <head> is changed (title, description, Open Graph, Twitter).
 //
 //   node tools/build-site.mjs            rebuild docs/
@@ -23,6 +25,8 @@ const DESCRIPTION = 'Looping dithered animations as standalone HTML pages: tilt-
 
 const COPY = ['engine', 'examples'];
 const KEEP = 'captures';
+const EXAMPLES = 'examples';
+const MOVED = /<meta name="moved-to" content="([\w-]+\.html)">/;
 
 function head() {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -58,11 +62,54 @@ export function catalog(dir = path.join(SKILL, 'examples')) {
   return root.DITHER_CATALOG;
 }
 
-/** Writes every generated file of the site into out (captures/ is left alone). */
+/** A page that sends the old address of a renamed example to its new one (same folder). */
+export function redirectPage(target) {
+  if (!/^[\w-]+\.html$/.test(target)) throw new Error(`bad redirect target: ${target}`);
+  const url = SITE_URL + EXAMPLES + '/' + target;
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '<meta charset="utf-8">',
+    `<meta name="moved-to" content="${target}">`,
+    `<meta http-equiv="refresh" content="0; url=${target}">`,
+    `<link rel="canonical" href="${url}">`,
+    '<title>Moved</title>',
+    `<script>location.replace(${JSON.stringify(target)} + location.search + location.hash);</script>`,
+    '</head>',
+    `<body><p>This example has moved to <a href="${target}">${target}</a>.</p></body>`,
+    '</html>',
+    '',
+  ].join('\n');
+}
+
+/** Target of a redirect page, or null for any other page. */
+export function redirectTarget(html) {
+  const m = MOVED.exec(html);
+  return m ? m[1] : null;
+}
+
+/** Redirect pages in <site>/examples/: [{ name, html, target }]. */
+export function redirects(site) {
+  const dir = path.join(site, EXAMPLES);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((n) => n.endsWith('.html')).flatMap((name) => {
+    const html = fs.readFileSync(path.join(dir, name), 'utf8');
+    const target = redirectTarget(html);
+    return target ? [{ name, html, target }] : [];
+  });
+}
+
+/** Writes every generated file of the site into out (captures/ and redirect pages are left alone). */
 export function build(out) {
   fs.mkdirSync(out, { recursive: true });
+  const moved = redirects(out);
   for (const name of fs.readdirSync(out)) if (name !== KEEP) fs.rmSync(path.join(out, name), { recursive: true, force: true });
   for (const item of COPY) fs.cpSync(path.join(SKILL, item), path.join(out, item), { recursive: true });
+  for (const r of moved) {
+    const file = path.join(out, EXAMPLES, r.name);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, r.html);
+  }
   fs.writeFileSync(path.join(out, 'index.html'), rewriteHead(fs.readFileSync(path.join(SKILL, 'index.html'), 'utf8')));
   fs.copyFileSync(SOCIAL, path.join(out, 'social.png'));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
@@ -79,13 +126,21 @@ function files(dir, base = dir, out = []) {
   return out;
 }
 
-/** Differences between docs/ and a fresh build, plus missing posters. Empty when in sync. */
+/** Differences between docs/ and a fresh build, missing posters, broken redirects. Empty when in sync. */
 export function check(docs = DOCS) {
   const fresh = build(fs.mkdtempSync(path.join(os.tmpdir(), 'site-')));
   try {
-    const a = files(docs).filter((f) => !f.startsWith(KEEP + path.sep)).sort();
+    const moved = redirects(docs);
+    const kept = new Set(moved.map((r) => path.join(EXAMPLES, r.name)));
+    const a = files(docs).filter((f) => !f.startsWith(KEEP + path.sep) && !kept.has(f)).sort();
     const b = files(fresh).sort();
     const diffs = [];
+    for (const r of moved) {
+      const page = path.join(EXAMPLES, r.name);
+      if (b.includes(page)) diffs.push(`redirect hides a page: docs/${page}`);
+      if (!b.includes(path.join(EXAMPLES, r.target))) diffs.push(`redirect to a missing page: docs/${page} -> ${r.target}`);
+      else if (r.html !== redirectPage(r.target)) diffs.push(`out of date redirect: docs/${page}`);
+    }
     for (const f of new Set([...a, ...b])) {
       if (!a.includes(f)) diffs.push('missing in docs/: ' + f);
       else if (!b.includes(f)) diffs.push('stale in docs/: ' + f);

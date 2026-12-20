@@ -73,16 +73,16 @@ Everything is a function of `t` and periodic, so the loop closes exactly and any
 
 <table>
 <tr>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/16-chateau-hiver.html"><img src="assets/loops/16-chateau-hiver.gif" width="400" alt="A snowed-in castle on a floating block of earth, smoke rising from the chimneys"></a><br><sub>16 · winter castle · 3D, Bayer 8</sub></td>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/38-bassin-koi.html"><img src="assets/loops/38-bassin-koi.gif" width="400" alt="Koi circling in a pond under lily pads and cherry blossom"></a><br><sub>38 · koi pond · 2D</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/16-winter-castle.html"><img src="assets/loops/16-winter-castle.gif" width="400" alt="A snowed-in castle on a floating block of earth, smoke rising from the chimneys"></a><br><sub>16 · winter castle · 3D, Bayer 8</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/38-koi-pond.html"><img src="assets/loops/38-koi-pond.gif" width="400" alt="Koi circling in a pond under lily pads and cherry blossom"></a><br><sub>38 · koi pond · 2D</sub></td>
 </tr>
 <tr>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/41-combat-jrpg.html"><img src="assets/loops/41-combat-jrpg.gif" width="400" alt="A turn-based battle screen with an ice dragon and three heroes"></a><br><sub>41 · turn-based battle · 2D, pixel font</sub></td>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/48-gb-plateforme.html"><img src="assets/loops/48-gb-plateforme.gif" width="400" alt="A four-shade green platformer level"></a><br><sub>48 · handheld platformer · 4 colours</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/41-jrpg-battle.html"><img src="assets/loops/41-jrpg-battle.gif" width="400" alt="A turn-based battle screen with an ice dragon and three heroes"></a><br><sub>41 · turn-based battle · 2D, pixel font</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/48-gb-platformer.html"><img src="assets/loops/48-gb-platformer.gif" width="400" alt="A four-shade green platformer level"></a><br><sub>48 · handheld platformer · 4 colours</sub></td>
 </tr>
 <tr>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/56-champ-de-flux.html"><img src="assets/loops/56-champ-de-flux.gif" width="400" alt="Fine dark strokes drifting along a flow field on off-white paper"></a><br><sub>56 · flow field · site background</sub></td>
-<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/57-polyedres.html"><img src="assets/loops/57-polyedres.gif" width="400" alt="A slowly turning polyhedron inside a gold wireframe"></a><br><sub>57 · polyhedra · site background</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/56-flow-field.html"><img src="assets/loops/56-flow-field.gif" width="400" alt="Fine dark strokes drifting along a flow field on off-white paper"></a><br><sub>56 · flow field · site background</sub></td>
+<td><a href="https://nicolasbataille.github.io/dithering-animation-skill/examples/57-polyhedra.html"><img src="assets/loops/57-polyhedra.gif" width="400" alt="A slowly turning polyhedron inside a gold wireframe"></a><br><sub>57 · polyhedra · site background</sub></td>
 </tr>
 </table>
 
@@ -101,9 +101,9 @@ The other 64 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 **Glyphs.** A second output turns brightness into characters of a ramp (` .~:+xo8@`), stamped in the pixel font into the scene before dithering, so it runs at 60 fps and loops like the rest. A mask per cell mixes the two: a dithered setting with a subject in text, or the reverse, or a scene that comes apart into characters and back. Additive light with a soft shoulder (overlapping lights burn to white) and braking curves for bursts and sparks come with it.
 
 <p>
-<img src="docs/captures/68-feu-artifice-ville.png" width="240" alt="Gold fireworks with white cores over a river city drawn in small dark characters">
-<img src="docs/captures/69-vagues-ascii.png" width="240" alt="A night sea seen from the side, drawn in cyan characters, dense on the crests">
-<img src="docs/captures/70-tramage-ascii.png" width="240" alt="A dithered mountain lake half turned into coloured characters behind a ragged front">
+<img src="docs/captures/68-city-fireworks.png" width="240" alt="Gold fireworks with white cores over a river city drawn in small dark characters">
+<img src="docs/captures/69-ascii-swell.png" width="240" alt="A night sea seen from the side, drawn in cyan characters, dense on the crests">
+<img src="docs/captures/70-dither-to-ascii.png" width="240" alt="A dithered mountain lake half turned into coloured characters behind a ragged front">
 </p>
 
 **Dioramas.** Three.js r180 with a scale-model camera, tilt-shift blur and a kit of terrain, animated water with foam, trees, houses, temples, boats, articulated people and animals, birds, fish, fire, smoke, rain, snow and fireflies. The composition guide covers twenty layouts (island, street, cutaway, cliff, crater…).
@@ -113,8 +113,8 @@ The other 64 are in the [live gallery](https://nicolasbataille.github.io/ditheri
 <p>
 <img src="docs/captures/60-truchet.png" width="240" alt="Truchet tiles in brown on cream">
 <img src="docs/captures/61-reaction-diffusion.png" width="240" alt="Turquoise reaction–diffusion pattern on navy">
-<img src="docs/captures/59-metaballes.png" width="240" alt="Orange metaballs with contour lines on purple">
-<img src="docs/captures/64-cretes-filaires.png" width="240" alt="White wireframe ridges under a moon">
+<img src="docs/captures/59-metaballs.png" width="240" alt="Orange metaballs with contour lines on purple">
+<img src="docs/captures/64-wireframe-ridges.png" width="240" alt="White wireframe ridges under a moon">
 </p>
 
 **Accessibility.** `prefers-reduced-motion` freezes the page on a chosen frame and adds a play button. Text drawn in the pixel font is mirrored for screen readers.
@@ -125,7 +125,7 @@ The tools need Node 20 or later and nothing else. Run them from `dithering-anima
 
 ```sh
 node --test tests/*.test.mjs                         # engine, glyphs, all 70 examples (purity, loop closure, motion), gallery
-node scripts/preview.mjs examples/38-bassin-koi.html --gif   # poster, GIF and motion check, no browser
+node scripts/preview.mjs examples/38-koi-pond.html --gif   # poster, GIF and motion check, no browser
 node scripts/preview.mjs examples/03-kowloon-2089.html --modes all   # the six render modes side by side
 node scripts/check-shaders.mjs                       # compiles the engine's shaders (glslangValidator, or OpenGL on macOS)
 node scripts/capture.mjs examples/03-kowloon-2089.html --gif         # real browser through Playwright: console errors, frame rate
@@ -145,7 +145,7 @@ dithering-animation/     the skill: copy this folder
   index.html             the gallery
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites
-docs/                    the demo site served by GitHub Pages (generated, plus the gallery previews)
+docs/                    the demo site served by GitHub Pages (generated, plus the gallery posters and redirects from renamed pages)
 assets/                  images for this README and the social card
 tools/                   site build, gallery loops, link check, README media, their tests
 ```
@@ -153,6 +153,7 @@ tools/                   site build, gallery loops, link check, README media, th
 ## Credits
 
 - [ascii-diorama](https://github.com/JDhruv14/ascii-diorama) by JDhruv14 (MIT): tilt-shift miniatures drawn in coloured glyphs, the main inspiration.
+- [@leo.code.art](https://www.instagram.com/leo.code.art/) inspired the city fireworks (68) and the ASCII swell (69).
 - [Three.js](https://threejs.org/) r180, MIT, bundled as a classic script so pages work from `file://`. Its licence is in `dithering-animation/engine/vendor/`.
 - Bryce Bayer (ordered dither, 1973), Robert Floyd and Louis Steinberg (1976), Bill Atkinson (MacPaint), Robert Ulichney (blue noise) and Björn Ottosson (OKLab).
 - The pixel font is a 5×7 bitmap drawn for the engine.

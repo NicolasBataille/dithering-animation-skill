@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Botanical glasshouse — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A great Victorian glasshouse in a London botanical garden, a spring morning, in cutaway:
+// the front half of the glass roof is taken off to show the tropical garden. A tall nave and two
+// low wings in white iron, sun glints sliding across the panes, palms and
+// banana plants swaying, a lily pool with a fountain and carp, a gardener
+// watering, butterflies, a parrot on its perch, misters, light shafts and pollen.
+// Outside: Victorian flower beds, a lawn mown in stripes and a woman strolling with a parasol.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2;
+// "Greenhouse" palette: every colour in the scene comes from it.
+const C = {
+  ink: '#08100c', deep: '#102418', forest: '#1b3a26', pine: '#285536', leaf: '#3a7448', green: '#56955a', sage: '#86ba6e', lime: '#c4e09a',
+  paper: '#f2f8e8', aqua: '#a8dcd8', teal: '#5fb5c0', iron: '#e4e9ec', terracotta: '#b85a3c', pink: '#e07a9a', yellow: '#f2c94c', purple: '#6a3f8c',
+};
+const sm = Dither.smoothstep;
+// Plan: central nave (|x| < NX) and wings (|x| < WX), quarter-cylinder vaults on the same axis.
+const NX = 8, WX = 21, SPRING = 3, PLINTH = 1.1;
+const NAVE = 12, WING = 8;
+const radiusAt = (x) => (Math.abs(x) < NX ? NAVE : WING);
+const inside = (x, z) => Math.abs(x) < WX && Math.abs(z) < radiusAt(x);
+const POND = [0, 3.4], PR = 3.4, AISLE = 5.6;
+const hash = (a, b) => Dither.fbm2(a * 1.37 + 0.5, b * 1.91 + 0.5, 1, 11);
+
+function H(x, z) {
+  if (inside(x, z)) return 0.15;
+  return 0.08 * (Dither.fbm2(x * 0.08, z * 0.08, 2, 3) - 0.5);
+}
+function groundColor(x, y, z) {
+  if (inside(x, z)) return hash(x, z) > 0.55 ? C.deep : C.forest;
+  const edge = Math.max(Math.abs(x) - WX, Math.abs(z) - radiusAt(Math.min(Math.abs(x), WX - 0.01)));
+  if (edge < 2.6 || (Math.abs(x) < 1.3 && z > 0)) return hash(x * 2, z * 2) > 0.5 ? C.paper : C.lime;
+  for (const s of [-1, 1]) if (Math.hypot(x - s * 11, z - 16.5) < 3.1) return C.forest;
+  return Math.floor((x + 300) / 3) % 2 ? C.sage : C.green;
+}
+
+// Glazing of one bay: a quarter cylinder of glass (one colour per pane), ribs, purlins.
+function vault(k, still, IRON, x0, x1, r, panes) {
+  const bays = Math.round((x1 - x0) / 2.7), rows = Math.round(r / 1.6);
+  const geo = new THREE.CylinderGeometry(r, r, x1 - x0, rows, bays, true, Math.PI / 2, Math.PI / 2).toNonIndexed();
+  geo.rotateZ(Math.PI / 2);
+  geo.translate((x0 + x1) / 2, SPRING, 0);
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
+  const glass = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
+  k.add(glass);
+  const pos = geo.attributes.position, list = [];
+  for (let tri = 0; tri < pos.count / 3; tri++) {
+    let cx = 0, cy = 0;
+    for (let v = 0; v < 3; v++) { cx += pos.getX(tri * 3 + v) / 3; cy += pos.getY(tri * 3 + v) / 3; }
+    const pane = Math.floor(tri / 2);
+    list.push({ tri, x: cx, h: (cy - SPRING) / r, dark: hash(pane * 0.37 + x0, r) > 0.62 ? 1 : 0, shine: hash(pane * 0.91, x0 + 7) > 0.7 ? 0.35 : 0 });
+  }
+  panes.push({ geo, list });
+  for (let i = 0; i <= bays; i++) {
+    const x = x0 + (x1 - x0) * i / bays, rib = new THREE.Mesh(new THREE.TorusGeometry(r, 0.12, 4, 20, Math.PI / 2), IRON);
+    rib.rotation.y = Math.PI / 2;
+    rib.position.set(x, SPRING, 0);
+    rib.castShadow = true;
+    still.add(rib);
+    still.add(K.box(0.16, SPRING - PLINTH, 0.16, null, { material: IRON, x, y: PLINTH, z: -r }));
+  }
+  for (let j = 0; j <= rows; j++) {
+    const a = j / rows * Math.PI / 2;
+    still.add(K.box(x1 - x0, 0.12, 0.12, null, { material: IRON, center: true, x: (x0 + x1) / 2, y: SPRING + Math.sin(a) * r, z: -Math.cos(a) * r }));
+  }
+  const wall = K.box(x1 - x0, SPRING - PLINTH, 0.06, null, { material: glass.material, x: (x0 + x1) / 2, y: PLINTH, z: -r, cast: false });
+  wall.geometry = wall.geometry.toNonIndexed();
+  wall.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(wall.geometry.attributes.position.count * 3).fill(0.78), 3));
+  k.add(wall);
+  still.add(K.box(x1 - x0, PLINTH, 0.5, C.terracotta, { x: (x0 + x1) / 2, z: -r }));
+  still.add(K.box(x1 - x0, 0.6, 0.5, C.terracotta, { x: (x0 + x1) / 2, z: r }));
+}
+// Fan gable (quarter disc or ring) at the end of a vault.
+function gable(k, still, IRON, x, r0, r1, glassMat) {
+  const geo = r0 > 0 ? new THREE.RingGeometry(r0, r1, 14, 1, 0, Math.PI / 2) : new THREE.CircleGeometry(r1, 14, 0, Math.PI / 2);
+  const m = new THREE.Mesh(geo, glassMat);
+  m.rotation.y = Math.PI / 2;
+  m.position.set(x, SPRING, 0);
+  k.add(m);
+  for (let j = 0; j <= 6; j++) {
+    const a = j / 6 * Math.PI / 2, len = r1 - r0, mid = r0 + len / 2;
+    const bar = K.box(0.1, len, 0.1, null, { material: IRON, center: true, x, y: SPRING + Math.sin(a) * mid, z: -Math.cos(a) * mid });
+    bar.rotation.x = -(Math.PI / 2 - a);
+    still.add(bar);
+  }
+  if (r0 === 0) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r1 * 0.5, 0.09, 4, 12, Math.PI / 2), IRON);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(x, SPRING, 0);
+    still.add(ring);
+    still.add(K.box(0.5, PLINTH, r1 * 2, C.terracotta, { x }));
+    const low = K.box(0.06, SPRING - PLINTH, r1, null, { material: glassMat, x, y: PLINTH, z: -r1 / 2, cast: false });
+    k.add(low);
+  }
+}
+function banana(still, sway, x, z, h, seed) {
+  const g = new THREE.Group();
+  g.add(K.cyl(0.2, 0.28, h, C.green, { seg: 6 }));
+  const crown = new THREE.Group();
+  crown.position.y = h;
+  for (let i = 0; i < 7; i++) {
+    const leaf = K.box(0.85, 0.05, 3.2, i % 2 ? C.lime : C.sage, { center: true });
+    leaf.geometry.translate(0, 0, 1.5);
+    leaf.rotation.order = 'YXZ';
+    leaf.rotation.y = i / 7 * TAU + seed;
+    leaf.rotation.x = 0.55 - (i % 3) * 0.3;
+    crown.add(leaf);
+  }
+  g.add(crown);
+  g.position.set(x, H(x, z), z);
+  still.add(g);
+  sway.push(crown);
+}
+function flowers(still, x, z, r, colors, seed) {
+  still.add(K.blob(r, C.leaf, { jitter: 0.4, seed, squash: 0.75, x, y: H(x, z) + r * 0.4, z }));
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * TAU + seed, rr = r * (0.55 + 0.3 * (i % 2));
+    still.add(K.sphere(0.2, colors[i % colors.length], { x: x + Math.cos(a) * rr, y: H(x, z) + r * (0.62 + 0.2 * (i % 3)), z: z + Math.sin(a) * rr, seg: 6, rings: 4 }));
+  }
+}
+
+Dither.diorama({
+  title: 'Botanical glasshouse',
+  palette: 'greenhouse',
+  period: P,
+  still: 4.6,
+  sky: { top: C.aqua, horizon: C.paper, bottom: C.lime },
+  fog: { color: C.paper, near: 90, far: 230 },
+  camera: { fov: 30, distance: 58, pitch: 19, yaw: 10, sweep: 5, target: [0, 5, -1] },
+  light: { sun: { color: '#fff3d8', intensity: 2.4, dir: [-0.55, 0.78, 0.3], area: 46 }, hemi: { sky: C.aqua, ground: C.forest, intensity: 0.85 } },
+  tilt: { focus: 0.46, band: 0.32, falloff: 0.3, blur: 4 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group(), sway = [], panes = [];
+    const IRON = K.glow(C.iron, 1);
+    k.add(K.terrain({ size: [160, 110], seg: [160, 110], x: 0, z: -28, height: H, color: groundColor }));
+
+    // Glass roof: tall nave in the middle, low wings, fan gables, ridge with finials.
+    vault(k, still, IRON, -NX, NX, NAVE, panes);
+    vault(k, still, IRON, -WX, -NX, WING, panes);
+    vault(k, still, IRON, NX, WX, WING, panes);
+    const gableGlass = new THREE.MeshBasicMaterial({ color: K.col(C.aqua), transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+    for (const s of [-1, 1]) {
+      gable(k, still, IRON, s * WX, 0, WING, gableGlass);
+      gable(k, still, IRON, s * NX, WING, NAVE, gableGlass);
+      still.add(K.box(0.5, PLINTH, NAVE - WING, C.terracotta, { x: s * NX, z: -(NAVE + WING) / 2 }));
+      still.add(K.box(0.5, 0.6, NAVE - WING, C.terracotta, { x: s * NX, z: (NAVE + WING) / 2 }));
+    }
+    for (let x = -WX; x <= WX + 0.01; x += 3) {
+      const top = SPRING + radiusAt(x + (x < 0 ? 0.01 : -0.01)) + 0.1;
+      still.add(K.cone(0.16, Math.abs(x) % NX === 0 ? 1.4 : 0.8, null, { material: IRON, x, y: top, seg: 4 }));
+    }
+
+    // Paved paths inside (pale slabs on the dark soil of the beds).
+    const slab = (x, z, w, d) => still.add(K.box(w, 0.06, d, C.paper, { x, y: 0.15, z, cast: false }));
+    slab(-14.5, AISLE, 13, 1.5);
+    slab(14.5, AISLE, 13, 1.5);
+    slab(0, 9.5, 1.6, 5);
+    slab(0, -6.5, 1.6, 6.5);
+    for (const s of [-1, 1]) slab(s * 14.5, 0.2, 1.4, 9.4);
+    const ringPath = new THREE.Mesh(new THREE.RingGeometry(PR + 0.5, PR + 1.9, 40), K.mat(C.paper));
+    ringPath.rotation.x = -Math.PI / 2;
+    ringPath.position.set(POND[0], 0.2, POND[1]);
+    ringPath.receiveShadow = true;
+    still.add(ringPath);
+
+    // Tropical garden: tall palms in the nave, banana plants, ferns, flowering beds.
+    const palms = [];
+    for (const [x, z, h, lean, sc] of [[-4.6, -6, 10.5, 0.12, 1.6], [0.8, -4.2, 12, -0.08, 1.8], [5, -6.8, 9.6, -0.15, 1.5], [-6, 0.2, 6.5, 0.2, 1.2], [6.2, 0.6, 6, -0.22, 1.2], [-17, -3.5, 6, 0.18, 1.1], [17.5, -3, 5.6, -0.2, 1.1]]) {
+      const p = K.tree.palm({ h, lean, trunk: C.pine, colors: [C.leaf, C.green, C.sage], leaves: 10, seed: x * 3 + z, x, y: H(x, z), z, ry: x * 0.4 });
+      p.userData.crown.scale.setScalar(sc);
+      still.add(p);
+      palms.push(p.userData.crown);
+    }
+    for (const [x, z, h] of [[-11, -3.5, 3.6], [-19, 1.5, 3.2], [11.5, -4, 4.2], [19, 1, 3.4], [-9, 1.8, 2.8], [10, 2, 3]]) banana(still, sway, x, z, h, x * 0.7);
+    for (const [x, z] of [[-13, -5.5], [-7.5, -5], [13.5, -5.8], [8.5, -4.8], [-3, -9.2], [3.2, -9.5], [-20, -4.5], [20, -4.8]]) {
+      const f = K.tree.palm({ h: 2.4, lean: 0.05, trunk: C.forest, colors: [C.green, C.sage], leaves: 12, seed: x + 3, x, y: H(x, z), z });
+      f.userData.crown.scale.setScalar(0.75);
+      still.add(f);
+      sway.push(f.userData.crown);
+    }
+    const beds = [[-18, 7, [C.pink, C.yellow]], [-12.5, 7, [C.purple, C.paper]], [-8.8, 7, [C.yellow, C.terracotta]], [8.8, 7, [C.pink, C.purple]], [12.5, 7, [C.yellow, C.paper]], [18, 7, [C.terracotta, C.pink]],
+      [-2.6, 9.8, [C.pink, C.yellow]], [2.6, 9.8, [C.paper, C.yellow]], [-5.4, 7.4, [C.terracotta, C.paper]], [5.4, 7.4, [C.pink, C.purple]], [-16.5, 2.5, [C.yellow]], [16.5, 2.6, [C.pink]]];
+    beds.forEach(([x, z, cs], i) => flowers(still, x, z, 0.9, cs, i * 1.7));
+    k.add(K.tufts({ count: 380, area: [42, 22], x: 0, z: 0, where: (x, z) => inside(x, z) && Math.abs(z - AISLE) > 1 && Math.hypot(x - POND[0], z - POND[1]) > PR + 2 && Math.abs(Math.abs(x) - 14.5) > 0.9 && Math.abs(x) > 1, heightAt: H, colors: [C.green, C.sage, C.leaf, C.lime], r: 0.2, h: 0.8, seed: 5 }));
+    for (let i = 0, n = 0; i < 400 && n < 34; i++) {
+      const x = -20 + R() * 40, z = -7 + R() * 14.5;
+      if (!inside(x, z) || Math.abs(z - AISLE) < 1.3 || Math.hypot(x - POND[0], z - POND[1]) < PR + 2.3 || Math.abs(Math.abs(x) - 14.5) < 1.2 || Math.abs(x) < 1.4) continue;
+      const r = 0.45 + R() * 0.45;
+      still.add(K.blob(r, [C.leaf, C.green, C.sage, C.pine][n % 4], { detail: 1, jitter: 0.3, seed: n + 40, squash: 0.8, x, y: H(x, z) + r * 0.55, z }));
+      n++;
+    }
+    // Baskets hanging from the purlins of the wings, swinging.
+    const baskets = [];
+    for (const x of [-17.5, -11, 11, 17.5]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, SPRING + WING * Math.sin(1.25), -WING * Math.cos(1.25));
+      pivot.add(K.box(0.03, 2.2, 0.03, null, { material: IRON, center: true, y: -1.1 }));
+      pivot.add(K.cyl(0.5, 0.32, 0.45, C.terracotta, { y: -2.6, seg: 8 }));
+      for (let i = 0; i < 6; i++) pivot.add(K.box(0.14, 0.9 + (i % 3) * 0.35, 0.14, i % 2 ? C.sage : C.pink, { x: Math.cos(i) * 0.42, y: -3.3 - (i % 3) * 0.2, z: Math.sin(i) * 0.42 }));
+      k.add(pivot);
+      baskets.push(pivot);
+    }
+
+    // Pool: kerb, unlit water with concentric ripples, water lilies, fountain, carp.
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(PR, 0.35, 6, 40), K.mat(C.iron));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(POND[0], 0.5, POND[1]);
+    still.add(rim);
+    const waterGeo = new THREE.CircleGeometry(PR, 40, 0, TAU);
+    waterGeo.rotateX(-Math.PI / 2);
+    waterGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(waterGeo.attributes.position.count * 3), 3));
+    const pond = new THREE.Mesh(waterGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    pond.position.set(POND[0], 0.45, POND[1]);
+    k.add(pond);
+    const pads = [];
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU + R() * 0.4, r = 1.5 + R() * 1.4, g = new THREE.Group();
+      g.add(K.cyl(0.45 + R() * 0.25, 0.45 + R() * 0.25, 0.05, i % 2 ? C.green : C.sage, { seg: 10, cast: false }));
+      if (i % 3 === 0) { g.add(K.cone(0.2, 0.3, C.pink, { y: 0.05, seg: 6 })); g.add(K.sphere(0.07, C.yellow, { y: 0.18, seg: 5, rings: 4 })); }
+      g.position.set(POND[0] + Math.cos(a) * r, 0.47, POND[1] + Math.sin(a) * r);
+      k.add(g);
+      pads.push(g);
+    }
+    still.add(K.cyl(0.25, 0.4, 0.9, C.iron, { x: POND[0], y: 0.3, z: POND[1], seg: 8 }));
+    still.add(K.cyl(0.55, 0.2, 0.18, C.iron, { x: POND[0], y: 1.15, z: POND[1], seg: 10 }));
+    const jet = [];
+    for (let i = 0; i < 16; i++) { const m = K.box(0.11, 0.2, 0.11, null, { material: K.glow(C.paper, 1.05), center: true, cast: false }); k.add(m); jet.push(m); }
+    const koi = [];
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Group();
+      f.add(K.sphere(0.3, i === 1 ? C.paper : C.terracotta, { s: [1, 0.25, 0.42], seg: 8, rings: 4, cast: false }));
+      f.add(K.box(0.2, 0.03, 0.26, i === 2 ? C.yellow : C.terracotta, { center: true, x: -0.34, cast: false }));
+      k.add(f);
+      koi.push(f);
+    }
+
+    // Misters along the vault, and warm steam above the pool (unlit puffs).
+    const mist = [];
+    const mistMat = () => new THREE.MeshBasicMaterial({ color: K.col(C.paper), transparent: true, opacity: 0.4, depthWrite: false });
+    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+    for (const [x, r] of [[-17, WING], [-12, WING], [-4, NAVE], [4, NAVE], [12, WING], [17, WING]]) {
+      const a = 0.62, nx = SPRING + Math.sin(a) * r, nz = -Math.cos(a) * r + 0.3;
+      still.add(K.cyl(0.08, 0.12, 0.3, C.iron, { x, y: nx - 0.3, z: nz, seg: 5 }));
+      for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(puffGeo, mistMat()); k.add(m); mist.push({ m, x, y: nx - 0.4, z: nz, j, fall: r * 0.5, side: x < 0 ? 1 : -1 }); }
+    }
+    const steam = [];
+    for (let j = 0; j < 6; j++) { const m = new THREE.Mesh(puffGeo, mistMat()); k.add(m); steam.push({ m, j }); }
+    // Sunbeams and pollen in the humid air.
+    const shafts = [];
+    const sunDir = new THREE.Vector3(-0.55, 0.78, 0.3).normalize();
+    for (const [x, z, w] of [[-12, -3, 1.6], [-1, -2, 2.4], [9, -3.5, 1.8], [16, -1, 1.2]]) {
+      const sh = K.box(w, 22, w * 0.4, null, { material: K.glow(C.paper, 1, { opacity: 0.14 }), center: true, cast: false });
+      sh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), sunDir);
+      sh.position.set(x, 0, z).addScaledVector(sunDir, 11);
+      sh.receiveShadow = false;
+      k.add(sh);
+      shafts.push(sh);
+    }
+    const motes = K.particles({ kind: 'motes', count: 140, area: [40, 9, 14], x: 0, z: -1, y0: 1.5, size: 0.09, colors: [C.paper, C.yellow], period: P, cycles: 2, seed: 8 });
+    k.add(motes.object);
+
+    // Gardener: purple dress, straw hat, copper watering can; waters, walks along the pool, waters again.
+    const gardener = K.figure({ h: 1.7, body: C.purple, skin: C.pink, legs: C.deep, arms: C.paper, hat: C.yellow, robe: true });
+    const can = new THREE.Group();
+    can.position.y = -0.45;
+    can.add(K.cyl(0.2, 0.24, 0.42, C.terracotta, { center: true, seg: 8 }));
+    const spout = K.cyl(0.035, 0.05, 0.7, C.terracotta, { center: true, seg: 4, x: 0.34, y: 0.1 });
+    spout.rotation.z = -1.0;
+    can.add(spout);
+    gardener.parts.aR.add(can);
+    k.add(gardener.group);
+    const pour = [];
+    for (let i = 0; i < 9; i++) { const m = K.box(0.07, 0.16, 0.07, null, { material: K.glow(C.aqua, 1.1), center: true, cast: false }); k.add(m); pour.push(m); }
+
+    // Butterflies on Lissajous curves round the beds.
+    const butterflies = [];
+    const wingGeo = new THREE.PlaneGeometry(0.5, 0.42);
+    wingGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 10; i++) {
+      const g = new THREE.Group(), c = [C.yellow, C.pink, C.purple, C.paper, C.terracotta][i % 5], wings = [];
+      g.add(K.box(0.28, 0.06, 0.06, C.ink, { center: true, cast: false }));
+      for (const s of [-1, 1]) {
+        const w = new THREE.Group(), wm = new THREE.Mesh(wingGeo, K.mat(c, { side: THREE.DoubleSide }));
+        wm.position.z = s * 0.24;
+        w.add(wm);
+        g.add(w);
+        wings.push({ w, s });
+      }
+      g.rotation.order = 'YXZ';
+      k.add(g);
+      const cx = [-17, -12, -7, 7, 12, 17, -3, 3, -14, 14][i];
+      butterflies.push({ g, wings, c: [cx, 1.8 + (i % 3) * 0.7, 6.5 - (i % 2) * 4], a: 1 + (i % 2), b: 2 + (i % 3), o: i * 0.13 });
+    }
+
+    // Parrot (macaw) on a T-perch, in the right wing.
+    const PER = [10.6, 7.2];
+    still.add(K.cyl(0.07, 0.09, 2.4, C.iron, { x: PER[0], y: 0.15, z: PER[1], seg: 6 }));
+    still.add(K.box(1.5, 0.1, 0.1, C.iron, { center: true, x: PER[0], y: 2.55, z: PER[1] }));
+    still.add(K.cyl(0.6, 0.7, 0.12, C.iron, { x: PER[0], y: 0.15, z: PER[1], seg: 10 }));
+    const parrot = new THREE.Group(), head = new THREE.Group(), wingsP = [];
+    parrot.add(K.blob(0.36, C.terracotta, { squash: 1.35, y: 0.36 }));
+    const tail = K.box(0.16, 1.0, 0.12, C.terracotta, { center: true, x: -0.26, y: -0.25 });
+    tail.rotation.z = 0.3;
+    parrot.add(tail);
+    parrot.add(K.box(0.1, 0.6, 0.1, C.yellow, { center: true, x: -0.3, y: -0.5, rz: 0.3 }));
+    head.position.y = 0.82;
+    head.add(K.sphere(0.22, C.terracotta, { seg: 8, rings: 6 }));
+    head.add(K.sphere(0.1, C.paper, { x: 0.12, y: 0.02, z: 0.1, seg: 5, rings: 4 }));
+    head.add(K.cone(0.08, 0.2, C.ink, { x: 0.24, y: -0.05, rz: -Math.PI / 2, seg: 5 }));
+    parrot.add(head);
+    for (const s of [-1, 1]) {
+      const w = new THREE.Group();
+      w.position.set(0, 0.6, s * 0.26);
+      w.add(K.box(0.6, 0.08, 0.38, C.teal, { center: true, x: -0.12, z: s * 0.17 }));
+      w.add(K.box(0.3, 0.06, 0.3, C.yellow, { center: true, x: 0.06, z: s * 0.12, y: 0.02 }));
+      parrot.add(w);
+      wingsP.push({ w, s });
+    }
+    parrot.position.set(PER[0], 2.62, PER[1]);
+    parrot.scale.setScalar(1.3);
+    k.add(parrot);
+
+    // Outside: Victorian flower beds in rings, a clipped hedge, the botanical garden's big trees.
+    for (const s of [-1, 1]) {
+      [[2.6, C.yellow], [1.8, C.pink], [1.0, C.purple]].forEach(([r, c], i) => {
+        k.add(K.tufts({ count: Math.round(70 * r), area: [6.4, 6.4], x: s * 11, z: 16.5, where: (x, z) => { const d = Math.hypot(x - s * 11, z - 16.5); return d < r && d > r - 0.8; }, heightAt: H, colors: [c], r: 0.22, h: 0.45, seed: 30 + i + s }));
+      });
+      still.add(K.cone(0.5, 2.4, C.forest, { x: s * 11, y: 0, z: 16.5, seg: 7 }));
+    }
+    still.add(K.box(64, 1.6, 1.4, C.forest, { z: -19 }));
+    const parkTree = (x, z, h, r) => {
+      still.add(K.cyl(0.3, 0.45, h * 0.55, C.forest, { x, y: H(x, z), z, seg: 6 }));
+      for (let i = 0; i < 10; i++) {
+        const a = R() * TAU, rr = r * (0.2 + 0.55 * R()), up = R() * 2 - 1, br = r * (0.42 + 0.2 * R());
+        const c = up > 0.35 ? C.sage : up > -0.2 ? C.green : i % 2 ? C.leaf : C.pine;
+        still.add(K.blob(br, c, { detail: 1, jitter: 0.25, seed: i + x, x: x + Math.cos(a) * rr, y: H(x, z) + h * 0.68 + up * r * 0.55, z: z + Math.sin(a) * rr }));
+      }
+    };
+    for (const [x, z, h, r] of [[-44, -30, 10, 3.6], [-33, -27, 11, 3.8], [-22, -32, 13, 4.2], [-8, -36, 12, 4], [6, -33, 14, 4.4], [19, -30, 11, 3.8], [31, -26, 12, 4], [43, -24, 10, 3.6],
+      [-27, -40, 14, 4.2], [0, -44, 13, 4.2], [24, -42, 14, 4.4], [-38, -14, 9, 3.2], [39, -10, 9, 3.2], [-42, 3, 8, 3], [44, 6, 8, 3]]) parkTree(x, z, h, r);
+    for (const [x, z] of [[-14, -25], [13, -23]]) still.add(K.tree.pine({ h: 15, r: 3.6, tiers: 5, colors: [C.forest, C.pine], trunk: C.forest, x, y: H(x, z), z }));
+    for (const [x, z] of [[-27, 9], [-27, 15], [27, 9], [27, 15]]) still.add(K.tree.cypress({ h: 6, r: 0.9, color: C.forest, color2: C.pine, x, y: H(x, z), z, seed: x + z }));
+
+    // Woman with a parasol on the terrace.
+    const lady = K.figure({ h: 1.7, body: C.terracotta, skin: C.pink, legs: C.ink, arms: C.terracotta, hat: C.paper, robe: true });
+    const parasol = new THREE.Group();
+    parasol.position.y = -0.4;
+    parasol.add(K.box(0.04, 1.3, 0.04, C.ink, { y: 0 }));
+    parasol.add(K.cone(0.85, 0.42, C.pink, { y: 1.15, seg: 10 }));
+    lady.parts.aL.add(parasol);
+    k.add(lady.group);
+
+    k.add(K.bake(still));
+    k.state = { palms, sway, panes, baskets, pond, pads, jet, koi, mist, steam, shafts, motes, gardener, can, pour, butterflies, parrot, head, wingsP, lady, parasol };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, sm2 = k.smoothstep, c = new THREE.Color();
+    s.palms.forEach((cr, i) => K.sway(cr, t, L, 0.03, 2, i));
+    s.sway.forEach((cr, i) => K.sway(cr, t, L, 0.05, 3, i + 7));
+    s.baskets.forEach((b, i) => { b.rotation.x = 0.06 * L.sin(t, 2, i * 0.27); b.rotation.z = 0.05 * L.sin(t, 3, i * 0.19); });
+
+    // Glass roof: a slanting sun glint slides over the panes (and runs off at the ends).
+    const glassA = K.col(C.aqua), glassB = K.col(C.teal), glassC = K.col(C.paper);
+    const sweep = -44 + 88 * k.fract(ph);
+    s.panes.forEach(({ geo, list }) => {
+      const col = geo.attributes.color;
+      list.forEach((p) => {
+        const g = Math.exp(-(((p.x + 9 * p.h - sweep) / 3.2) ** 2));
+        c.copy(glassA).lerp(glassB, p.dark * 0.8).lerp(glassC, Math.min(1, g + p.shine));
+        for (let v = 0; v < 3; v++) col.setXYZ(p.tri * 3 + v, c.r, c.g, c.b);
+      });
+      col.needsUpdate = true;
+    });
+
+    // Pool water: concentric ripples from the fountain.
+    const geo = s.pond.geometry, pos = geo.attributes.position, wcol = geo.attributes.color, ca = K.col(C.teal), cb = K.col(C.aqua), cc = K.col(C.paper);
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getZ(i)), w = 0.5 + 0.5 * Math.sin(r * 2.8 - TAU * 6 * ph);
+      c.copy(ca).lerp(cb, sm2(0.45, 0.95, w) * (1 - r / PR * 0.5)).lerp(cc, sm2(0.9, 1, w) * sm2(1.6, 0.3, r));
+      wcol.setXYZ(i, c.r, c.g, c.b);
+    }
+    wcol.needsUpdate = true;
+    s.pads.forEach((p, i) => { p.position.y = 0.47 + 0.025 * L.sin(t, 3, i * 0.1); p.rotation.y = 0.15 * L.sin(t, 1, i * 0.13); });
+    s.jet.forEach((m, i) => {
+      const u = k.fract(ph * 8 + (i + 0.5) / 16), a = i / 16 * TAU * 3;
+      m.position.set(POND[0] + Math.cos(a) * 1.1 * u, 1.3 + 2.6 * u - 2.9 * u * u, POND[1] + Math.sin(a) * 1.1 * u);
+      m.scale.setScalar(0.001 + Math.sin(Math.PI * u));
+    });
+    s.koi.forEach((f, i) => {
+      const th = TAU * ((i === 1 ? -1 : 1) * (i + 1) * ph + i * 0.31), r = 1.4 + 0.6 * i + 0.25 * L.sin(t, 3, i * 0.2);
+      f.position.set(POND[0] + Math.cos(th) * r, 0.455, POND[1] + Math.sin(th) * r);
+      f.rotation.y = -th + (i === 1 ? Math.PI / 2 : -Math.PI / 2) + 0.25 * L.sin(t, 8 + i * 2, i * 0.3);
+    });
+
+    // Mist falling from the nozzles; steam rising from the pool.
+    s.mist.forEach((p) => {
+      const u = k.fract(ph * 3 + p.j / 4 + p.x * 0.013);
+      p.m.position.set(p.x + p.side * 1.6 * u + 0.3 * Math.sin(TAU * u + p.j), p.y - p.fall * u, p.z + 2.2 * u);
+      p.m.scale.setScalar(0.35 + 1.3 * u);
+      p.m.material.opacity = 0.42 * Math.sin(Math.PI * u);
+    });
+    s.steam.forEach((p) => {
+      const u = k.fract(ph * 2 + p.j / 6), a = p.j * 2.1;
+      p.m.position.set(POND[0] + Math.cos(a) * 1.8 + 0.8 * u, 0.6 + 3.2 * u, POND[1] + Math.sin(a) * 1.2);
+      p.m.scale.setScalar(0.4 + 1.1 * u);
+      p.m.material.opacity = 0.3 * Math.sin(Math.PI * u);
+    });
+    s.shafts.forEach((sh, i) => { sh.material.opacity = 0.1 + 0.07 * L.wave(t, 2, i * 0.29); });
+    s.motes.update(t);
+
+    // Gardener: waters at A facing the bed, walks along the pool to B, waters, comes back.
+    const u = sm2(0.30, 0.46, ph) - sm2(0.80, 0.96, ph), th = (120 - 60 * u) * Math.PI / 180, g = s.gardener;
+    g.group.position.set(POND[0] + Math.cos(th) * (PR + 1.2), 0.21, POND[1] + Math.sin(th) * (PR + 1.2));
+    const walkYaw = Math.atan2(Math.cos(th), Math.sin(th)), wAB = sm2(0.26, 0.30, ph) - sm2(0.46, 0.50, ph), wBA = sm2(0.75, 0.80, ph) - sm2(0.96, 1, ph);
+    g.group.rotation.y = -Math.PI / 2 + wAB * (walkYaw + Math.PI / 2) + wBA * (walkYaw - Math.PI / 2);
+    const walking = sm2(0.30, 0.33, ph) * sm2(0.46, 0.43, ph) + sm2(0.80, 0.83, ph) * sm2(0.96, 0.93, ph);
+    g.pose(u * 6, 0.7 * walking);
+    const tilt = sm2(0.06, 0.10, ph) * sm2(0.25, 0.21, ph) + sm2(0.54, 0.58, ph) * sm2(0.74, 0.70, ph);
+    g.parts.aR.rotation.z = 0.25 + 0.75 * tilt + 0.06 * tilt * L.sin(t, 12);
+    s.can.rotation.z = -0.25 - 0.8 * tilt;
+    s.can.updateWorldMatrix(true, false);
+    const tip = new THREE.Vector3(0.66, -0.15, 0).applyMatrix4(s.can.matrixWorld), yaw = g.group.rotation.y;
+    s.pour.forEach((m, i) => {
+      const v = k.fract(ph * 16 + (i + 0.5) / 9);
+      m.position.set(tip.x + 0.35 * v * Math.cos(yaw), tip.y - 1.5 * v * v - 0.25 * v, tip.z - 0.35 * v * Math.sin(yaw));
+      m.scale.setScalar(0.001 + sm2(0.35, 0.75, tilt) * Math.sqrt(Math.sin(Math.PI * v)));
+    });
+
+    // Butterflies.
+    s.butterflies.forEach((b) => {
+      const th = TAU * (b.a * ph + b.o), x = b.c[0] + 2.4 * Math.sin(th), z = b.c[2] + 1.6 * Math.cos(th), y = b.c[1] + 0.6 * Math.sin(TAU * (b.b * ph + b.o * 2));
+      b.g.position.set(x, y, z);
+      b.g.rotation.y = Math.atan2(1.6 * Math.sin(th), 2.4 * Math.cos(th));
+      const f = 0.2 + 1.1 * Math.abs(Math.sin(TAU * (30 * ph + b.o)));
+      b.wings.forEach(({ w, s: sd }) => { w.rotation.x = -sd * f; });
+    });
+
+    // Parrot: turns its head, shuffles, spreads its wings twice per loop.
+    s.head.rotation.y = 0.8 * L.sin(t, 3) * (0.5 + 0.5 * L.sin(t, 1, 0.1));
+    s.head.rotation.z = 0.25 * L.wave(t, 4, 0.2);
+    s.parrot.rotation.y = -0.9 + 0.3 * L.sin(t, 1, 0.3);
+    s.parrot.rotation.z = 0.06 * L.sin(t, 4);
+    const flap = sm2(0.14, 0.17, ph) * sm2(0.26, 0.23, ph) + sm2(0.64, 0.67, ph) * sm2(0.76, 0.73, ph);
+    s.wingsP.forEach(({ w, s: sd }) => { w.rotation.x = sd * flap * (0.7 + 0.6 * Math.sin(TAU * 24 * ph)); });
+
+    // Stroller: walks to and fro on the terrace, slow turns.
+    const lu = sm2(0.02, 0.46, ph) - sm2(0.52, 0.96, ph), ly = s.lady;
+    ly.group.position.set(-15 + 30 * lu, H(0, 14), 14.2);
+    ly.group.rotation.y = Math.PI * (sm2(0.46, 0.52, ph) + sm2(0.96, 1, ph));
+    const lw = sm2(0.02, 0.06, ph) * sm2(0.46, 0.42, ph) + sm2(0.52, 0.56, ph) * sm2(0.96, 0.92, ph);
+    ly.pose(lu * 16, 0.6 * lw);
+    ly.parts.aL.rotation.z = -1.25;
+    ly.parts.aL.rotation.x = 0.2;
+    s.parasol.rotation.z = 1.25 + 0.08 * L.sin(t, 16);
+  },
+});
+</script>
+</body>
+</html>

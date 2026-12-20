@@ -72,7 +72,7 @@ test('capture: animated 2D scene -> poster, strip, GIF and report', async () => 
 test('capture: a scene that does not move is reported', async () => {
   const out = tmp();
   // Simulated WebGL: the diorama renders a constant black image.
-  const r = await captureOne(fakeContext(), path.join(SKILL_DIR, 'examples', '01-sanctuaire-egeen.html'), opts(out));
+  const r = await captureOne(fakeContext(), path.join(SKILL_DIR, 'examples', '01-aegean-sanctuary.html'), opts(out));
   assert.equal(r.ok, false);
   assert.match(r.error, /does not change/);
 });

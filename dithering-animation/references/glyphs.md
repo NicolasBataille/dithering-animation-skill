@@ -4,7 +4,7 @@
 
 This is not the ASCII render mode (key `6`). That mode turns the whole finished image into text on the GPU. The glyph layer is part of the scene: you decide which cells become characters, which stay dithered, and when.
 
-Examples: `68-feu-artifice-ville` (mixing by zone), `69-vagues-ascii` (glyphs only), `70-tramage-ascii` (transition).
+Examples: `68-city-fireworks` (mixing by zone), `69-ascii-swell` (glyphs only), `70-dither-to-ascii` (transition).
 
 ## The layer
 

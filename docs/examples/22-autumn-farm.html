@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farm in autumn — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// The French countryside, 1950, an autumn afternoon: a red barn, a golden orchard, a little grey
+// tractor ploughing with crows behind it, hens, dog, scarecrow, weathervane, falling leaves.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2, S = 16;
+const C = {
+  night: '#140b07', soot: '#2e1710', earth: '#4f2614', bark: '#7a3a17', rust: '#a8541c', orange: '#d0782a',
+  amber: '#eba443', straw: '#f6d07c', cream: '#fff3d6', olive: '#5b6b2e', moss: '#3a4720', khaki: '#8c8f3c',
+  barn: '#7d2f22', red: '#b5452d', slate: '#566d8c', mist: '#a7b9c9',
+};
+const inField = (x, z) => x > 4 && x < 15 && z > -15 && z < 2;
+const inYard = (x, z) => x > -14.5 && x < 2 && z > -10.5 && z < 2;
+const inOrchard = (x, z) => x > -15.5 && x < -3.5 && z > 3 && z < 15.5;
+const ROAD = [[16, 16], [6, 6], [1, 1.5]];
+function roadDist(x, z) {
+  let d = 99;
+  for (let i = 0; i < ROAD.length - 1; i++) {
+    const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], dx = bx - ax, dz = bz - az;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    d = Math.min(d, Math.hypot(x - ax - u * dx, z - az - u * dz));
+  }
+  return d;
+}
+const furrow = (x) => Math.sin((x * Math.PI) / 0.6);
+function H(x, z) {
+  const edge = Math.max(0, Math.min(1, (S - Math.abs(x)) / 2, (S - Math.abs(z)) / 2));
+  let h = 0.3 * Dither.fbm2(x * 0.14, z * 0.14, 2, 4) * (1 - K.bump(x, z, 13, 5.6, 3, 2));
+  if (inField(x, z) && x > 9.5) h += 0.12 * Math.abs(furrow(x));
+  return h * edge;
+}
+
+function tractor() {
+  const g = new THREE.Group(), wheels = [];
+  g.add(K.box(1.7, 0.75, 0.75, C.mist, { x: 0.35, y: 0.5 }), K.box(0.7, 0.3, 1.5, C.slate, { x: -0.55, y: 0.95 }));
+  g.add(K.cyl(0.06, 0.06, 0.7, C.soot, { x: 0.9, y: 1.2, z: 0.2, seg: 5 }), K.box(0.15, 0.2, 0.8, C.soot, { x: 1.25, y: 0.45 }));
+  for (const [x, r, z] of [[-0.55, 0.72, 0.85], [-0.55, 0.72, -0.85], [1, 0.38, 0.5], [1, 0.38, -0.5]]) {
+    const w = new THREE.Group();
+    w.position.set(x, r, z);
+    w.add(K.cyl(r, r, 0.32, C.soot, { center: true, rx: Math.PI / 2, seg: 10 }), K.box(r * 1.6, 0.14, 0.36, C.mist, { center: true }));
+    g.add(w);
+    wheels.push({ w, r });
+  }
+  const driver = K.figure({ h: 1.25, body: C.slate, legs: C.soot, skin: C.amber, hat: C.night, x: -0.6, y: 0.45 });
+  g.add(driver.group, K.box(1.6, 0.12, 0.2, C.soot, { x: -1.9, y: 0.4 }));
+  for (const z of [-0.35, 0.35]) g.add(K.box(0.7, 0.35, 0.08, C.mist, { x: -2.5, y: 0.05, z, ry: 0.5 }));
+  const puff = K.smoke({ x: 0.9, y: 1.9, z: 0.2, count: 5, period: P, cycles: 8, rise: 1.6, drift: [-1.2, 0], size: 0.16, color: C.cream, opacity: 0.6 });
+  g.add(puff.group);
+  g.rotation.order = 'YXZ';
+  return { g, wheels, puff, driver };
+}
+
+function hen(c) {
+  const g = new THREE.Group(), head = new THREE.Group();
+  g.add(K.blob(0.3, c, { squash: 0.8, y: 0.32 }), K.box(0.16, 0.3, 0.26, c, { x: -0.3, y: 0.38 }));
+  head.position.set(0.24, 0.55, 0);
+  head.add(K.sphere(0.14, c, { seg: 6, rings: 4 }), K.box(0.14, 0.12, 0.04, C.red, { y: 0.13 }), K.box(0.08, 0.05, 0.05, C.amber, { x: 0.15 }));
+  g.add(head);
+  g.rotation.order = 'YXZ';
+  return { g, head };
+}
+
+Dither.diorama({
+  title: 'Farm in autumn',
+  palette: 'autumn',
+  period: P,
+  still: P * 0.62,
+  background: C.mist,
+  camera: { type: 'ortho', height: 31, pitch: 34, yaw: 45, sweep: 4, target: [0, -0.5, 0] },
+  light: { sun: { color: '#ffe2b4', intensity: 2.8, dir: [-0.95, 0.75, 0.2], area: 26 }, hemi: { sky: '#ece8e0', ground: '#7a5030', intensity: 1.35 } },
+  tilt: { focus: 0.4, band: 0.22, falloff: 0.26, blur: 7 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    k.add(K.terrain({
+      size: [2 * S, 2 * S], seg: [96, 96], height: H,
+      color(x, y, z) {
+        const n = Dither.fbm2(x * 0.3, z * 0.3, 2, 7);
+        if (roadDist(x, z) < 1.1) return n > 0.6 ? C.amber : C.orange;
+        if (inField(x, z)) return x > 9.5 ? (furrow(x) > 0 ? C.bark : C.earth) : furrow(x) > 0.2 ? C.straw : C.amber;
+        if (inYard(x, z)) return n > 0.55 ? C.bark : C.rust;
+        if (inOrchard(x, z)) return n > 0.6 ? C.orange : n < 0.32 ? C.olive : C.khaki;
+        return n > 0.62 ? C.olive : n < 0.3 ? C.moss : C.khaki;
+      },
+    }));
+    // Side of the plinth: soil, subsoil, rock.
+    [[C.earth, 0.01, 1.1], [C.bark, 1.11, 1.2], [C.soot, 2.31, 1.6]].forEach(([c, d, h]) => still.add(K.box(2 * S, h, 2 * S, c, { y: -d - h })));
+    still.add(K.cyl(2.2, 2.2, 0.05, C.slate, { x: 13, y: 0, z: 5.6, seg: 14 }), K.cyl(1, 1, 0.06, C.mist, { x: 12.5, y: 0, z: 5.2, seg: 10 }));
+
+    // Red barn (doors in the gable), farmhouse, haystacks, a 2CV.
+    still.add(K.house({ x: -3, z: -5, w: 7, d: 5, h: 3.6, wall: C.red, roofColor: C.earth, door: false, windows: 0 }));
+    still.add(K.box(2.4, 2.6, 0.1, C.barn, { x: -3, z: -2.45 }), K.box(1.1, 0.9, 0.1, C.cream, { x: -3, y: 3.9, z: -2.28 }));
+    for (const s of [-1, 1]) still.add(K.box(0.14, 3.4, 0.06, C.cream, { center: true, x: -3, y: 1.3, z: -2.36, rz: s * 0.74 }), K.box(0.2, 3.6, 0.2, C.cream, { x: -3 + s * 3.45, z: -2.55 }));
+    const farm = K.house({ x: -10.5, z: -6, w: 5.6, d: 3.6, h: 3, wall: C.cream, roofColor: C.rust, doorColor: C.bark, windowColor: C.moss, windows: 3, chimney: true });
+    still.add(farm);
+    for (const [x, z] of [[1.4, -8.5], [2.6, -6.4]]) still.add(K.cyl(1, 1.15, 1.4, C.straw, { x, z, seg: 9 }), K.cone(1.05, 1.2, C.amber, { x, y: 1.4, z, seg: 9 }));
+    const car = new THREE.Group();
+    car.add(K.box(2.4, 0.7, 1.2, C.slate, { y: 0.3 }), K.cyl(0.6, 0.6, 1.1, C.slate, { center: true, rx: Math.PI / 2, x: -0.2, y: 1, s: [1.4, 1, 1] }), K.box(0.5, 0.35, 1, C.mist, { x: 0.75, y: 0.95 }));
+    for (const [x, z] of [[0.75, 0.6], [0.75, -0.6], [-0.8, 0.6], [-0.8, -0.6]]) car.add(K.cyl(0.28, 0.28, 0.16, C.night, { center: true, rx: Math.PI / 2, x, y: 0.28, z }));
+    car.position.set(-12.3, H(-12.3, -1.2), -1.2);
+    car.rotation.y = 0.5;
+    still.add(car);
+    // Meadow fence, boundary hedges.
+    still.add(K.fence(K.path([[3.5, -15], [3.5, 2.5], [15, 2.5]], false), { count: 16, heightAt: H, color: C.bark }));
+    for (let i = 0; i < 16; i++) still.add(K.bush({ x: -15.2, z: -14 + i * 1.75 + R() * 0.4, y: H(-15.2, 0), r: 0.6, colors: [C.moss, C.olive], seed: i }));
+    for (let i = 0; i < 6; i++) still.add(K.bush({ x: 8 + i * 1.3, z: 15, y: 0, r: 0.55, colors: [C.olive, C.khaki], seed: 30 + i }));
+    k.add(K.bake(still));
+    k.add(K.tufts({ count: 120, area: [8, 8], x: 13, z: 5.6, where: (x, z) => Math.hypot(x - 13, z - 5.6) > 2.1 && Math.hypot(x - 13, z - 5.6) < 2.9, heightAt: H, colors: [C.khaki, C.olive], r: 0.12, h: 0.7 }));
+
+    // Golden orchard and poplars along the lane, swaying.
+    const trees = [];
+    for (const x of [-13, -9.5, -6]) for (const z of [5, 9, 13]) {
+      const tx = x + (R() - 0.5), tz = z + (R() - 0.5);
+      trees.push(k.add(K.tree.round({ x: tx, y: H(tx, tz), z: tz, h: 2.4, r: 1, seed: trees.length, trunk: C.bark, colors: [C.amber, C.orange, C.straw] })));
+    }
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+      const x = 14 - i * 2.6 + s * 1.5, z = 14 - i * 2.6 - s * 1.5;
+      trees.push(k.add(K.tree.cypress({ x, y: H(x, z), z, h: 4.6, r: 0.55, color: C.amber, color2: C.straw, trunk: C.bark, seed: i })));
+    }
+    // Falling leaves: evenly spaced phases, invisible on the ground and at the top.
+    const NL = 54, leafCols = [C.amber, C.orange, C.red, C.straw].map((c) => new THREE.Color(c));
+    const leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.24), K.mat('#ffffff', { side: THREE.DoubleSide }), NL);
+    leaves.castShadow = false;
+    const leafSeeds = [];
+    for (let i = 0; i < NL; i++) {
+      const tr = trees[i % 9], a = R() * TAU, r = 0.3 + R() * 1.1;
+      leafSeeds.push({ x: tr.position.x + Math.cos(a) * r, z: tr.position.z + Math.sin(a) * r, y: tr.position.y + 2.2 + R(), p: (i + 0.5) / NL, q: R() });
+      leaves.setColorAt(i, leafCols[i % 4]);
+    }
+    k.add(leaves);
+
+    // Weathervane on the ridge of the barn.
+    const vane = new THREE.Group();
+    vane.position.set(-3, 5.85, -5);
+    vane.add(K.box(0.08, 1, 0.08, C.night));
+    const rooster = new THREE.Group();
+    rooster.position.y = 1;
+    rooster.add(K.box(1.1, 0.06, 0.06, C.night, { center: true }), K.box(0.4, 0.3, 0.05, C.night, { center: true, x: 0.15, y: 0.3 }), K.box(0.16, 0.4, 0.05, C.night, { center: true, x: -0.12, y: 0.42 }), K.box(0.12, 0.14, 0.05, C.red, { center: true, x: 0.32, y: 0.52 }));
+    vane.add(rooster);
+    k.add(vane);
+
+    // Scarecrow in the stubble.
+    const crow = new THREE.Group();
+    crow.position.set(5.6, H(5.6, -6.5), -6.5);
+    crow.add(K.box(0.14, 2.4, 0.14, C.bark));
+    const coat = new THREE.Group();
+    coat.position.y = 1.9;
+    coat.add(K.box(0.12, 0.1, 2, C.bark, { center: true }), K.box(0.4, 0.9, 0.9, C.slate, { center: true, y: -0.35 }), K.sphere(0.28, C.straw, { y: 0.35, seg: 6, rings: 4 }), K.cone(0.42, 0.32, C.earth, { y: 0.55, seg: 6 }));
+    for (const z of [-0.85, 0.85]) coat.add(K.box(0.2, 0.5, 0.25, C.slate, { center: true, y: -0.2, z }));
+    crow.add(coat);
+    k.add(crow);
+
+    // Tractor and crows following the plough; hens; dog.
+    const tr = tractor();
+    k.add(tr.g);
+    const lap = K.path([[11, -6], [11, 0], [9.25, 1.7], [7.5, 0], [7.5, -12.5], [9.25, -14.2], [11, -12.5]], true);
+    const crows = [0, 1, 2, 3].map(() => { const b = K.bird({ size: 0.7, color: C.night, wing: C.soot }); b.group.rotation.order = 'YXZ'; k.add(b.group); return b; });
+    const hens = [C.cream, C.rust, C.cream, C.amber, C.cream, C.rust].map((c, i) => {
+      const h = hen(c);
+      h.c = [-8 + (i % 3) * 2.6 + R(), -1.4 + Math.floor(i / 3) * 2 + R() * 0.5];
+      k.add(h.g);
+      return h;
+    });
+    const dog = K.quadruped({ size: 1, color: C.cream, color2: C.night, legs: C.cream, ears: C.night, tail: C.night });
+    dog.group.rotation.order = 'YXZ';
+    k.add(dog.group);
+    const round = K.path([[-11, 1.5], [-5, 2.6], [0.5, 1.5], [1.5, -1.5], [-2, -1.6], [-8, -2.6], [-12.5, -2.8]], true);
+    const smoke = K.smoke({ x: -10.5 + farm.userData.chimneyTop.x, y: farm.userData.chimneyTop.y, z: -6 + farm.userData.chimneyTop.z, period: P, cycles: 2, count: 8, rise: 4.5, drift: [2.2, -0.6], size: 0.32, color: C.cream, opacity: 0.55 });
+    k.add(smoke.group);
+
+    tr.wheels.forEach((w) => { w.turns = Math.round(lap.length / (TAU * w.r)); });
+    k.state = { trees, leaves, leafSeeds, rooster, coat, tr, lap, crows, hens, dog, round, smoke, dummy: new THREE.Object3D(), dogSteps: Math.round(round.length / 0.6) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, dummy = s.dummy;
+    s.smoke.update(t);
+    s.tr.puff.update(t);
+    s.trees.forEach((tr, i) => K.sway(tr, t, L, i < 9 ? 0.02 : 0.035, 2, i));
+    s.leafSeeds.forEach((l, i) => {
+      const u = k.fract(2 * ph + l.p), y = l.y * (1 - u);
+      dummy.position.set(l.x + 0.7 * Math.sin(TAU * (3 * ph + l.q)) + 1.6 * u, Math.max(0.05, y), l.z + 0.5 * Math.cos(TAU * (2 * ph + l.q)));
+      dummy.rotation.set(TAU * (4 * ph + l.q), TAU * l.q, TAU * (3 * ph + l.p));
+      dummy.scale.setScalar(Math.min(1, u * 12, (1 - u) * 8));
+      dummy.updateMatrix();
+      s.leaves.setMatrixAt(i, dummy.matrix);
+    });
+    s.leaves.instanceMatrix.needsUpdate = true;
+    s.rooster.rotation.y = 0.9 * L.sin(t, 2) + 0.35 * L.sin(t, 5, 0.2);
+    s.coat.rotation.x = 0.08 * L.sin(t, 3) + 0.04 * L.sin(t, 7, 0.3);
+
+    // Tractor: slows down in the turns; the wheels turn a whole number of times.
+    const u = ph + (0.55 * Math.sin(2 * TAU * ph)) / (2 * TAU);
+    K.follow(s.tr.g, s.lap, u, H, 0.02);
+    s.tr.g.rotation.z = 0.03 * L.sin(t, 9);
+    s.tr.wheels.forEach((w) => { w.w.rotation.z = -TAU * w.turns * u; });
+    s.tr.driver.group.rotation.x = 0.06 * L.sin(t, 7);
+    s.crows.forEach((b, i) => {
+      const c = s.lap.at(k.fract(u - 0.07 - i * 0.035)), hop = Math.max(0, L.sin(t, 5 + i, i * 0.31));
+      b.group.position.set(c.p.x + (i % 2 ? 0.6 : -0.6), H(c.p.x, c.p.z) + 0.25 + 1.4 * hop, c.p.z);
+      b.group.rotation.y = c.yaw;
+      b.flap(hop > 0.05 ? L.saw(t, 40, i * 0.25) : 0.25);
+    });
+    // Hens: little circles, pecking.
+    s.hens.forEach((h, i) => {
+      const ang = TAU * (ph * (i % 2 ? 1 : -1) + i / 6), r = 0.6 + 0.2 * (i % 3), x = h.c[0] + r * Math.cos(ang), z = h.c[1] + r * Math.sin(ang);
+      h.g.position.set(x, H(x, z), z);
+      h.g.rotation.y = Math.atan2(Math.cos(ang), Math.sin(ang)) + (i % 2 ? Math.PI : 0);
+      const peck = Math.max(0, L.sin(t, 7 + (i % 3), i * 0.23)) ** 4;
+      h.head.position.set(0.24 + 0.12 * peck, 0.55 - 0.35 * peck, 0);
+    });
+    // Dog: trots round the yard, stops twice to sniff.
+    const v = ph + (0.85 * Math.sin(2 * TAU * ph)) / (2 * TAU), speed = 1 + 0.85 * Math.cos(2 * TAU * ph);
+    K.follow(s.dog.group, s.round, v, H);
+    s.dog.pose(v * s.dogSteps, k.clamp(speed));
+    s.dog.graze(k.smoothstep(0.6, 0.15, speed));
+  },
+});
+</script>
+</body>
+</html>

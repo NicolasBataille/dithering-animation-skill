@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funfair — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A funfair by the beach, a summer in the 1980s, at night, a festive mood: a Ferris wheel
+// turning with its gondolas always upright, a carousel of horses going up and down,
+// strings of chasing bulbs, stalls (candyfloss, duck shooting, churros), a crowd
+// strolling, balloons, and fireworks set off over the sea that light up the whole fair.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2;
+// "Funfair" palette: every colour in the scene comes from it.
+const C = {
+  void: '#05030b', night: '#130b26', indigo: '#24154a', violet: '#3a2470', purple: '#583a8f', blue: '#2d6bd0', cyan: '#5fb7ff', ice: '#c6ecff',
+  cream: '#fffbe8', yellow: '#ffe066', orange: '#ffa23a', coral: '#ff5c3a', pink: '#e0245e', plum: '#9c1f5f', green: '#3cd07a', dgreen: '#1b7a4a',
+};
+const BULB = [C.yellow, C.coral, C.cyan, C.green, C.pink, C.cream];
+const CAM = { fov: 32, distance: 54, pitch: 8, yaw: 8, sweep: 5, target: [2, 5, -3] };
+const WHEEL = [-13, 11, -8], WR = 9, CAR = [8, 3];
+const sm = Dither.smoothstep;
+function skyPoint(az, el, dist) {
+  const y = CAM.yaw * Math.PI / 180, p = CAM.pitch * Math.PI / 180, d = CAM.distance, tg = CAM.target;
+  const cx = tg[0] + d * Math.cos(p) * Math.sin(y), cy = tg[1] + d * Math.sin(p), cz = tg[2] + d * Math.cos(p) * Math.cos(y);
+  const a = y + az * Math.PI / 180, e = el * Math.PI / 180;
+  return [cx - Math.sin(a) * Math.cos(e) * dist, cy + Math.sin(e) * dist, cz - Math.cos(a) * Math.cos(e) * dist];
+}
+function H(x, z) { return z > -12 ? 0 : -0.9 * sm(-12, -22, z) - 0.03 * Math.max(0, -22 - z); }
+const mod2 = (n) => ((n % 2) + 2) % 2;
+function groundColor(x, y, z) {
+  if (z < -11.5) return y < -0.3 ? C.night : C.violet;
+  if (z < -9) return mod2(Math.floor(x * 0.8)) ? C.plum : C.purple;
+  return mod2(Math.floor(x / 3) + Math.floor(z / 3)) ? C.violet : C.purple;
+}
+// Beam between two points (Ferris wheel uprights).
+function beam(a, b, w, color) {
+  const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = v.length();
+  const m = K.box(w, len, w, color, { center: true });
+  m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
+  return m;
+}
+// Bulbs: one instanced mesh per group, colours chasing in update.
+function bulbs(points, size) {
+  const im = new THREE.InstancedMesh(new THREE.OctahedronGeometry(size, 0), K.glow('#ffffff', 1, { fog: false }), points.length), d = new THREE.Object3D();
+  points.forEach((q, i) => { d.position.set(q[0], q[1], q[2]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, K.col(BULB[i % BULB.length])); });
+  im.castShadow = false;
+  im.userData.base = points.map((q, i) => K.col(BULB[(i >> 1) % BULB.length]));
+  return im;
+}
+function chase(im, ph, speed, waves, tmp) {
+  const n = im.count;
+  for (let i = 0; i < n; i++) {
+    const v = 0.5 + 0.5 * Math.cos(TAU * (waves * i / n - speed * ph));
+    tmp.copy(im.userData.base[i]).multiplyScalar(0.35 + 1.6 * sm(0.55, 1, v));
+    im.setColorAt(i, tmp);
+  }
+  im.instanceColor.needsUpdate = true;
+}
+function sag(a, b, n, depth) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - depth * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u]); }
+  return out;
+}
+function stall(x, z, w, stripes, sign) {
+  const g = new THREE.Group();
+  g.add(K.box(w, 2.6, 0.3, C.indigo, { z: -1.4 }));
+  g.add(K.box(w, 1.0, 1.0, C.purple, { z: 0.6 }));
+  for (const s of [-1, 1]) g.add(K.box(0.15, 2.9, 0.15, C.cream, { x: s * w / 2, z: 1.05 }));
+  const n = Math.round(w / 0.6);
+  for (let i = 0; i < n; i++) { const st = K.box(w / n, 0.12, 2.8, stripes[i % 2], { center: true, x: -w / 2 + (i + 0.5) * w / n, y: 3.0, z: -0.1 }); st.rotation.x = 0.28; g.add(st); }
+  g.add(K.box(w * 0.7, 0.6, 0.15, null, { material: K.glow(sign, 1.5), y: 3.4, z: -1.35, cast: false }));
+  g.position.set(x, 0, z);
+  return g;
+}
+
+Dither.diorama({
+  title: 'Funfair',
+  palette: 'funfair',
+  dither: 'blue',
+  period: P,
+  still: 5.2,
+  sky: { top: C.void, horizon: C.purple, bottom: C.indigo },
+  fog: { color: C.indigo, near: 90, far: 300 },
+  camera: CAM,
+  light: { sun: { color: '#9fb4ff', intensity: 0.45, dir: [0.35, 0.8, -0.6], area: 50 }, hemi: { sky: C.violet, ground: C.void, intensity: 0.55 } },
+  tilt: { focus: 0.42, band: 0.3, falloff: 0.3, blur: 4 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group(), tmp = new THREE.Color();
+    k.add(K.terrain({ size: [300, 120], seg: [150, 60], x: 0, z: -30, height: H, color: groundColor }));
+    const sea = K.water({
+      size: [360, 220], seg: [120, 70], x: 0, z: -125, level: -0.3, period: P, depthAt: (x, z) => -0.3 - H(x, z),
+      deep: C.night, mid: C.indigo, shallow: C.violet, spray: C.purple, foam: C.ice,
+      waves: [{ dir: [0.2, 1], amp: 0.15, len: 6, cycles: 4 }, { dir: [-0.4, 1], amp: 0.08, len: 3, cycles: 7 }], foamDepth: 0.5, swashCycles: 3,
+    });
+    sea.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    k.add(sea.mesh);
+    const stars = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), K.glow('#ffffff', 1.2, { fog: false }), 120), d = new THREE.Object3D();
+    for (let i = 0; i < 120; i++) {
+      d.position.set(...skyPoint(-50 + R() * 100, 0.5 + R() * 8, 600));
+      d.scale.setScalar(0.8 + R() * R() * 1.6);
+      d.updateMatrix();
+      stars.setMatrixAt(i, d.matrix);
+      stars.setColorAt(i, K.col([C.cream, C.ice, C.yellow][i % 3]));
+    }
+    k.add(stars);
+
+    // Ferris wheel: two rims, spokes, hub, A-frame uprights; gondolas always upright.
+    const wheel = new THREE.Group();
+    wheel.position.set(...WHEEL);
+    const rotor = new THREE.Group();
+    wheel.add(rotor);
+    for (const zz of [-0.85, 0.85]) {
+      for (const r of [WR, WR * 0.55]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, r === WR ? 0.14 : 0.09, 6, 48), K.mat(C.purple)); t.position.z = zz; rotor.add(t); }
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * TAU, sp = K.box(0.1, WR, 0.1, C.purple, { center: true });
+        sp.position.set(Math.cos(a) * WR / 2, Math.sin(a) * WR / 2, zz);
+        sp.rotation.z = a - Math.PI / 2;
+        rotor.add(sp);
+      }
+    }
+    rotor.add(K.cyl(0.9, 0.9, 2.2, C.cream, { center: true, rx: Math.PI / 2 }));
+    rotor.add(K.cyl(0.6, 0.6, 2.3, null, { material: K.glow(C.pink, 1.6), center: true, rx: Math.PI / 2, cast: false }));
+    const wheelPts = [];
+    for (let i = 0; i < 64; i++) { const a = i / 64 * TAU; wheelPts.push([Math.cos(a) * WR, Math.sin(a) * WR, 0.95]); }
+    for (let i = 0; i < 16; i++) for (const f of [0.3, 0.55, 0.8]) { const a = i / 16 * TAU; wheelPts.push([Math.cos(a) * WR * f, Math.sin(a) * WR * f, 0.95]); }
+    const wheelBulbs = bulbs(wheelPts, 0.2);
+    rotor.add(wheelBulbs);
+    k.add(wheel);
+    for (const zz of [-1.7, 1.7]) for (const s of [-1, 1]) still.add(beam([WHEEL[0] + s * 5.5, 0, WHEEL[2] + zz], [WHEEL[0], WHEEL[1], WHEEL[2] + zz * 0.6], 0.35, C.violet));
+    still.add(K.box(3, 0.6, 3.8, C.plum, { x: WHEEL[0], y: 0, z: WHEEL[2] }));
+    const gondolas = [];
+    for (let i = 0; i < 16; i++) {
+      const g = new THREE.Group(), c = [C.coral, C.cyan, C.yellow, C.green, C.pink][i % 5];
+      g.add(K.box(1.5, 1.2, 1.2, c, { center: true, y: -1.4 }));
+      g.add(K.box(1.25, 0.45, 1.25, null, { material: K.glow(C.cream, 1.1), center: true, y: -1.25, cast: false }));
+      g.add(K.box(1.7, 0.18, 1.4, C.cream, { center: true, y: -0.7 }));
+      g.add(K.box(0.08, 0.6, 0.08, C.purple, { center: true, y: -0.35 }));
+      k.add(g);
+      gondolas.push(g);
+    }
+    const wheelLight = new THREE.PointLight(K.col(C.pink), 90, 45, 2);
+    wheelLight.position.set(WHEEL[0], WHEEL[1], WHEEL[2] + 3);
+    k.add(wheelLight);
+
+    // Carousel: fixed base, turning platform, mirrored column, striped canopy, wooden horses.
+    const car = new THREE.Group();
+    car.position.set(CAR[0], 0, CAR[1]);
+    car.add(K.cyl(5.5, 5.7, 0.5, C.violet, { seg: 24 }));
+    const crot = new THREE.Group();
+    crot.position.y = 0.5;
+    car.add(crot);
+    crot.add(K.cyl(5.2, 5.2, 0.15, C.plum, { seg: 24 }));
+    crot.add(K.cyl(1.1, 1.1, 4.3, C.purple, { seg: 12 }));
+    crot.add(K.cyl(1.15, 1.15, 2.4, null, { material: K.glow(C.cyan, 1.1), seg: 12, y: 0.9, cast: false }));
+    const cg = new THREE.ConeGeometry(6, 2.4, 16, 1, true).toNonIndexed(), cc = new Float32Array(cg.attributes.position.count * 3);
+    for (let t = 0; t < cg.attributes.position.count / 3; t++) { const c = K.col(Math.floor(t / 2) % 2 ? C.pink : C.cream); for (let v = 0; v < 3; v++) { cc[(t * 3 + v) * 3] = c.r; cc[(t * 3 + v) * 3 + 1] = c.g; cc[(t * 3 + v) * 3 + 2] = c.b; } }
+    cg.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+    cg.computeVertexNormals();
+    crot.add(K.mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { y: 5.5 }));   // canopy lit by its own bulbs: unlit material
+    crot.add(K.cone(0.5, 1.2, C.yellow, { y: 6.7, seg: 8 }));
+    for (let i = 0; i < 32; i++) { const a = i / 32 * TAU; crot.add(K.box(0.9, 0.5, 0.12, i % 2 ? C.yellow : C.pink, { center: true, x: Math.cos(a) * 6, y: 4.1, z: Math.sin(a) * 6, ry: -a + Math.PI / 2 })); }
+    const carPts = [];
+    for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; carPts.push([Math.cos(a) * 6.05, 4.4, Math.sin(a) * 6.05]); }
+    const carBulbs = bulbs(carPts, 0.16);
+    crot.add(carBulbs);
+    const horses = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * TAU, r = i % 2 ? 3.9 : 3.0, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      crot.add(K.cyl(0.06, 0.06, 4.2, C.yellow, { x, z, seg: 5 }));
+      const h = new THREE.Group(), body = [C.cream, C.ice, C.yellow][i % 3];
+      h.add(K.box(1.3, 0.5, 0.4, body, { center: true }));
+      const neck = K.box(0.28, 0.75, 0.28, body, { center: true, x: 0.6, y: 0.4 });
+      neck.rotation.z = -0.5;
+      h.add(neck);
+      h.add(K.box(0.55, 0.28, 0.28, body, { center: true, x: 0.95, y: 0.72 }));
+      h.add(K.box(0.5, 0.12, 0.44, C.coral, { center: true, y: 0.3 }));
+      for (const [lx, rz] of [[0.45, 0.6], [-0.45, -0.6]]) { const l = K.box(0.12, 0.7, 0.12, body, { center: true, x: lx, y: -0.45 }); l.rotation.z = rz; h.add(l); }
+      h.position.set(x, 1.6, z);
+      h.rotation.y = -a - Math.PI / 2;
+      crot.add(h);
+      horses.push(h);
+    }
+    k.add(car);
+    const carLight = new THREE.PointLight(K.col(C.yellow), 60, 22, 2);
+    carLight.position.set(CAR[0], 4, CAR[1] + 2);
+    k.add(carLight);
+
+    // Stalls: candyfloss, duck shooting, churros, hoopla; lit signs.
+    still.add(stall(2, -9, 5, [C.pink, C.cream], C.pink));
+    still.add(stall(9, -9, 6, [C.yellow, C.coral], C.yellow));
+    still.add(stall(16.5, -9, 5, [C.cyan, C.cream], C.cyan));
+    still.add(stall(23, -9, 5, [C.green, C.cream], C.green));
+    for (let i = 0; i < 6; i++) still.add(K.cyl(0.03, 0.03, 0.8, C.cream, { x: 0.3 + i * 0.7, y: 1.0, z: -8.6, seg: 3 }));
+    for (let i = 0; i < 6; i++) still.add(K.blob(0.4, C.pink, { jitter: 0.3, seed: i, x: 0.3 + i * 0.7, y: 1.9, z: -8.6 }));
+    const ducks = [];
+    for (let i = 0; i < 7; i++) { const dk = K.box(0.45, 0.4, 0.2, C.yellow, { center: true }); dk.add(K.box(0.18, 0.08, 0.1, C.orange, { center: true, x: 0.3, y: 0.08 })); k.add(dk); ducks.push(dk); }
+    const steam = K.smoke({ x: 16.5, y: 1.4, z: -8.4, period: P, cycles: 4, count: 6, rise: 2.5, drift: [0.4, 0.3], size: 0.3, color: C.ice, opacity: 0.45 });
+    k.add(steam.group);
+    // Fairground lights: pools of colour on the cobbles, the crowd walks through them.
+    for (const [c, x, y, z, i, dd] of [[C.orange, 12, 3.5, -5, 50, 26], [C.cyan, 17, 4, 5, 45, 22], [C.orange, -3, 3, 15.5, 45, 18], [C.cream, -12, 4.3, 9, 30, 16], [C.pink, 14, 4.3, 14.5, 30, 16]]) {
+      const l = new THREE.PointLight(K.col(c), i, dd, 2);
+      l.position.set(x, y, z);
+      k.add(l);
+    }
+    // Churros cart in the foreground, street lamps along the alley.
+    const cart = new THREE.Group();
+    cart.add(K.box(2.4, 1.1, 1.3, C.coral, { y: 0.45 }));
+    cart.add(K.box(2.0, 0.45, 1.32, null, { material: K.glow(C.yellow, 1.3), y: 0.75, cast: false }));
+    for (const s2 of [-1, 1]) cart.add(K.cyl(0.4, 0.4, 0.12, C.night, { center: true, rx: Math.PI / 2, x: s2 * 0.8, y: 0.4, z: 0.7 }));
+    cart.add(K.cyl(0.05, 0.05, 2.6, C.cream, { y: 1.5, seg: 4 }));
+    const um = new THREE.ConeGeometry(1.9, 0.8, 8, 1, true).toNonIndexed(), uc = new Float32Array(um.attributes.position.count * 3);
+    for (let t = 0; t < um.attributes.position.count / 3; t++) { const c = K.col(Math.floor(t / 2) % 2 ? C.yellow : C.coral); for (let v = 0; v < 3; v++) { uc[(t * 3 + v) * 3] = c.r; uc[(t * 3 + v) * 3 + 1] = c.g; uc[(t * 3 + v) * 3 + 2] = c.b; } }
+    um.setAttribute('color', new THREE.BufferAttribute(uc, 3));
+    um.computeVertexNormals();
+    cart.add(K.mesh(um, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { y: 4.3 }));
+    cart.position.set(-3, 0, 15.5);
+    cart.rotation.y = 0.3;
+    still.add(cart);
+    for (const [x, z] of [[-12, 9], [14, 14.5]]) {
+      still.add(K.cyl(0.1, 0.14, 4.3, C.purple, { x, z, seg: 6 }));
+      still.add(K.sphere(0.4, null, { material: K.glow(C.cream, 1.5), x, y: 4.5, z, seg: 8, rings: 6, cast: false }));
+    }
+
+    // Promenade: street lamps and strings of bulbs above the beach and the alley.
+    const strPts = [];
+    for (let i = 0; i < 9; i++) {
+      const x = -32 + i * 8;
+      still.add(K.cyl(0.1, 0.14, 4, C.purple, { x, z: -10.8, seg: 6 }));
+      still.add(K.sphere(0.35, null, { material: K.glow(C.cream, 1.4), x, y: 4.15, z: -10.8, seg: 8, rings: 6, cast: false }));
+      if (i < 8) strPts.push(...sag([x, 3.9, -10.8], [x + 8, 3.9, -10.8], 9, 0.9));
+    }
+    strPts.push(...sag([WHEEL[0] + 3.2, 8, WHEEL[2] + 2.2], [CAR[0], 7.4, CAR[1]], 22, 1.4));
+    strPts.push(...sag([CAR[0], 7.4, CAR[1]], [14, 4.4, -8.6], 14, 0.8));
+    strPts.push(...sag([CAR[0], 7.4, CAR[1]], [24, 4.4, -8.6], 18, 1.0));
+    const strBulbs = bulbs(strPts, 0.17);
+    k.add(strBulbs);
+    k.add(K.bake(still));
+
+    // Crowd strolling round the carousel, onlookers at the stalls, children with balloons.
+    const loop = K.path([[-4, 12], [-2.5, 4], [1.5, -4.5], [10, -6.3], [18, -5], [20.5, 4], [16, 11.5], [6, 13]], true);
+    const walkers = [];
+    const person = (i, h) => {
+      const f = K.figure({ h, body: [C.coral, C.cyan, C.yellow, C.green, C.pink, C.cream, C.blue, C.orange][i % 8], skin: i % 3 ? C.orange : C.cream, legs: [C.indigo, C.blue, C.night][i % 3], hair: [C.night, C.orange, C.yellow][i % 3] });
+      f.group.rotation.order = 'YXZ';
+      k.add(f.group);
+      return f;
+    };
+    for (let i = 0; i < 14; i++) walkers.push({ f: person(i, i % 4 === 3 ? 1.15 : 1.6 + R() * 0.2), off: (i + 0.5) / 14, lane: (R() - 0.5) * 1.6 });
+    const idlers = [[1, -7.2, 1.6], [3.2, -7.3, 1.5], [9.5, -7.2, 1.2], [16, -7.1, 1.6], [3, 9.6, -2.2], [-1.4, 14.4, 0.6], [-4.6, 13.8, 1.1], [-2.2, 17.4, -1.3]].map(([x, z, ry], i) => {
+      const f = person(i + 20, i === 2 ? 1.15 : 1.6);
+      f.group.position.set(x, 0, z);
+      f.group.rotation.y = ry;
+      return f;
+    });
+    const balloons = [];
+    walkers.filter((w, i) => i % 4 === 3).concat([{ f: idlers[2] }]).forEach((w, i) => {
+      const b = new THREE.Group();
+      b.add(K.box(0.02, 1.6, 0.02, C.cream, { center: true, y: 0.8 }));
+      b.add(K.sphere(0.42, [C.pink, C.cyan, C.yellow, C.green][i % 4], { y: 1.9, seg: 10, rings: 8 }));
+      b.position.set(0.1, 1.0, 0.3);
+      w.f.group.add(b);
+      balloons.push(b);
+    });
+
+    // Fireworks: a rocket rises, the burst opens, falls and fades; the fair lights up.
+    const BURSTS = [{ p: [-34, 19, -80], c: [C.pink, C.yellow] }, { p: [6, 23, -100], c: [C.cyan, C.ice] }, { p: [34, 18, -70], c: [C.green, C.coral] }];
+    const N = 70, sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.45, 0), K.glow('#ffffff', 1, { fog: false }), N * BURSTS.length);
+    sparks.castShadow = false;
+    const dirs = [];
+    for (let i = 0; i < N; i++) { const u = R() * 2 - 1, a = R() * TAU, r = Math.sqrt(1 - u * u); dirs.push(new THREE.Vector3(r * Math.cos(a), u, r * Math.sin(a)).multiplyScalar(0.75 + R() * 0.25)); }
+    k.add(sparks);
+    const rockets = BURSTS.map(() => { const m = K.box(0.25, 1.1, 0.25, null, { material: K.glow(C.cream, 2, { fog: false }), center: true, cast: false }); k.add(m); return m; });
+    const flashes = BURSTS.map((b) => { const l = new THREE.PointLight(K.col(b.c[0]), 0, 0, 1); l.position.set(b.p[0] * 0.5, b.p[1], b.p[2] * 0.4); k.add(l); return l; });
+
+    k.state = { sea, rotor, wheelBulbs, gondolas, crot, carBulbs, horses, strBulbs, ducks, steam, loop, walkers, idlers, balloons, BURSTS, N, sparks, dirs, rockets, flashes, tmp,
+      steps: 2 * Math.round(loop.length / 1.5) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, tmp = s.tmp, d = new THREE.Object3D();
+    s.sea.update(t);
+    s.steam.update(t);
+    chase(s.wheelBulbs, ph, 6, 8, tmp);
+    chase(s.carBulbs, ph, 8, 5, tmp);
+    chase(s.strBulbs, ph, 12, 30, tmp);
+
+    // Ferris wheel: one turn per loop; the gondolas stay upright and swing a little.
+    const rot = -TAU * ph;
+    s.rotor.rotation.z = rot;
+    s.gondolas.forEach((g, i) => {
+      const a = i / 16 * TAU + rot;
+      g.position.set(WHEEL[0] + Math.cos(a) * WR, WHEEL[1] + Math.sin(a) * WR, WHEEL[2]);
+      g.rotation.z = 0.08 * L.sin(t, 3, i * 0.13);
+    });
+
+    // Carousel: two turns per loop, horses going up and down in alternation.
+    s.crot.rotation.y = TAU * 2 * ph;
+    s.horses.forEach((h, i) => { h.position.y = 1.6 + 0.5 * Math.sin(TAU * (6 * ph + i * 0.25)); h.rotation.z = 0.08 * Math.cos(TAU * (6 * ph + i * 0.25)); });
+
+    // Shooting-gallery ducks: travel along the rail and vanish at the ends.
+    s.ducks.forEach((dk, i) => {
+      const u = k.fract(ph * 3 + (i + 0.5) / 7);
+      dk.position.set(9 - 2.6 + 5.2 * u, 2.05, -9.6);
+      dk.scale.setScalar(0.001 + k.smoothstep(0, 0.06, u) * k.smoothstep(1, 0.94, u));
+    });
+
+    // Crowd: one lap of the track per loop, each in their own lane; onlookers swaying.
+    s.walkers.forEach((w, i) => {
+      const u = k.fract(ph + w.off), a = K.follow(w.f.group, s.loop, u, null);
+      w.f.group.position.x += -a.tangent.z * w.lane;
+      w.f.group.position.z += a.tangent.x * w.lane;
+      w.f.pose(u * s.steps, 0.8);
+    });
+    s.idlers.forEach((f, i) => { f.pose(0.25, 0.15 * L.wave(t, 3, i * 0.2)); f.parts.aR.rotation.z = 0.6 + 0.5 * L.wave(t, 4, i * 0.3); });
+    s.balloons.forEach((b, i) => { b.rotation.z = 0.15 * L.sin(t, 3, i * 0.2); b.rotation.x = 0.1 * L.sin(t, 2, i * 0.37); });
+
+    // Fireworks: three shots per loop from each launch site.
+    s.BURSTS.forEach((b, bi) => {
+      const tau = k.fract(ph * 3 + bi / 3 + 0.12), rk = s.rockets[bi];
+      const launch = tau < 0.22, q = (tau - 0.22) / 0.78;
+      rk.visible = launch;
+      rk.position.set(b.p[0], 1 + (b.p[1] - 1) * k.ease.outCubic(Math.min(1, tau / 0.22)), b.p[2]);
+      const c1 = K.col(b.c[0]), c2 = K.col(b.c[1]);
+      for (let i = 0; i < s.N; i++) {
+        const idx = bi * s.N + i;
+        if (launch) { d.position.set(b.p[0], b.p[1], b.p[2]); d.scale.setScalar(0.001); }
+        else {
+          const r = 9 * (1 - Math.pow(1 - q, 2.5)), dv = s.dirs[i];
+          d.position.set(b.p[0] + dv.x * r, b.p[1] + dv.y * r - 5 * q * q, b.p[2] + dv.z * r);
+          d.scale.setScalar(0.001 + Math.pow(1 - q, 0.7));
+        }
+        d.updateMatrix();
+        s.sparks.setMatrixAt(idx, d.matrix);
+        tmp.copy(c1).lerp(c2, launch ? 0 : q).multiplyScalar(launch ? 0 : 0.4 + 2.2 * (1 - q));
+        s.sparks.setColorAt(idx, tmp);
+      }
+      s.flashes[bi].intensity = launch ? 0 : 140 * Math.exp(-q * 5);
+    });
+    s.sparks.instanceMatrix.needsUpdate = true;
+    s.sparks.instanceColor.needsUpdate = true;
+  },
+});
+</script>
+</body>
+</html>

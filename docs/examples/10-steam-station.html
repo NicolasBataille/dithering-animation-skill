@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam station — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A French country station, 1870, an autumn morning, a bustling mood: a Crampton pulls in
+// under the iron and glass canopy, a plume of steam, travellers, stationmaster, clock, leaves.
+const K = Dither.kit, P = 24, TAU = Math.PI * 2;
+const C = {
+  soot: '#120c08', coal: '#2a1d14', umber: '#44301f', wood: '#5f442b', oak: '#7c5b39', ochre: '#9b7449',
+  straw: '#b98f5c', sand: '#d4ad78', stone: '#ead0a0', cream: '#f8edd5', iron: '#4c5a5c', steel: '#6f8183',
+  zinc: '#9fb0ad', wine: '#7a2e22', brick: '#b0543a', gold: '#e0b04a',
+};
+const RAIL = 0.62;                        // top of the rails
+const H = (x, z) => 0.5 * (Dither.fbm2(x * 0.05, z * 0.05, 3, 4) - 0.5) * Dither.smoothstep(12, 22, Math.abs(z + 3));
+// Train timetable (front of the locomotive): hidden, comes in braking, stops, leaves accelerating.
+const X0 = -96, XS = 5, X1 = 96;
+const shown = (ph) => ph >= 0.03 && ph < 0.95;
+function trainX(ph) {
+  if (!shown(ph)) return X0;
+  if (ph < 0.36) return X0 + (XS - X0) * (1 - (1 - (ph - 0.03) / 0.33) ** 1.7);
+  if (ph < 0.62) return XS;
+  return XS + (X1 - XS) * ((ph - 0.62) / 0.33) ** 1.7;
+}
+
+// Spoked wheel turning about the z axis.
+function wheel(r, x, z, list) {
+  const w = new THREE.Group();
+  w.add(K.cyl(r, r, 0.12, C.coal, { center: true, rx: Math.PI / 2, seg: 14 }));
+  for (let i = 0; i < 3; i++) w.add(K.box(0.09, r * 1.9, 0.16, C.brick, { center: true, rz: (i * Math.PI) / 3 }));
+  w.position.set(x, r, z);
+  list.push({ w, r });
+  return w;
+}
+// Crampton: verdigris boiler banded in brass, big driving wheel at the back, tender, three carriages.
+function train() {
+  const g = new THREE.Group(), wheels = [];
+  const car = (x, len, body, roof) => {
+    g.add(K.box(len, 2.1, 2.3, body, { x, y: 0.75 }));
+    g.add(K.box(len + 0.2, 0.18, 2.5, roof, { x, y: 2.85 }));
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) g.add(K.box(0.7, 0.62, 0.05, C.stone, { x: x - len / 2 + 0.95 + i * (len - 1.9) / 3, y: 1.95, z: s * 1.16, cast: false }));
+    g.add(K.box(len, 0.12, 2.32, C.gold, { x, y: 1.6 }));
+    for (const dx of [-len / 3, len / 3]) for (const s of [-1, 1]) g.add(wheel(0.45, x + dx, s * 1.05, wheels));
+  };
+  g.add(K.cyl(0.78, 0.78, 4.4, C.iron, { center: true, rz: Math.PI / 2, x: -2.4, y: 2, seg: 12 }));
+  for (const bx of [-4, -2.6, -1.2]) g.add(K.cyl(0.82, 0.82, 0.14, C.gold, { center: true, rz: Math.PI / 2, x: bx, y: 2, seg: 12 }));
+  g.add(K.box(6.2, 0.4, 1.7, C.coal, { center: true, x: -2.8, y: 1.05 }));
+  g.add(K.box(0.3, 0.9, 2.2, C.brick, { center: true, x: 0.05, y: 1.05 }));
+  g.add(K.cyl(0.24, 0.2, 1.6, C.soot, { x: -0.8, y: 2.6, seg: 8 }), K.cyl(0.46, 0.26, 0.5, C.soot, { x: -0.8, y: 4.1, seg: 8 }));
+  g.add(K.sphere(0.38, C.gold, { x: -2.4, y: 2.75, seg: 8, rings: 6 }));
+  g.add(K.box(1.5, 2, 2, C.iron, { x: -5.4, y: 1.1 }), K.box(1.9, 0.14, 2.3, C.soot, { x: -5.4, y: 3.1 }));
+  g.add(K.box(0.5, 0.5, 0.06, C.sand, { x: -5.4, y: 2.2, z: 1.01, cast: false }), K.box(0.5, 0.5, 0.06, C.sand, { x: -5.4, y: 2.2, z: -1.01, cast: false }));
+  for (const s of [-1, 1]) { g.add(wheel(1.1, -4.2, s * 1.0, wheels), wheel(0.55, -0.9, s * 1.0, wheels), wheel(0.55, -2.5, s * 1.0, wheels)); }
+  g.add(K.box(3.4, 1.4, 2.1, C.iron, { x: -8.3, y: 0.7 }), K.box(3.2, 0.35, 1.9, C.soot, { x: -8.3, y: 2.1 }));
+  for (const dx of [-1, 1]) for (const s of [-1, 1]) g.add(wheel(0.5, -8.3 + dx, s * 1.0, wheels));
+  car(-14, 6.4, C.wine, C.zinc);
+  car(-21, 6.4, C.wood, C.zinc);
+  car(-28, 6.4, C.wine, C.zinc);
+  return { group: g, wheels };
+}
+
+Dither.diorama({
+  title: 'Steam station',
+  palette: 'steam',
+  period: P,
+  still: 7.6,
+  background: C.sand,
+  fog: { color: C.sand, near: 120, far: 230 },
+  camera: { fov: 24, distance: 72, pitch: 33, yaw: 47, sweep: 6, target: [0, 1.5, -1.5] },
+  light: { sun: { color: '#fff3dc', intensity: 2.7, dir: [0.75, 0.6, 0.45], area: 46 }, hemi: { sky: '#f6eedd', ground: C.wood, intensity: 1.3 } },
+  tilt: { focus: 0.48, band: 0.16, falloff: 0.26, blur: 9 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    k.add(K.terrain({
+      size: [200, 150], seg: [100, 75], x: -10, z: -5, height: H,
+      color(x, y, z) {
+        const n = Dither.fbm2(x * 0.12, z * 0.12, 2, 9);
+        if (z > -15.5 && z < -12) return C.sand;                                     // path behind the station
+        if (z > 4.5 && z < 6.5) return C.sand;                                           // path along the track
+        return n > 0.62 ? C.straw : n < 0.38 ? C.oak : C.ochre;
+      },
+    }));
+    // Track: ballast, sleepers, rails; platform, light edging.
+    still.add(K.box(220, 0.3, 3.4, C.steel, { center: true, y: 0.1 }));
+    for (let x = -110; x < 110; x += 0.95) still.add(K.box(0.4, 0.14, 2.6, C.umber, { x, y: 0.25, cast: false }));
+    for (const z of [-0.72, 0.72]) still.add(K.box(220, 0.12, 0.1, C.zinc, { y: RAIL - 0.12, z, cast: false }));
+    still.add(K.box(34, 0.9, 4.8, C.sand, { x: -2, z: -3.7 }), K.box(34, 0.06, 0.35, C.cream, { x: -2, y: 0.9, z: -1.45, cast: false }));
+    // Station building, pediment with the clock, iron and glass canopy with a valance.
+    const st = K.house({ x: -2, z: -8.6, w: 14, d: 5.2, h: 5.4, roof: 'hip', roofH: 1.6, wall: C.stone, roofColor: C.iron, windows: 6, doorColor: C.wood, windowColor: C.coal });
+    still.add(st);
+    still.add(K.box(3, 2.4, 0.8, C.stone, { x: -2, y: 5.4, z: -6.2 }), K.prism(3.4, 1.1, 1, C.iron, { x: -2, y: 7.8, z: -6.2 }));
+    still.add(K.cyl(0.85, 0.85, 0.12, C.cream, { center: true, rx: Math.PI / 2, x: -2, y: 6.6, z: -5.76, seg: 16 }));
+    still.add(K.cyl(0.95, 0.95, 0.08, C.umber, { center: true, rx: Math.PI / 2, x: -2, y: 6.6, z: -5.8, seg: 16 }));
+    const hour = K.box(0.11, 0.45, 0.04, C.soot, { x: -2, y: 6.6, z: -5.68, rz: TAU / 3, cast: false });
+    still.add(hour);
+    for (let x = -16; x <= 12; x += 4) still.add(K.cyl(0.1, 0.12, 4.2, C.iron, { x, y: 0.9, z: -1.9, seg: 6 }));
+    still.add(K.box(31, 0.16, 0.3, C.iron, { x: -2, y: 5.05, z: -1.9 }));
+    for (let i = 0; i < 44; i++) still.add(K.cone(0.22, 0.45, i % 2 ? C.brick : C.cream, { x: -17 + i * 0.7, y: 4.6, z: -1.7, rx: Math.PI, seg: 3, cast: false }));
+    const glass = K.box(31, 0.08, 4.4, null, { material: K.mat(C.cream, { opacity: 0.3 }), center: true, x: -2, y: 5.55, z: -3.95, rx: 0.24, cast: false });
+    still.add(glass);
+    for (let x = -17; x <= 13; x += 2) still.add(K.box(0.1, 0.12, 4.5, C.iron, { center: true, x, y: 5.62, z: -3.95, rx: 0.24, cast: false }));
+    still.add(K.fence(K.path([[-60, 3.4], [40, 3.4]], false), { count: 60, h: 0.9, color: C.umber }));
+    for (const [x, z] of [[-16, 10], [-11, 12], [9, 11]]) still.add(K.cone(1.3, 1.6, C.straw, { x, y: 0.6, z, seg: 7 }), K.cyl(1.3, 1.3, 0.6, C.ochre, { x, z, seg: 7 }));
+    // Water tower, street lamps, benches, trunks, autumn trees.
+    still.add(K.cyl(1.5, 1.7, 3.2, C.stone, { x: -24, z: -6.5, seg: 10 }), K.cyl(2.1, 2.1, 2.2, C.brick, { x: -24, y: 3.2, z: -6.5, seg: 12 }), K.cone(2.4, 1.4, C.iron, { x: -24, y: 5.4, z: -6.5, seg: 12 }));
+    for (const x of [-12, 4]) still.add(K.lantern({ x, y: 0.9, z: -4.6, h: 2.4, light: C.cream, k: 1.2, pole: C.soot, cap: C.soot }));
+    still.add(K.box(2, 0.45, 0.6, C.wood, { x: -7, y: 0.9, z: -4.7 }), K.box(0.8, 0.6, 0.6, C.wine, { x: 1, y: 0.9, z: -4.5 }), K.box(0.7, 0.45, 0.5, C.straw, { x: 1.1, y: 1.5, z: -4.5 }));
+    const trees = [];
+    for (let i = 0; i < 22; i++) {
+      const back = i < 14, x = back ? -34 + i * 4.6 + R() * 2 : (i % 2 ? -32 : -9) + R() * 11, z = back ? -17 - R() * 8 : 10 + R() * 9;
+      const tr = K.tree.round({ x, y: H(x, z), z, h: 3.4 + R() * 2.2, r: 1.5 + R() * 0.6, seed: i, trunk: C.umber, colors: [[C.gold, C.brick], [C.brick, C.straw], [C.gold, C.straw]][i % 3] });
+      (i % 4 ? still : k.scene).add(tr);
+      if (!(i % 4)) trees.push(tr);
+    }
+    k.add(K.bake(still));
+    const clockHand = K.box(0.08, 0.7, 0.04, C.soot, { center: true, cast: false });
+    clockHand.geometry.translate(0, 0.3, 0);
+    clockHand.position.set(-2, 6.6, -5.64);
+    k.add(clockHand);
+
+    // Semaphore at the end of the platform: the red arm drops for the departure.
+    const arm = K.box(1.6, 0.26, 0.08, C.brick, { center: true, x: 0.7, cast: false });
+    const pivot = new THREE.Group();
+    pivot.add(arm);
+    pivot.position.set(22, 5.2, 2.4);
+    k.add(K.cyl(0.08, 0.1, 5.4, C.soot, { x: 22, z: 2.4, seg: 5 }), pivot);
+
+    const tr = train();
+    k.add(tr.group);
+    // Plume: each puff leaves the chimney where the locomotive was when it was emitted.
+    const puffs = [], N = 18;
+    for (let i = 0; i < N; i++) {
+      const m = K.blob(1, i % 3 ? C.cream : C.zinc, { detail: 1, jitter: 0.3, seed: i, cast: false, receive: false });
+      m.material = K.mat(i % 3 ? C.cream : C.zinc, { opacity: 0.75, unique: true });
+      k.add(m);
+      puffs.push(m);
+    }
+    const people = {
+      chief: K.figure({ h: 1.7, body: C.iron, legs: C.coal, skin: C.sand, hat: C.wine }),
+      lady: K.figure({ h: 1.65, body: C.brick, skin: C.sand, robe: true, hat: C.wood, arms: C.brick }),
+      gent: K.figure({ h: 1.75, body: C.umber, legs: C.coal, skin: C.sand, hat: C.soot, carry: C.wine }),
+      porter: K.figure({ h: 1.65, body: C.steel, legs: C.umber, skin: C.sand, hat: C.steel }),
+    };
+    Object.values(people).forEach((p) => { p.group.rotation.order = 'YXZ'; k.add(p.group); });
+    const trolley = K.group(K.box(1.4, 0.3, 0.8, C.oak, { y: 0.35 }), K.box(0.7, 0.5, 0.6, C.wine, { x: -0.25, y: 0.65 }), K.box(0.5, 0.4, 0.5, C.gold, { x: 0.4, y: 0.65 }));
+    k.add(trolley);
+    const leaves = K.particles({ kind: 'leaves', count: 90, period: P, area: [70, 9, 30], x: -6, z: -6, y0: 0.6, colors: [C.gold, C.brick, C.straw], wind: [0.8, 0.3], cycles: 2, size: 0.45 });
+    k.add(leaves.object);
+
+    k.state = { tr, puffs, people, trolley, clockHand, pivot, trees, leaves };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, ss = k.smoothstep, ease = k.ease.inOutSine;
+    const x = trainX(ph);
+    s.tr.group.visible = shown(ph);
+    s.tr.group.position.set(x, RAIL, 0);
+    s.tr.wheels.forEach(({ w, r }) => { w.rotation.z = -x / r; });
+    s.puffs.forEach((m, i) => {
+      const a = (4 * ph + i / s.puffs.length) % 1, pe = (ph - a / 4 + 1) % 1, born = trainX(pe);
+      const still = pe > 0.36 && pe < 0.62 ? 1 : 0;
+      m.position.set(born - 0.8 - 1.6 * a, 4.6 + (5 + 2 * still) * Math.sqrt(a), -0.6 * a - 1.4 * a * a);
+      m.scale.setScalar((0.45 + 1.7 * a) * (1 + 0.4 * still));
+      m.rotation.set(a * 3 + i, a * 2, 0);
+      m.material.opacity = shown(pe) ? 0.78 * Math.sin(Math.PI * a) : 0;
+    });
+    s.clockHand.rotation.z = -TAU * ph;
+    s.pivot.rotation.z = 0.75 * (ss(0.6, 0.64, ph) - ss(0.84, 0.9, ph));
+    s.trees.forEach((tr, i) => K.sway(tr, t, L, 0.03, 2, i));
+    s.leaves.update(t);
+
+    const { chief, lady, gent, porter } = s.people;
+    // stationmaster: walks along the platform, comes back, raises his arm for the departure
+    const cw = ss(0.4, 0.5, ph) - ss(0.66, 0.76, ph);
+    chief.group.position.set(9 - 5 * ease(cw), 0.9, -2.5);
+    chief.group.rotation.set(0, -Math.PI / 2 * (1 + ss(0.38, 0.4, ph) - ss(0.5, 0.52, ph) - ss(0.64, 0.66, ph) + ss(0.76, 0.78, ph)), 0);
+    chief.pose(ph * 40, (ph > 0.4 && ph < 0.5) || (ph > 0.66 && ph < 0.76) ? 1 : 0);
+    chief.parts.aR.rotation.x = -2.6 * (ss(0.55, 0.58, ph) - ss(0.64, 0.68, ph));
+    // woman traveller: comes out of the station, waits, boards the train
+    const lv = ph > 0.04 && ph < 0.5;
+    const lq = ss(0.05, 0.17, ph), lb = ss(0.42, 0.49, ph);
+    lady.group.visible = lv;
+    lady.group.position.set(-2 + 3.5 * lq - 9 * lb, 0.9, -5.6 + 2.6 * lq + 1.6 * lb);
+    lady.group.rotation.set(0, -0.64 - 0.93 * ss(0.17, 0.2, ph) - 1.4 * ss(0.4, 0.42, ph), 0);
+    lady.pose(ph * 30, (ph > 0.05 && ph < 0.17) || (ph > 0.42 && ph < 0.49) ? 1 : 0);
+    // man with a trunk: gets off the train, heads for the station
+    const gv = ph > 0.4 && ph < 0.6, gq = ease(k.clamp((ph - 0.4) / 0.2));
+    gent.group.visible = gv;
+    gent.group.position.set(-15 + 13 * gq, 0.9, -1.8 - 3.9 * gq);
+    gent.group.rotation.set(0, 0.29, 0);
+    gent.pose(ph * 36, gv ? 1 : 0);
+    // porter: pushes the trolley along the platform, there and back
+    const pq = ss(0.08, 0.3, ph) - ss(0.66, 0.88, ph), rot = Math.PI * (ss(0.5, 0.6, ph) - ss(0.9, 0.98, ph)), px = -13 + 9 * pq;
+    porter.group.position.set(px, 0.9, -3.7);
+    porter.group.rotation.set(0, rot, 0.12);
+    porter.pose(pq * 14, (ph > 0.08 && ph < 0.3) || (ph > 0.66 && ph < 0.88) ? 1 : 0);
+    s.trolley.position.set(px + 1.3 * Math.cos(rot), 0.9, -3.7 - 1.3 * Math.sin(rot));
+    s.trolley.rotation.y = rot;
+  },
+});
+</script>
+</body>
+</html>

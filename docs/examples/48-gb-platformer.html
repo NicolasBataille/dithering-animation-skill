@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Boy platformer — 2D scene, 160×144</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// A platformer level in four greens, 160×144: the level (480 px) scrolls once per loop,
+// hills and clouds in parallax, a hero who runs, jumps the gaps, bounces on an enemy
+// and picks up spinning coins. Exact flat colours, no dither. 8 s loop.
+const W = 160, H = 144, P = 8, LW = 480, GY = 120, HX = 40, SPEED = LW / P;
+const TOP = ['.....kkkkk......', '....kdddddk.....', '...kddwddddk....', '...kdddddddddddk', '...kdllllllkkkk.',
+  '...kdllllklk....', '...kdlllllllk...', '....kllllllk....', '.....kkkkkk.....', '....kssssssk....'];
+const RUN = [
+  ['...ksssssssslk..', '....kssssssk....', '....kppppppk....', '...kppk..kppk...', '..kppk....kppk..', '..kkk......kkk..'],
+  ['...kssssssssk...', '....kssssssk....', '....kppppppk....', '.....kppppk.....', '.....kpkkpk.....', '.....kk..kk.....'],
+  ['..klssssssssk...', '....kssssssk....', '....kppppppk....', '...kppk..kppk...', '..kppk....kppk..', '..kkk......kkk..'],
+  ['...kssssssssk...', '....kssssssk....', '....kppppppk....', '.....kppppk.....', '.....kpkkpk.....', '.....kk..kk.....'],
+  ['..kssssssssslk..', '...kssssssk.....', '...kpppppppk....', '...kppppkppk....', '....kkk..kk.....', '................'],
+];
+const SLIME = [
+  ['....kkkk....', '..kkllllkk..', '.klwllllllk.', '.klwllllllk.', 'kllllkllkllk', 'kllllkllkllk', 'kllllllllllk', '.kkkkkkkkkk.'],
+  ['............', '...kkkkkk...', '.kklwllllkk.', 'klwlllllllk.', 'kllllkllkllk', 'kllllkllkllk', 'kllllllllllk', 'kkkkkkkkkkkk'],
+];
+const FLAT = ['............', '............', '............', '............', '............', '..kkkkkkkk..', '.kllkllkllk.', 'kkkkkkkkkkkk'];
+const COIN = [
+  ['..kkkk..', '.kwwlwk.', 'kwwllwlk', 'kwlllwlk', 'kwlllwlk', 'kwlllwlk', '.kllllk.', '..kkkk..'],
+  ['...kk...', '..kwlk..', '..kwlk..', '..kwlk..', '..kwlk..', '..kwlk..', '..kllk..', '...kk...'],
+  ['...kk...', '...kk...', '...kk...', '...kk...', '...kk...', '...kk...', '...kk...', '...kk...'],
+  ['...kk...', '..klwk..', '..klwk..', '..klwk..', '..klwk..', '..klwk..', '..kllk..', '...kk...'],
+];
+// Jumps: [take-off, landing, height, height at take-off, height at landing]; the 2nd ends on the enemy.
+const TS = (263 - HX) / SPEED;
+const JUMPS = [[1.3, 2.25, 30, 0, 0], [3.25, TS, 26, 0, 8], [TS, TS + 0.55, 22, 8, 0], [5.7, 6.55, 26, 0, 0]];
+const lift = (t) => {
+  for (const [a, b, h, y0, y1] of JUMPS) if (t >= a && t < b) { const u = (t - a) / (b - a); return h * 4 * u * (1 - u) + y0 + (y1 - y0) * u; }
+  return 0;
+};
+const hxAt = (t) => HX + SPEED * t;
+
+Dither.pixels({
+  title: 'Game Boy platformer',
+  palette: 'gameboy',
+  period: P,
+  still: 3.66,
+  size: [W, H],
+  setup(g, k) {
+    const C = [0, 1, 2, 3].map((i) => k.pal(i)), map = { k: C[0], d: C[1], l: C[2], w: C[3] };
+    const heroMap = { k: C[0], d: C[1], w: C[3], l: C[3], s: C[1], p: C[0] }, coinMap = { k: C[0], w: C[3], l: C[1] };
+    const NONE = '#ff0000';
+    // Scenery bands as palette indices (-1 = transparent), repeated in a loop.
+    const strip = (w, paint) => {
+      const r = new Dither.Raster(w, H).clear(NONE);
+      paint(r);
+      const out = new Int8Array(w * H), key = (v) => Math.round(v[0] * 255) * 65536 + Math.round(v[1] * 255) * 256 + Math.round(v[2] * 255);
+      const idx = new Map(C.map((c, i) => [key(Dither.parseColor(c)), i]));
+      for (let i = 0; i < w * H; i++) { const v = idx.get(key(r.buf.subarray(i * 3, i * 3 + 3))); out[i] = v === undefined ? -1 : v; }
+      return { w, px: out };
+    };
+    const clouds = strip(120, (r) => {
+      for (const [x, y, s] of [[22, 26, 1], [84, 44, 0.75]]) for (const dx of [-120, 0, 120]) {
+        const blobs = [[0, 0, 7], [8, -3, 8], [16, 0, 6], [7, 3, 6]].map(([bx, by, br]) => [x + dx + bx * s, y + by * s, br * s]);
+        blobs.forEach(([bx, by, br]) => r.circle(bx, by, br + 1, C[1]));
+        blobs.forEach(([bx, by, br]) => r.circle(bx, by, br, C[3]));
+        r.rect(x + dx - 6 * s, y + 3 * s, 28 * s, 2, C[3]).rect(x + dx - 4 * s, y + 5 * s, 24 * s, 1, C[1]);
+      }
+    });
+    const hills = strip(240, (r) => {
+      for (let x = 0; x < 240; x++) {
+        const y = Math.round(92 + 9 * Math.sin((k.TAU * x) / 240) + 5 * Math.sin((k.TAU * x) / 80 + 1));
+        r.rect(x, y, 1, H - y, C[2]).px(x, y, C[1]);
+        if ((x * 7) % 23 === 0) r.px(x, y + 6 + (x % 5), C[1]);
+      }
+    });
+    const gap = (x) => (x >= 136 && x < 168) || (x >= 400 && x < 424);
+    const level = strip(LW, (r) => {
+      for (let tx = 0; tx < LW; tx += 8) {
+        if (gap(tx)) continue;
+        r.rect(tx, GY, 8, H - GY, C[1]).rect(tx, GY, 8, 1, C[0]).rect(tx, GY + 1, 8, 2, C[2]);
+        r.px(tx + 2, GY + 3, C[2]).px(tx + 5, GY + 3, C[2]).px(tx + 1, GY + 7, C[0]).px(tx + 5, GY + 11, C[0]).px(tx + 3, GY + 16, C[0]);
+        if (gap(tx - 8)) r.rect(tx, GY, 1, H - GY, C[0]);
+        if (gap(tx + 8)) r.rect(tx + 7, GY, 1, H - GY, C[0]);
+      }
+      for (let tx = 320; tx < 360; tx += 8) {
+        r.rect(tx, 80, 8, 8, C[2]).rect(tx, 80, 8, 1, C[0]).rect(tx, 84, 8, 1, C[0]).rect(tx, 87, 8, 1, C[0]);
+        r.rect(tx, 81, 1, 3, C[0]).rect(tx + 4, 85, 1, 2, C[0]).rect(tx + 1, 81, 3, 1, C[3]);
+      }
+      for (const x of [20, 214, 300, 450]) {
+        r.circle(x, GY - 3, 5, C[0]).circle(x + 7, GY - 2, 4, C[0]).circle(x, GY - 3, 4, C[1]).circle(x + 7, GY - 2, 3, C[1]).rect(x - 5, GY - 1, 16, 1, C[0]);
+      }
+      r.rect(98, GY - 12, 2, 12, C[0]).rect(92, GY - 14, 14, 6, C[0]).rect(93, GY - 13, 12, 4, C[2]).rect(95, GY - 12, 6, 1, C[0]).rect(102, GY - 12, 1, 1, C[0]);
+    });
+    // Coins: on the ground, along the jump arcs, on the platform (out of reach, those stay).
+    const coin = (x, y) => ({ x, y });
+    const onArc = (cx) => { const t = (cx - 7 - HX) / SPEED; return coin(cx, GY - 8 - lift(t)); };
+    const coins = [coin(60, 112), coin(76, 112), coin(92, 112), onArc(135), onArc(153), onArc(171), coin(330, 112), coin(346, 112),
+      onArc(402), onArc(415), onArc(428)];
+    k.state = {
+      C, layers: [clouds, hills, level], coins,
+      top: [328, 340, 352].map((x) => coin(x, 72)),
+      hero: RUN.map((legs) => Dither.sprite([...TOP, ...legs], heroMap)),
+      slime: SLIME.map((s) => Dither.sprite(s, map)), flat: Dither.sprite(FLAT, map),
+      coin: COIN.map((s) => Dither.sprite(s, coinMap)),
+      rgb: C.map((c) => Dither.parseColor(c)),
+    };
+  },
+  draw(g, t, k) {
+    const s = k.state, B = g.buf, ph = t / P, cam = Math.round(ph * LW) % LW;
+    // Scenery: sky, clouds (1/4), hills (1/2), level (1); each band comes back exactly at the loop.
+    const offs = [Math.round(ph * 120) % 120, Math.round(ph * 240) % 240, cam];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = 3;
+      for (let j = 0; j < 3; j++) {
+        const L = s.layers[j], v = L.px[y * L.w + ((x + offs[j]) % L.w)];
+        if (v >= 0) c = v;
+      }
+      const o = (y * W + x) * 3, rgb = s.rgb[c];
+      B[o] = rgb[0]; B[o + 1] = rgb[1]; B[o + 2] = rgb[2];
+    }
+    const sx = (x) => ((((x - cam) % LW) + LW + 32) % LW) - 32;
+    const hx = hxAt(t) % LW, spin = Math.floor(k.fract(ph * 16 + 0.8) * 4);
+    for (const c of s.top) g.sprite(s.coin[spin], sx(c.x) - 4, c.y - 4);
+    // Coins ahead of the hero are visible, those behind him are collected (with a brief sparkle).
+    for (const c of s.coins) {
+      const ahead = (((c.x - hx - 7) % LW) + LW) % LW;
+      if (ahead < LW / 2) { g.sprite(s.coin[spin], sx(c.x) - 4, c.y - 4); continue; }
+      const age = (LW - ahead) / SPEED;
+      if (age < 0.25) {
+        const r = Math.round(1 + 4 * age * 4), x = sx(c.x), y = c.y - Math.round(age * 24);
+        g.px(x, y, s.C[0]).px(x - r, y, s.C[1]).px(x + r, y, s.C[1]).px(x, y - r, s.C[1]).px(x, y + r, s.C[1]);
+      }
+    }
+    // Enemy: walks back and forth, gets squashed by the hero, then a puff of smoke.
+    const ex = 264 + Math.round(8 * Math.sin((k.TAU * 2 * (t - TS)) / P));
+    if (t < TS) g.sprite(s.slime[Math.floor(k.fract(ph * 12 + 0.2) * 2)], sx(ex), GY - 8, { flipX: Math.cos((k.TAU * 2 * (t - TS)) / P) < 0 });
+    else if (t < TS + 0.35) g.sprite(s.flat, sx(264), GY - 8);
+    else if (t < TS + 0.6) {
+      const u = (t - TS - 0.35) / 0.25, x = sx(264) + 6;
+      g.ring(x, GY - 5, 2 + u * 5, 1.4, s.C[1]).circle(x, GY - 5 - u * 4, 2 * (1 - u), s.C[0]);
+    }
+    // Hero: 4-frame run in step with the footfalls, a jump frame in the air.
+    const air = lift(t), frame = air > 0.5 ? 4 : Math.floor(k.fract(ph * 20 + 0.13) * 4);
+    g.sprite(s.hero[frame], HX, GY - 16 - Math.round(air) - (frame % 2 && air <= 0.5 ? 1 : 0));
+    g.text('WORLD 1-1', W - 4, 4, s.C[0], { align: 'right' });
+  },
+});
+</script>
+</body>
+</html>

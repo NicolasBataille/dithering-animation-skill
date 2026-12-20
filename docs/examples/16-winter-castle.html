@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter castle — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A medieval fortress in central Europe, a winter evening, a model on its plinth: falling snow,
+// golden windows, a sleigh climbing to the drawbridge, guards on the wall walk, banners, a stag.
+const K = Dither.kit, P = 24, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
+const C = { night: '#0a0f1a', ink: '#17233a', navy: '#2a3d5e', blue: '#40618c', steel: '#6589b5', frost: '#94b4d6', ice: '#c6daee', snow: '#eef5fc', white: '#ffffff',
+  umber: '#3b2a20', bark: '#6e4b32', stone: '#a8794e', pine: '#263d30', fir: '#41614b', red: '#b23a32', gold: '#e7b65a' };
+const HALF = 17, BASE = -5, Y0 = 5.5, CZ = -4;
+
+const crag = (x, z) => 1 - S(6.5, 19, Math.hypot(x, (z - CZ) / 1.25));
+function H(x, z) {
+  const n = (Dither.fbm2(x * 0.16, z * 0.16, 3, 5) - 0.5) * 1.2;
+  const base = 1 + n + 1.5 * K.bump(x, z, -12, -13, 8, 1.4) + 1.2 * K.bump(x, z, 13, -14, 7, 1.4);
+  return base + (Y0 - base) * crag(x, z);
+}
+const ROAD = [[16.6, 1.62], [14.6, 1.3], [12.6, 0.95], [11, 0.6], [9.6, 0.3], [8.6, 0.08], [8.0, -0.02]].map(([r, a]) => [r * Math.sin(a), CZ + 1.25 * r * Math.cos(a)]);
+
+// Side of the plinth: layers of snow, earth and rock on all four faces.
+function skirt() {
+  const out = new THREE.Group(), N = 60, M = 14, c = new THREE.Color();
+  const sides = [[-HALF, HALF, 1, 0], [HALF, HALF, 0, -1], [HALF, -HALF, -1, 0], [-HALF, -HALF, 0, 1]];
+  for (const [x0, z0, dx, dz] of sides) {
+    const g = new THREE.PlaneGeometry(1, 1, N, M), p = g.attributes.position, cols = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const s = (p.getX(i) + 0.5) * 2 * HALF, f = p.getY(i) + 0.5, x = x0 + dx * s, z = z0 + dz * s, top = H(x, z), y = BASE + (top - BASE) * f;
+      p.setXYZ(i, x, y, z);
+      const band = Math.floor((y + 0.5 * Math.sin(s * 0.3) + Dither.noise2(s * 0.2, y * 0.3, 3)) / 1.2);
+      c.set(top - y < 0.4 ? C.snow : [C.bark, C.umber, C.stone, C.umber, C.navy][((band % 5) + 5) % 5]);
+      cols.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    out.add(K.mesh(g, K.mat('#ffffff', { vertexColors: true })));
+  }
+  out.add(K.box(2 * HALF + 1.2, 1.4, 2 * HALF + 1.2, C.umber, { y: BASE - 1.4 }));
+  out.add(K.box(2 * HALF + 1.4, 0.16, 2 * HALF + 1.4, C.gold, { y: BASE - 0.2 }));
+  out.add(K.box(5, 0.7, 0.1, C.gold, { y: BASE - 1.1, z: HALF + 0.62 }));
+  return out;
+}
+
+const lit = K.glow(C.gold, 1.5);
+const win = (g, x, y, z, ry) => g.add(K.box(0.32, 0.5, 0.1, null, { material: lit, x, y, z, ry, cast: false }));
+function banner(x, y, z) {
+  const pole = new THREE.Group(), segs = [];
+  pole.position.set(x, y, z);
+  pole.add(K.cyl(0.05, 0.05, 1.6, C.umber, { seg: 5 }));
+  let parent = pole;
+  for (let i = 0; i < 3; i++) {
+    const s = new THREE.Group();
+    s.position.set(i ? 0.42 : 0.05, i ? 0 : 1.55, 0);
+    s.add(K.box(0.42, 0.6, 0.05, i === 2 ? C.gold : C.red, { x: 0.21, y: -0.6, cast: false }));
+    parent.add(s); segs.push(s); parent = s;
+  }
+  return { pole, segs };
+}
+
+Dither.diorama({
+  title: 'Winter castle',
+  palette: 'snow',
+  period: P,
+  still: 7,
+  background: C.night,
+  camera: { fov: 24, distance: 101, pitch: 31, yaw: 30, sweep: 6, target: [1.5, -0.4, 1.6] },
+  light: { sun: { color: '#fff0dc', intensity: 2.0, dir: [-0.75, 0.5, 0.55], area: 34 }, hemi: { sky: '#d6dfeb', ground: '#3b2a20', intensity: 1.0 } },
+  tilt: { focus: 0.31, band: 0.2, falloff: 0.3, blur: 7 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    const road = K.path(ROAD, false), samples = [];
+    for (let i = 0; i <= 80; i++) samples.push(road.at(i / 80).p);
+    const roadDist = (x, z) => samples.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), 99);
+    k.add(K.terrain({
+      size: [2 * HALF, 2 * HALF], seg: [96, 96], height: H,
+      color(x, y, z, sl) {
+        if (roadDist(x, z) < 0.9) return C.frost;
+        if (sl > 0.38) return Dither.fbm2(x * 0.4, z * 0.4, 2, 8) > 0.5 ? C.bark : C.umber;
+        if (sl > 0.24) return C.ice;
+        return Dither.fbm2(x * 0.3, z * 0.3, 2, 6) > 0.6 ? C.ice : C.snow;
+      },
+    }));
+    still.add(skirt());
+
+    // Curtain wall, corner towers, gatehouse, keep, great hall.
+    const wall = (x, z, w, d) => {
+      still.add(K.box(w, 5.2, d, C.stone, { x, y: Y0 - 2, z }));
+      still.add(K.box(w + 0.05, 0.14, d + 0.05, C.snow, { x, y: Y0 + 3.2, z, cast: false }));
+      const long = w > d, n = Math.floor((long ? w : d) / 0.9);
+      for (let i = 0; i < n; i++) {
+        const o = -(long ? w : d) / 2 + (i + 0.5) * (long ? w : d) / n;
+        still.add(K.box(long ? 0.45 : 0.3, 0.5, long ? 0.3 : 0.45, C.stone, { x: x + (long ? o : (x > 0 ? 0.25 : -0.25)), y: Y0 + 3.2, z: z + (long ? (z > CZ ? 0.25 : -0.25) : o) }));
+      }
+    };
+    wall(-3.9, 1.5, 4.2, 0.8); wall(3.9, 1.5, 4.2, 0.8); wall(0, -9.5, 12, 0.8); wall(-6, -4, 0.8, 11); wall(6, -4, 0.8, 11);
+    const roofs = [];
+    for (const [x, z] of [[-6, 1.5], [6, 1.5], [-6, -9.5], [6, -9.5]]) {
+      still.add(K.cyl(1.45, 1.6, 7.3, C.stone, { seg: 10, x, y: Y0 - 2, z }));
+      still.add(K.cone(1.9, 3.3, C.navy, { seg: 10, x, y: Y0 + 5.3, z }));
+      still.add(K.cone(1.1, 1.9, C.white, { seg: 10, x, y: Y0 + 6.72, z }));
+      still.add(K.sphere(0.18, C.gold, { x, y: Y0 + 8.6, z }));
+      win(still, x + 0.8, Y0 + 3.6, z + 1.25, 0.57); win(still, x + 1.48, Y0 + 3.6, z, Math.PI / 2);
+      roofs.push([x, Y0 + 8.7, z]);
+    }
+    still.add(K.box(4.4, 7.6, 3.2, C.stone, { y: Y0 - 2, z: 1.7 }));
+    for (let i = 0; i < 5; i++) still.add(K.box(0.45, 0.5, 0.3, C.stone, { x: -1.8 + i * 0.9, y: Y0 + 5.6, z: 3.15 }));
+    still.add(K.box(1.9, 2.5, 0.1, C.night, { y: Y0, z: 3.33, cast: false }));
+    win(still, -1.1, Y0 + 3.4, 3.33, 0); win(still, 1.1, Y0 + 3.4, 3.33, 0);
+    still.add(K.box(2.6, 1.2, 2.6, C.night, { y: Y0 - 1.1, z: 4.75, cast: false }));
+    still.add(K.box(4.6, 10.5, 4.6, C.stone, { x: 1.6, y: Y0 - 2, z: -6.6 }));
+    still.add(K.cone(3.7, 3.8, C.navy, { seg: 4, ry: Math.PI / 4, x: 1.6, y: Y0 + 8.5, z: -6.6 }));
+    still.add(K.cone(1.9, 2.0, C.white, { seg: 4, ry: Math.PI / 4, x: 1.6, y: Y0 + 10.36, z: -6.6 }));
+    for (const y of [3, 5.2, 7.2]) { win(still, 0.9, Y0 + y, -4.27, 0); win(still, 2.3, Y0 + y, -4.27, 0); win(still, 3.93, Y0 + y, -6.6, Math.PI / 2); }
+    still.add(K.box(6.2, 4, 3, C.stone, { x: -2.6, y: Y0, z: -7.4 }));
+    still.add(K.prism(3.6, 2.3, 6.6, C.white, { x: -2.6, y: Y0 + 4, z: -7.4, ry: Math.PI / 2 }));
+    for (const x of [-4.6, -3.2, -1.8, -0.4]) win(still, x, Y0 + 2.2, -5.88, 0);
+    const smokes = [];
+    for (const x of [-4.4, -1.2]) {
+      still.add(K.box(0.5, 1.8, 0.5, C.umber, { x, y: Y0 + 4.6, z: -7.9 }));
+      smokes.push(K.smoke({ x, y: Y0 + 6.5, z: -7.9, period: P, cycles: 2, count: 7, rise: 4.5, drift: [1.4, 0.8], size: 0.32, color: C.ice, opacity: 0.55 }));
+    }
+
+    // Hamlet at the foot of the rock, lanterns, snowy fir trees.
+    for (const [x, z, ry] of [[14.3, -11.2, 0.3], [12.5, -5.6, -0.4], [14.6, 5.6, 0.2]]) {
+      const h = K.house({ x, y: H(x, z) - 0.2, z, ry, w: 3, d: 2.6, h: 1.9, wall: C.bark, roofColor: C.white, lit: C.gold, litK: 1.5, chimney: true, chimneyColor: C.umber, doorColor: C.umber, sideWindows: true });
+      still.add(h);
+      h.updateMatrixWorld(true);
+      const ct = h.localToWorld(h.userData.chimneyTop.clone());
+      smokes.push(K.smoke({ x: ct.x, y: ct.y, z: ct.z, period: P, cycles: 3, count: 6, rise: 3.5, drift: [1.2, 0.6], size: 0.26, color: C.ice, opacity: 0.5 }));
+    }
+    for (const u of [0.12, 0.38, 0.62, 0.86]) {
+      const a = road.at(u), x = a.p.x - a.tangent.z * 1.3, z = a.p.z + a.tangent.x * 1.3;
+      still.add(K.lantern({ x, y: H(x, z), z, h: 1.4, light: C.gold, k: 1.7, pole: C.umber, cap: C.umber }));
+    }
+    let n = 0;
+    for (let tries = 0; n < 34 && tries < 900; tries++) {
+      const x = (R() - 0.5) * 32, z = (R() - 0.5) * 32;
+      if (crag(x, z) > 0.8 || roadDist(x, z) < 2.2 || Math.hypot(x - 14, z + 3.5) < 7.5 || Math.hypot(x + 11, z - 10.6) < 4) continue;
+      still.add(K.tree.pine({ x, y: H(x, z) - 0.1, z, h: 2.6 + R() * 1.8, r: 1.05, tiers: 3, colors: [C.pine, C.fir], trunk: C.umber, snow: C.white }));
+      n++;
+    }
+    k.add(K.bake(still));
+    smokes.forEach((s) => k.add(s.group));
+
+    // Banners, gatehouse torches, drawbridge and chains.
+    const banners = [[1.6, Y0 + 12.3, -6.6], roofs[0], roofs[1]].map(([x, y, z]) => { const b = banner(x, y, z); k.add(b.pole); return b; });
+    const fires = [-1.7, 1.7].map((x) => { const f = K.fire({ x, y: Y0 + 2.7, z: 3.45, size: 0.5, intensity: 5, distance: 9, seed: x > 0 ? 3 : 7 }); k.add(f.group); return f; });
+    const deck = new THREE.Group();
+    deck.position.set(0, Y0 + 0.05, 3.35);
+    deck.add(K.box(2, 0.2, 3, C.bark, { z: 1.5 }));
+    k.add(deck);
+    const chains = [-0.85, 0.85].map((x) => k.add(K.box(0.06, 1, 0.06, C.night, { center: true, x })));
+
+    // Sleigh and its horse, stag, guards.
+    const horse = K.quadruped({ size: 1.45, color: C.bark, color2: C.bark, legs: C.umber, tail: C.umber, ears: C.bark, long: 1.25, legH: 0.72 });
+    const sleigh = new THREE.Group();
+    for (const z of [-0.45, 0.45]) { sleigh.add(K.box(2.3, 0.08, 0.08, C.gold, { z })); sleigh.add(K.box(0.08, 1.1, 0.08, C.umber, { x: 0.85, y: 0.35, z, rz: -1.4 })); }
+    sleigh.add(K.box(1.8, 0.6, 1.05, C.red, { y: 0.12 }));
+    sleigh.add(K.box(0.4, 0.55, 1.05, C.red, { x: -0.72, y: 0.7 }));
+    sleigh.add(K.box(0.55, 0.45, 0.6, C.bark, { x: 0.45, y: 0.72 }));
+    sleigh.add(K.box(0.14, 0.2, 0.14, null, { material: K.glow(C.gold, 1.9), x: 0.85, y: 1.05, z: 0.45 }));
+    const driver = K.figure({ h: 1.1, body: C.navy, hat: C.red, arms: C.navy });
+    driver.group.position.set(-0.25, 0.25, 0);
+    sleigh.add(driver.group);
+    for (const o of [horse.group, sleigh]) { o.rotation.order = 'YXZ'; k.add(o); }
+    const deer = K.quadruped({ size: 1.3, color: C.bark, color2: C.stone, legs: C.umber, tail: C.white, ears: C.bark, long: 1.15, legH: 0.8 });
+    for (const s of [-1, 1]) {
+      const b = K.box(0.06, 0.62, 0.06, C.stone, { x: 0.12, y: 0.25, z: s * 0.1, rx: s * 0.45 });
+      deer.parts.neck.add(b, K.box(0.05, 0.3, 0.05, C.stone, { x: 0.26, y: 0.5, z: s * 0.2, rz: -0.6 }));
+    }
+    deer.group.rotation.order = 'YXZ';
+    k.add(deer.group);
+    const meadow = K.path([[-14, 10], [-10.5, 8], [-8, 11], [-11, 13.5]], true);
+    const guards = [[-5.2, -2.6], [2.6, 5.2]].map(([a, b], i) => {
+      const f = K.figure({ h: 1.3, body: C.red, legs: C.navy, arms: C.red, hat: C.steel });
+      f.group.add(K.box(0.05, 2.1, 0.05, C.umber, { x: 0.12, z: 0.22 }), K.box(0.1, 0.22, 0.1, C.frost, { x: 0.12, y: 2.1, z: 0.22 }));
+      k.add(f.group);
+      return { f, a, b, off: 0.3 + i * 0.37 };
+    });
+    const snow = K.particles({ kind: 'snow', count: 520, period: P, area: [34, 22, 34], y0: 0, colors: [C.white, C.snow, C.ice], size: 0.13, cycles: 2, wind: [0.35, 0.12], seed: 4 });
+    k.add(snow.object);
+
+    k.state = { road, banners, fires, deck, chains, horse, sleigh, deer, meadow, guards, snow, smokes,
+      c0: 1.3 / road.length, c1: 1 - 1.3 / road.length, deerSteps: Math.round(meadow.length / 0.8) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P;
+    s.snow.update(t);
+    s.smokes.forEach((m) => m.update(t));
+    s.fires.forEach((f) => f.update(t, L));
+    s.banners.forEach((b, j) => b.segs.forEach((g, i) => { g.rotation.y = (i ? 0.35 : 0.2) * L.sin(t, 4 + j, -i * 0.12 + j * 0.3); }));
+
+    // Sleigh: climbs, stops at the drawbridge and turns, comes down, stops at the hamlet.
+    let q, th, mv = 0;
+    if (ph < 0.42) { q = E(ph / 0.42); th = 0; mv = ph / 0.42; }
+    else if (ph < 0.58) { q = 1; th = Math.PI * E(S(0.47, 0.55, ph)); }
+    else if (ph < 0.92) { q = 1 - E((ph - 0.58) / 0.34); th = Math.PI; mv = (ph - 0.58) / 0.34; }
+    else { q = 0; th = Math.PI * (1 + E(S(0.94, 0.99, ph))); }
+    const c = s.c0 + (s.c1 - s.c0) * q, a = s.road.at(c), yaw = a.yaw + th, fx = Math.cos(yaw), fz = -Math.sin(yaw);
+    const place = (o, d) => {
+      const x = a.p.x + fx * d, z = a.p.z + fz * d;
+      o.position.set(x, H(x, z), z);
+      o.rotation.set(0, yaw, Math.atan2(H(x + fx * 0.6, z + fz * 0.6) - H(x - fx * 0.6, z - fz * 0.6), 1.2));
+    };
+    place(s.horse.group, 1.25); place(s.sleigh, -1.15);
+    const amt = mv ? S(0, 0.08, mv) * S(1, 0.9, mv) : 0;
+    s.horse.pose(c * s.road.length / 1.3, amt);
+
+    // Drawbridge: lowers when the sleigh arrives, rises again when it leaves.
+    const lift = 1.45 * (1 - S(0.7, 0.93, q));
+    s.deck.rotation.x = -lift;
+    const ey = Y0 + 0.05 + 3 * Math.sin(lift), ez = 3.35 + 3 * Math.cos(lift), ty = Y0 + 3.3, tz = 3.36, dy = ey - ty, dz = ez - tz;
+    s.chains.forEach((ch) => { ch.position.set(ch.position.x, (ey + ty) / 2, (ez + tz) / 2); ch.scale.y = Math.hypot(dy, dz); ch.rotation.x = Math.atan2(dz, dy); });
+
+    // Stag: two stops to paw at the snow and graze.
+    const u = ph + Math.sin(TAU * 2 * ph + 1) * 0.8 / (TAU * 2) - Math.sin(1) * 0.8 / (TAU * 2), sp = 1 + 0.8 * Math.cos(TAU * 2 * ph + 1);
+    K.follow(s.deer.group, s.meadow, u, H);
+    s.deer.pose(u * s.deerSteps, k.clamp(sp / 1.1));
+    s.deer.graze(S(0.7, 0.2, sp));
+
+    // Guards: back and forth along the wall walk, turning at the battlements.
+    s.guards.forEach((g, i) => {
+      const f = k.fract(ph * (2 + i) + g.off), go = f < 0.5 ? f * 2 : 2 - f * 2, w = S(0.02, 0.1, f) * S(0.48, 0.4, f) + S(0.52, 0.6, f) * S(0.98, 0.9, f);
+      g.f.group.position.set(g.a + (g.b - g.a) * E(go), Y0 + 3.2, 1.38);
+      g.f.group.rotation.y = Math.PI * S(0.44, 0.56, f) + Math.PI * S(0.94, 1, f);
+      g.f.pose(go * 7, w);
+    });
+  },
+});
+</script>
+</body>
+</html>

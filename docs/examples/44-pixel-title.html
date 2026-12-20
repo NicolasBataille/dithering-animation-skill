@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel title — 2D scene, four CGA colours</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// A CGA 320×200 title screen: large embossed letters built on the engine's font, rippling,
+// a glint passing through them, sparkles, and a perspective checkerboard scrolling under the title's reflection. 8 s.
+const W = 320, H = 200, P = 8, B = 6, HZ = 118, TOP = 30, WORD = 'PIXEL';
+const X0 = Math.round((W - (WORD.length * 6 - 1) * B) / 2);
+const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+
+Dither.pixels({
+  title: 'Pixel title',
+  palette: 'cga',
+  period: P,
+  still: 3.2,
+  size: [W, H],
+  setup(g, k) {
+    const C = { k: k.pal(0), c: k.pal(1), m: k.pal(2), w: k.pal(3) }, R = k.rng;
+    const blocks = [];
+    [...WORD].forEach((ch, i) => Dither.font.glyphs[ch].forEach((bits, gy) => {
+      for (let gx = 0; gx < 5; gx++) if (bits & (16 >> gx)) blocks.push({ i, x: i * 6 * B + gx * B, y: gy * B });
+    }));
+    const sky = new Dither.Raster(W, H);
+    sky.vgrad([[0, C.k], [0.6, C.k], [1, k.mix(C.k, C.m, 0.72)]], 0, HZ);
+    sky.rect(0, HZ, W, 1, C.c);
+    k.state = {
+      C, blocks, sky: sky.buf,
+      stars: Array.from({ length: 46 }, () => ({ x: (R() * W) | 0, y: (R() * 84) | 0, p: R(), n: 1 + ((R() * 3) | 0) })),
+      sparks: Array.from({ length: 9 }, (_, j) => {
+        const b = blocks[(R() * blocks.length) | 0];
+        return { b, dx: R() < 0.5 ? 0 : B, dy: R() < 0.5 ? 0 : B, p: j / 9, n: 1 + (j % 2) };
+      }),
+    };
+  },
+  draw(g, t, k) {
+    const s = k.state, C = s.C, TAU = k.TAU, ph = t / P;
+    const lift = (i) => Math.round(5 * Math.sin(TAU * (ph * 2 - i * 0.13)));
+    g.buf.set(s.sky);
+    for (const st of s.stars) {
+      const tw = Math.sin(TAU * (ph * st.n + st.p));
+      if (tw > -0.2) g.px(st.x, st.y, tw > 0.75 ? C.w : C.c);
+    }
+
+    // Perspective checkerboard: one square per second towards the viewer, fading to black at the horizon.
+    const Bf = g.buf, M = Dither.parseColor(C.m), scroll = ph * 8;
+    for (let y = HZ + 1; y < H; y++) {
+      const dy = y - HZ, z = 479.3 / dy + scroll + 0.37, fade = k.clamp((dy - 3) / 34), zr = Math.floor(z) & 1;
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 3, on = ((Math.floor(((x - 160) * 2) / dy + 64) & 1) ^ zr) === 1;
+        const v = on ? fade : 0;
+        Bf[i] = M[0] * v; Bf[i + 1] = M[1] * v; Bf[i + 2] = M[2] * v;
+      }
+    }
+    // Reflection: the title flipped, squashed and rippled, in dotted cyan (transparency on the grid).
+    for (const b of s.blocks) {
+      const bx = X0 + b.x, by = b.y + lift(b.i);
+      for (let dy = 0; dy < B; dy++) {
+        const y = HZ + 3 + Math.round((7 * B - (by + dy)) * 0.45);
+        const rip = Math.round(1.5 * Math.sin(TAU * (y / 7 - ph * 4)));
+        for (let dx = 0; dx < B; dx++) if (((bx + dx + rip + y) & 1) === 0) g.px(bx + dx + rip, y, C.c);
+      }
+    }
+
+    // Title: black outline, magenta relief, cyan face lit from above, a passing white glint.
+    for (const b of s.blocks) g.rect(X0 + b.x - 1, TOP + b.y + lift(b.i) - 1, B + 5, B + 5, C.k);
+    for (const b of s.blocks) for (let d = 1; d <= 3; d++) g.rect(X0 + b.x + d, TOP + b.y + lift(b.i) + d, B, B, C.m);
+    const gp = k.fract(ph * 2 + 0.6) * 300 - 60;
+    for (const b of s.blocks) {
+      const bx = X0 + b.x, by = TOP + b.y + lift(b.i);
+      for (let dy = 0; dy < B; dy++) for (let dx = 0; dx < B; dx++) {
+        const x = bx + dx, y = by + dy, ry = b.y + dy, th = B4[(y & 3) * 4 + (x & 3)];
+        const d = x - X0 + (y - TOP) * 0.6 - gp;
+        let col = ry < 10 && th < 1 - ry / 10 ? C.w : C.c;
+        if (d >= 0 && d < 7) col = C.w;
+        else if (((d >= -3 && d < 0) || (d >= 7 && d < 11)) && th < 0.5) col = C.w;
+        g.px(x, y, col);
+      }
+    }
+    // Four-pointed sparkles on the corners of the letters.
+    for (const sp of s.sparks) {
+      const u = k.fract(ph * sp.n + sp.p);
+      if (u > 0.3) continue;
+      const r = Math.round(1 + 3 * Math.sin((Math.PI * u) / 0.3));
+      const x = X0 + sp.b.x + sp.dx, y = TOP + sp.b.y + lift(sp.b.i) + sp.dy;
+      for (let j = 1; j <= r; j++) {
+        const col = j < r ? C.w : C.c;
+        g.px(x + j, y, col).px(x - j, y, col).px(x, y + j, col).px(x, y - j, col);
+      }
+      g.px(x, y, C.w);
+    }
+    if (k.fract(ph * 8 + 0.3) < 0.62) g.text('PRESS ENTER', 160, 94, C.w, { align: 'center', outline: C.k });
+  },
+});
+</script>
+</body>
+</html>

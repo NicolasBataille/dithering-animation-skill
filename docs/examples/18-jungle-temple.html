@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jungle temple — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A Maya pyramid of the Classic period, a misty morning in the rainy season, seen from below:
+// tiers overgrown by jungle, a red roof comb, waterfall, priest, monkeys, macaws, vines.
+const K = Dither.kit, P = 24, S = Dither.smoothstep, E = Dither.ease.inOutSine, TAU = Math.PI * 2;
+const C = { black: '#030a05', ink: '#0a1a0c', deep: '#142e14', moss: '#1f451c', green: '#2c5e25', leaf: '#3f7a2e', fern: '#5b9937', lime: '#86b842', pale: '#bad35e', cream: '#eef0a0',
+  mud: '#6b5a3a', stone: '#968058', sand: '#c2b08a', blue: '#2b6f8c', red: '#e24a3b', gold: '#f2c037' };
+const TIERS = 6, TH = 1.9, TOP = TIERS * TH, FALL = [-25.6, -9];
+const riverX = (z) => -21 + 2.6 * Math.sin(z * 0.11);
+
+function H(x, z) {
+  const w = 1.5 * Math.sin(z * 0.2) + Dither.noise2(x * 0.1, z * 0.1, 4) * 2;
+  let h = (Dither.fbm2(x * 0.08, z * 0.08, 3, 7) - 0.5) * 2.4 + 14 * S(-24.5, -28, x + w) * S(6, -4, z);
+  h += 6 * K.bump(x, z, 30, -40, 26, 1.2);
+  const r = Math.min(Math.hypot(x - FALL[0] - 2.8, z - FALL[1]) - 3.4, z > FALL[1] ? Math.abs(x - riverX(z)) - 1.5 : 9);
+  return r < 0 ? Math.min(h, -0.9) : h - 0.9 * S(1.6, 0, r);
+}
+
+function liana(len, seed) {
+  const root = new THREE.Group(), segs = [];
+  let parent = root;
+  for (let i = 0; i < len; i++) {
+    const s = new THREE.Group();
+    s.position.y = i ? -0.8 : 0;
+    s.add(K.box(0.08, 0.84, 0.08, C.leaf, { y: -0.82, cast: false }));
+    if ((i + seed) % 2) s.add(K.box(0.26, 0.12, 0.2, C.fern, { y: -0.5, x: 0.1, cast: false }));
+    parent.add(s); segs.push(s); parent = s;
+  }
+  return { root, segs, seed };
+}
+function macaw() {
+  const b = K.bird({ size: 1.6, color: C.red, wing: C.gold });
+  b.group.add(K.box(1, 0.08, 0.16, C.blue, { x: -0.8, center: true }));
+  b.group.rotation.order = 'YXZ';
+  return b;
+}
+function monkey() {
+  const q = K.quadruped({ size: 0.8, color: C.mud, color2: C.sand, legs: C.mud, tail: C.mud, long: 0.85, legH: 0.6, ears: C.mud });
+  q.group.add(K.box(0.06, 0.06, 0.8, C.mud, { x: -0.3, y: 0.7, z: -0.3, ry: 0.6, center: true }));
+  q.group.rotation.order = 'YXZ';
+  return q;
+}
+
+Dither.diorama({
+  title: 'Jungle temple',
+  palette: 'jungle',
+  period: P,
+  still: 10.6,
+  sky: { top: C.pale, horizon: C.cream, bottom: C.cream, curve: 0.7 },
+  fog: { color: C.cream, near: 74, far: 175 },
+  camera: { fov: 30, distance: 64, pitch: -5, yaw: 15, sweep: 6, target: [-1, 9, 2] },
+  light: { sun: { color: '#fff4cc', intensity: 2.5, dir: [0.8, 0.6, 0.25], area: 44 }, hemi: { sky: '#e8ecd6', ground: '#4a3d28', intensity: 1.3 } },
+  tilt: { focus: 0.42, band: 0.2, falloff: 0.26, blur: 8 },
+
+  build(k) {
+    const R = k.rng, still = new THREE.Group();
+    k.add(K.terrain({ size: [150, 150], seg: [110, 110], height: H,
+      color(x, y, z, sl) {
+        if (Math.abs(x) < 7 && z > 9 && z < 20) return Dither.fbm2(x * 0.5, z * 0.5, 2, 3) > 0.5 ? C.stone : C.sand;
+        if (sl > 0.45) return Dither.fbm2(x * 0.3, y * 0.3, 2, 2) > 0.55 ? C.mud : C.moss;
+        const n = Dither.fbm2(x * 0.2, z * 0.2, 2, 5);
+        return n > 0.62 ? C.fern : n > 0.42 ? C.leaf : C.green;
+      } }));
+    const pool = K.water({ size: [24, 64], seg: [40, 100], x: -21, z: 20, level: 0, depthAt: (x, z) => -H(x, z) * 2.5, period: P,
+      deep: C.blue, mid: C.blue, shallow: C.fern, spray: C.pale, foam: C.cream, foamDepth: 0.8, swashCycles: 4,
+      waves: [{ dir: [0.2, 1], amp: 0.06, len: 3, cycles: 8 }, { dir: [-0.6, 0.8], amp: 0.04, len: 2, cycles: 11 }] });
+    k.add(pool.mesh);
+
+    // Stepped pyramid, stair, temple and red roof comb.
+    for (let i = 0; i < TIERS; i++) {
+      const w = 20 - i * 2.9;
+      still.add(K.cyl((w - 0.9) / Math.SQRT2, w / Math.SQRT2, TH, i % 2 ? C.stone : C.sand, { seg: 4, ry: Math.PI / 4, y: i * TH }));
+      for (let j = 0; j < 3; j++) still.add(K.box(1.2 + R() * 2, 0.12, 0.7, j % 2 ? C.green : C.leaf, { x: (R() - 0.5) * (w - 3), y: (i + 1) * TH, z: (j ? -1 : 1) * (w / 2 - 1.1), cast: false }));
+    }
+    for (let i = 0; i < 22; i++) still.add(K.box(4, (i + 1) * 0.52, 0.46, i % 2 ? C.sand : C.stone, { z: 12.6 - i * 0.44 }));
+    for (const s of [-1, 1]) { const b = K.box(0.7, 0.6, 15, C.stone, { center: true, x: s * 2.3, y: 5.9, z: 7.7 }); b.rotation.x = 0.86; still.add(b); }
+    still.add(K.box(6, 3.6, 4.6, C.stone, { y: TOP, z: -0.6 }));
+    still.add(K.box(6.4, 0.7, 5, C.red, { y: TOP + 3.6, z: -0.6 }));
+    still.add(K.box(6.6, 0.3, 5.2, C.sand, { y: TOP + 4.3, z: -0.6 }));
+    for (const x of [-1.8, 0, 1.8]) still.add(K.box(1, 2, 0.1, C.black, { x, y: TOP, z: 1.72, cast: false }));
+    still.add(K.box(4.4, 3, 0.6, C.red, { y: TOP + 4.6, z: -1.2 }));
+    for (let i = 0; i < 6; i++) still.add(K.box(0.4, 0.55, 0.64, C.ink, { x: -1.5 + (i % 3) * 1.5, y: TOP + 5.1 + Math.floor(i / 3) * 1.2, z: -1.2, cast: false }));
+    for (const [x, z, h] of [[-7.6, 7.4, 2.6], [8, -6.5, 3], [5.6, 6.2, 2.2], [-5.4, -4.6, 2.4], [-3.6, 4, 1.8]]) {
+      const y = h > 2.5 ? TH : h > 2 ? 2 * TH : 3 * TH;
+      still.add(K.tree.round({ x, y, z, h, r: 0.9, seed: x * 7, colors: [C.leaf, C.fern], trunk: C.mud }));
+    }
+    still.add(K.box(1.2, 0.8, 1, C.stone, { x: 1.9, y: TOP, z: 2.2 }));
+    still.add(K.tree.round({ x: 13.5, y: H(13.5, 8.5), z: 8.5, h: 10, r: 1.7, blobs: 4, seed: 41, colors: [C.green, C.leaf], trunk: C.mud }));
+    for (const [x, z, r] of [[-1.5, 42, 2.6], [-4, 47, 2.2], [21, 37, 2.6], [24.5, 42, 2.2]]) still.add(K.blob(r, x > 0 ? C.moss : C.deep, { jitter: 0.4, squash: 0.6, seed: r * 9, x, y: H(x, z) + r * 0.3, z }));
+
+    // Jungle: giant trees, palms, ferns, the waterfall cliff, distant silhouettes in the mist.
+    const trees = [];
+    for (let n = 0, tries = 0; n < 64 && tries < 1200; tries++) {
+      const x = (R() - 0.5) * 120, z = -60 + R() * 82;
+      if (Math.max(Math.abs(x), Math.abs(z - 2)) < 13 || (Math.abs(x) < 7 && z < 26) || H(x, z) < 0.2 || Math.abs(x - riverX(z)) < 3) continue;
+      const big = R() < 0.6, y = H(x, z) - 0.2;
+      const tr = big ? K.tree.round({ x, y, z, h: 7 + R() * 5, r: 2.4 + R(), blobs: 5, seed: n, colors: [C.green, C.leaf, C.moss], trunk: C.mud })
+        : K.tree.palm({ x, y, z, h: 6 + R() * 3, seed: n, colors: [C.leaf, C.fern], trunk: C.mud });
+      if (Math.hypot(x, z) < 34 && big) trees.push(tr); else still.add(tr);
+      n++;
+    }
+    trees.forEach((t) => k.add(t));
+    k.add(K.tufts({ count: 1100, area: [90, 80], z: 8, where: (x, z) => H(x, z) > 0.1 && !(Math.abs(x) < 11 && z < 13 && z > -12) && !(Math.abs(x) < 6 && z < 21), heightAt: H, colors: [C.leaf, C.fern, C.lime], r: 0.35, h: 0.9, seed: 5 }));
+    for (let i = 0; i < 16; i++) { const x = -21 - R() * 3, z = -22 + R() * 24; still.add(K.blob(0.8 + R(), R() > 0.5 ? C.stone : C.mud, { jitter: 0.5, seed: i, x, y: H(x, z) - 0.5, z })); }
+    still.add(K.box(3, 13.6, 0.5, C.blue, { x: FALL[0] + 0.4, y: -0.4, z: FALL[1], ry: 0.15, cast: false }));
+    k.add(K.bake(still));
+
+    // Waterfall: instanced streaks of water falling faster and faster, churning at the foot.
+    const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 1.1, 0.2), K.mat('#ffffff', { flat: true }), 90);
+    drops.castShadow = false;
+    const seeds = [];
+    for (let i = 0; i < 90; i++) { seeds.push([R(), R(), R()]); drops.setColorAt(i, new THREE.Color(i % 3 ? C.cream : C.pale)); }
+    k.add(drops);
+    const boil = [0, 1, 2, 3, 4].map((i) => k.add(K.blob(0.7, C.cream, { detail: 1, seed: i, x: FALL[0] + 1.6 + (i % 3) * 0.7, y: -0.2, z: FALL[1] + (i - 2) * 0.8, cast: false })));
+
+    // Small lives: macaws, monkeys, priest, vines, mist, incense.
+    const birds = [macaw(), macaw(), macaw()];
+    birds.forEach((b) => k.add(b.group));
+    const walker = monkey(), swinger = monkey(), swing = new THREE.Group(), rope = new THREE.Group();
+    swing.position.set(12.2, 9.4, 8.5); swing.add(rope);
+    rope.add(K.box(0.08, 5, 0.08, C.leaf, { y: -5, cast: false }));
+    swinger.group.position.set(-0.25, -5.6, 0); swinger.group.rotation.z = 1.3; rope.add(swinger.group);
+    k.add(walker.group, swing);
+    const priest = K.figure({ h: 1.55, body: C.red, robe: true, arms: C.red, skin: C.mud, hat: C.gold });
+    priest.group.add(K.box(0.1, 0.55, 0.5, C.leaf, { x: -0.05, y: 1.45 }), K.box(0.4, 0.3, 0.06, C.blue, { x: 0.05, y: 0.95, z: 0.0 }));
+    priest.group.rotation.order = 'YXZ';
+    k.add(priest.group);
+    const stair = K.path([[0, 0, 15.5], [0, 0.1, 13.6], [0, 0.6, 12.6], [0, TOP + 0.05, 3.2], [0, TOP, 2.3]], false);
+    const lianas = [[-2.9, TOP + 3.6, 1.7, 5], [2.9, TOP + 3.6, 1.7, 4], [-8.5, 3 * TH, 8.6, 4], [8.7, 2 * TH, 9.8, 5], [-6.5, 12, 14, 6], [12, 11, 4, 6]].map(([x, y, z, n], i) => {
+      const l = liana(n, i); l.root.position.set(x, y, z); k.add(l.root); return l;
+    });
+    const fire = K.fire({ x: 1.9, y: TOP + 0.8, z: 2.2, size: 0.6, seed: 3, intensity: 5, distance: 10 });
+    const incense = K.smoke({ x: 1.9, y: TOP + 1.6, z: 2.2, period: P, cycles: 3, count: 8, rise: 6, drift: [1.2, -0.8], size: 0.35, color: C.cream, opacity: 0.55 });
+    const mist = [[-4, 2.2, 15], [10, 3.2, -14], [-24, 3.8, 4], [26, 2.6, 10]].map(([x, y, z], i) => {
+      const m = K.blob(1, C.cream, { detail: 1, jitter: 0.3, seed: i, material: K.mat(C.cream, { opacity: 0.4, unique: true }), cast: false, receive: false });
+      m.scale.set(13, 1.6, 4.5); m.userData = { x, y, z };
+      k.add(m);
+      return m;
+    });
+    k.add(fire.group, incense.group);
+
+    k.state = { pool, drops, seeds, boil, birds, walker, swing, priest, stair, lianas, fire, incense, mist, trees };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P;
+    s.pool.update(t); s.incense.update(t); s.fire.update(t, L);
+    s.trees.forEach((tr, i) => K.sway(tr, t, L, 0.012, 2, i));
+
+    // Waterfall.
+    const m4 = new THREE.Matrix4();
+    s.seeds.forEach(([a, b, c], i) => {
+      const u = k.fract(8 * ph + a), x = FALL[0] + 0.3 + (b - 0.5) * 2.4 + u * u * 1.4, y = 13 - 13.4 * u * u, z = FALL[1] + (c - 0.5) * 1.4;
+      s.drops.setMatrixAt(i, m4.makeTranslation(x, y, z));
+    });
+    s.drops.instanceMatrix.needsUpdate = true;
+    s.boil.forEach((b, i) => b.scale.set(1 + 0.35 * L.sin(t, 9 + i, i * 0.2), 0.5 + 0.3 * L.wave(t, 7 + i, i * 0.3), 1 + 0.3 * L.sin(t, 8 + i, i * 0.4)));
+
+    // Macaws: laps round the temple, wingbeats then gliding.
+    s.birds.forEach((b, i) => {
+      const an = TAU * ((i === 2 ? 2 : 1) * ph + i / 3) * (i === 1 ? -1 : 1), r = 9 + i * 3;
+      b.group.position.set(Math.cos(an) * r, TOP + 6 + i * 2 + L.sin(t, 3, i * 0.3), -1 + Math.sin(an) * r * 0.8);
+      b.group.rotation.set(-0.25, Math.atan2(-0.8 * Math.cos(an), -Math.sin(an)) + (i === 1 ? Math.PI : 0), 0.3 * (i === 1 ? -1 : 1));
+      b.flap(L.wave(t, 3, i * 0.21) > 0.4 ? L.saw(t, 28, i * 0.1) : 0.25);
+    });
+
+    // Monkeys: one paces a tier and stops, the other swings on its vine.
+    const f = k.fract(ph + 0.15), go = f < 0.5 ? E(S(0.05, 0.45, f)) : 1 - E(S(0.55, 0.95, f)), h = f % 0.5;
+    s.walker.group.position.set(7.65, 2 * TH, -6 + 12 * go);
+    s.walker.group.rotation.y = -Math.PI / 2 + Math.PI * S(0.44, 0.56, f) + Math.PI * S(0.94, 1, f);
+    s.walker.pose(go * 9, S(0.05, 0.1, h) * S(0.45, 0.4, h));
+    s.swing.rotation.z = 0.55 * L.sin(t, 3);
+    s.swing.rotation.x = 0.15 * L.sin(t, 3, 0.25);
+
+    // Priest: climbs the steps (0-40 %), prays with raised arms before the altar, comes back down.
+    const p = s.priest;
+    let u, turn = 0, walk = 0, pray = 0, q;
+    if (ph < 0.4) { q = ph / 0.4; u = E(q); walk = q; }
+    else if (ph < 0.5) { q = (ph - 0.4) / 0.1; u = 1; pray = S(0, 0.3, q) * S(1, 0.7, q); turn = Math.PI * S(0.7, 1, q); }
+    else if (ph < 0.9) { q = (ph - 0.5) / 0.4; u = 1 - E(q); walk = q; turn = Math.PI; }
+    else { q = (ph - 0.9) / 0.1; u = 0; turn = Math.PI + Math.PI * E(q); }
+    K.follow(p.group, s.stair, u);
+    p.group.rotation.y += turn;
+    p.pose(u * 24, walk ? S(0, 0.1, walk) * S(1, 0.9, walk) : 0);
+    if (pray) { p.parts.aL.rotation.z = p.parts.aR.rotation.z = 0; p.parts.aL.rotation.x = 2.6 * pray; p.parts.aR.rotation.x = -2.6 * pray; }
+    else { p.parts.aL.rotation.x = p.parts.aR.rotation.x = 0; }
+
+    // Vines and mist.
+    s.lianas.forEach((l, j) => l.segs.forEach((g, i) => { g.rotation.z = 0.12 * L.sin(t, 2 + (j % 3), -i * 0.09 + l.seed * 0.17); g.rotation.x = 0.06 * L.sin(t, 3, -i * 0.1 + j * 0.3); }));
+    s.mist.forEach((m, i) => {
+      const v = k.fract(ph + i * 0.25), d = (v - 0.5) * 60;
+      m.position.set(m.userData.x + 0.95 * d, m.userData.y, m.userData.z - 0.31 * d);
+      m.material.opacity = 0.42 * Math.sin(Math.PI * v);
+    });
+  },
+});
+</script>
+</body>
+</html>

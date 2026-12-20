@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metaballs — abstract dithered background</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script>
+// Metaball field: seven blobs on Lissajous curves (whole frequencies) merge
+// and split like a lava lamp. Inside, lit shading taken from the gradient of the field;
+// outside, thin contour lines like a topographic map. The pointer adds an
+// eighth blob. 24 s.
+const P = 24;
+// [cx, cy, ax, ay, fx, fy, phase, radius] in units of screen height
+const BLOBS = [
+  [0.95, 0.5, 0.42, 0.22, 1, 2, 0.0, 0.16], [0.8, 0.45, 0.3, 0.3, 2, 1, 0.3, 0.12], [1.2, 0.55, 0.35, 0.2, 1, 3, 0.6, 0.1],
+  [0.7, 0.6, 0.25, 0.25, 3, 2, 0.15, 0.09], [1.05, 0.4, 0.4, 0.18, 2, 3, 0.8, 0.11], [0.5, 0.5, 0.2, 0.3, 1, 1, 0.45, 0.08],
+  [1.4, 0.5, 0.22, 0.32, 2, 2, 0.7, 0.085],
+];
+
+Dither.pixels({
+  title: 'Metaballs',
+  palette: 'tropics',
+  period: P,
+  still: 5,
+  pixelSize: 3,
+  fps: 30,
+  setup(g, k) {
+    const c = (i) => Dither.parseColor(k.pal(i));
+    k.state = { body: [3, 4, 5, 6, 7, 8, 9].map(c), sky: [c(0), c(1), c(2)], line: c(11), line2: c(4), b: new Float32Array(8 * 3) };
+  },
+  draw(g, t, k) {
+    const { w: W, h: H, TAU } = k, s = k.state, ph = t / P, B = g.buf, ar = W / H;
+    let nb = 0;
+    for (const [cx, cy, ax, ay, fx, fy, p, r] of BLOBS) {
+      s.b[nb * 3] = (cx * ar / 1.9 + ax * Math.sin(TAU * (fx * ph + p))) * H;
+      s.b[nb * 3 + 1] = (cy + ay * Math.sin(TAU * (fy * ph + p * 1.7) + 0.4)) * H;
+      s.b[nb * 3 + 2] = (r * 0.86 * H) ** 2;
+      nb++;
+    }
+    if (k.pointer.active) { s.b[nb * 3] = k.pointer.x * W; s.b[nb * 3 + 1] = k.pointer.y * H; s.b[nb * 3 + 2] = (0.08 * H) ** 2; nb++; }
+    const body = s.body, nB = body.length - 1, sky = s.sky, Lx = -0.45, Ly = -0.6, Lz = 0.66;
+    for (let y = 0; y < H; y++) {
+      const fy = y / H, skyT = fy * 2 > 1 ? 1 : fy * 2, s0 = skyT < 1 ? sky[0] : sky[1];
+      for (let x = 0; x < W; x++) {
+        let F = 0, gx = 0, gy = 0;
+        for (let i = 0; i < nb; i++) {
+          const dx = x - s.b[i * 3], dy = y - s.b[i * 3 + 1], d2 = dx * dx + dy * dy + 1, q = s.b[i * 3 + 2] / d2;
+          F += q; gx -= 2 * q * dx / d2; gy -= 2 * q * dy / d2;
+        }
+        const o = (y * W + x) * 3;
+        if (F >= 1) {
+          // Shading: normal taken from the gradient, a ramp from the edge (dark pink) to the core (cream).
+          const m = Math.hypot(gx, gy) * H * 0.06, nz = 1 / Math.sqrt(1 + m * m), nx = -gx / (Math.hypot(gx, gy) + 1e-9) * m * nz, ny = -gy / (Math.hypot(gx, gy) + 1e-9) * m * nz;
+          const lam = Math.max(0, nx * Lx + ny * Ly + nz * Lz), v = Math.min(0.999, (1 - 1 / F) * 0.55 + lam * 0.6) * nB, i0 = Math.floor(v), f = v - i0;
+          for (let j = 0; j < 3; j++) B[o + j] = body[i0][j] + (body[i0 + 1][j] - body[i0][j]) * f;
+        } else {
+          const a = skyT < 1 ? skyT : 0, c1 = skyT < 1 ? sky[1] : sky[2], u = skyT < 1 ? a : (fy - 0.5) * 2;
+          for (let j = 0; j < 3; j++) B[o + j] = s0[j] + (c1[j] - s0[j]) * u;
+          // Contour lines: a thin line (width set by the gradient) every 1/7 of the field.
+          const lv = F * 7, gm = Math.hypot(gx, gy) * 7, d = Math.abs(lv - Math.round(lv)) / (gm + 1e-6);
+          if (d < 0.7 && lv > 0.5) {
+            const a2 = (1 - d / 0.7) * (0.25 + 0.6 * F), c = lv > 5.5 ? s.line2 : s.line;
+            for (let j = 0; j < 3; j++) B[o + j] += (c[j] - B[o + j]) * a2;
+          }
+        }
+      }
+    }
+  },
+});
+</script>
+</body>
+</html>

@@ -246,7 +246,7 @@ test('curves: flight under drag and gravity', () => {
 
 // Frame time of the glyph examples (draw + dithering, the CPU work of one frame),
 // at the size of a laptop window. A browser adds the upload, so the budget is half of 16.7 ms.
-const PERF = [['68-feu-artifice-ville', 8.3], ['69-vagues-ascii', 8.3], ['70-tramage-ascii', 8.3]];
+const PERF = [['68-city-fireworks', 8.3], ['69-ascii-swell', 8.3], ['70-dither-to-ascii', 8.3]];
 for (const [id, budget] of PERF) {
   test(`frame time: ${id} draws and dithers a frame within ${budget} ms (60 fps)`, (t) => {
     const ex = prepare(path.join(SKILL_DIR, 'examples', id + '.html'), { view: { w: 1440, h: 810 } });

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep reef — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A tropical ocean reef under a rippling surface: corals, anemones, sea fans, weed,
+// school of fish, jellyfish, manta ray, a diver and his bubbles, light shafts.
+const K = Dither.kit, P = 30, TAU = Math.PI * 2;
+const C = {
+  abyss: '#01040d', ink: '#021025', deep: '#04203f', navy: '#073059', blue: '#0b4878', sea: '#106a96', lagoon: '#1a92b5',
+  aqua: '#3fc0d0', foam: '#8de8e0', pearl: '#e0fff8', coral: '#ff7b5c', rose: '#ff4d6d', gold: '#ffd166', violet: '#7b3fa0',
+  kelp: '#2b8a5e', mint: '#5fd38d',
+};
+const H = (x, z) => 5.2 * K.bump(x, z, 0, -1, 10, 1.2) + 1.4 * K.bump(x, z, -6, 3, 5, 2) + (Dither.fbm2(x * 0.15, z * 0.15, 3, 2) - 0.5) * 1.2 + 0.15 * Math.sin(x * 1.3 + z * 0.4);
+
+function staghorn(g, x, z, c, R) {
+  const y = H(x, z) - 0.1;
+  for (let i = 0; i < 7; i++) {
+    const a = R() * TAU, tilt = 0.25 + R() * 0.6;
+    g.add(K.cyl(0.09, 0.15, 1.1 + R() * 1.1, c, { x, y, z, rx: Math.cos(a) * tilt, rz: Math.sin(a) * tilt, seg: 5 }));
+  }
+}
+function anemone(x, z, c, tip) {
+  const g = new THREE.Group();
+  g.add(K.cyl(0.35, 0.45, 0.4, C.rose, { seg: 8 }));
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU, r = 0.22 + (i % 2) * 0.1;
+    g.add(K.cone(0.07, 0.75, i % 3 ? c : tip, { x: Math.cos(a) * r, y: 0.35, z: Math.sin(a) * r, rx: Math.sin(a) * 0.5, rz: -Math.cos(a) * 0.5, seg: 4 }));
+  }
+  return K.place(g, { x, y: H(x, z) - 0.1, z });
+}
+function seaFan(x, z, c, ry) {
+  const g = new THREE.Group();
+  g.add(K.mesh(new THREE.CircleGeometry(1.7, 9, 0, Math.PI), K.mat(c, { side: THREE.DoubleSide }), { y: 0.1 }));
+  return K.place(g, { x, y: H(x, z) - 0.15, z, ry });
+}
+// Weed: jointed segments that sway, the bend travels towards the tip.
+function kelp(x, z, n, R) {
+  const root = new THREE.Group(), joints = [];
+  root.position.set(x, H(x, z) - 0.1, z);
+  root.rotation.y = R() * Math.PI;
+  let parent = root;
+  for (let i = 0; i < n; i++) {
+    const j = new THREE.Group();
+    j.position.y = i ? 1.05 : 0;
+    j.add(K.box(0.7 - i * 0.03, 1.1, 0.08, i % 2 ? C.kelp : C.mint, { rz: (i % 2 ? 0.25 : -0.25) }));
+    parent.add(j);
+    joints.push(j);
+    parent = j;
+  }
+  return { root, joints, seed: R() };
+}
+function manta() {
+  const g = new THREE.Group(), wings = [];
+  g.add(K.blob(0.9, C.deep, { squash: 0.28, detail: 1 }), K.box(2.6, 0.06, 0.08, C.ink, { center: true, x: -1.9 }));
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group(), sh = new THREE.Shape();
+    sh.moveTo(0.8, 0); sh.lineTo(-0.6, 0); sh.lineTo(-0.2, 2.5 * s); sh.lineTo(0.8, 0);
+    w.add(K.mesh(new THREE.ShapeGeometry(sh).rotateX(Math.PI / 2), K.mat(C.navy, { side: THREE.DoubleSide })));
+    w.add(K.box(0.5, 0.05, 0.5, C.pearl, { center: true, x: 0.1, z: 0.9 * s }));
+    w.position.z = 0.4 * s;
+    g.add(w);
+    wings.push(w);
+  }
+  g.rotation.order = 'YXZ';
+  return { group: g, wings };
+}
+
+Dither.diorama({
+  title: 'Deep reef',
+  palette: 'abyss',
+  period: P,
+  background: C.blue,
+  fog: { color: C.blue, near: 48, far: 135 },
+  camera: { fov: 36, distance: 40, pitch: 11, yaw: 24, sweep: 6, target: [0, 4.5, 0] },
+  light: { sun: { color: C.pearl, intensity: 2.4, dir: [0.3, 1, 0.25], area: 28 }, hemi: { sky: '#dce6ec', ground: C.deep, intensity: 1.3 } },
+  tilt: { focus: 0.53, band: 0.18, falloff: 0.26, blur: 8 },
+
+  build(k) {
+    const { THREE } = k, R = k.rng, still = new THREE.Group();
+    k.add(K.terrain({
+      size: [280, 280], seg: [110, 110], height: H,
+      color(x, y, z) {
+        const n = Dither.fbm2(x * 0.3, z * 0.3, 2, 7);
+        if (y > 1.6) return n > 0.55 ? C.blue : C.navy;
+        return n > 0.7 ? C.foam : n > 0.42 ? C.aqua : C.lagoon;
+      },
+    }));
+    // Surface seen from below: back faces, unlit, sliding highlights.
+    const surf = K.water({
+      size: [220, 220], seg: [100, 100], level: 16.5, period: P, depthAt: (x, z) => 1.4 + Math.hypot(x, z) * 0.09,
+      deep: C.lagoon, mid: C.aqua, shallow: C.foam, spray: C.pearl, foam: C.pearl, foamDepth: 0.01, crest: 0.5, crestGrain: 0.6,
+      waves: [{ dir: [0.8, 0.6], amp: 0.3, len: 9, cycles: 3 }, { dir: [-0.4, 0.9], amp: 0.18, len: 4.5, cycles: 5 }],
+    });
+    surf.mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+    k.add(surf.mesh);
+
+    // Reef: rocks, branching corals, brain corals, table corals, sponges, sea fans.
+    for (let i = 0; i < 36; i++) {
+      const a = R() * TAU, r = R() * 8, x = Math.cos(a) * r, z = Math.sin(a) * r - 1;
+      still.add(K.blob(1 + R() * 1.3, R() > 0.5 ? C.navy : C.blue, { jitter: 0.4, seed: i, squash: 0.7, x, y: H(x, z) - 0.3, z }));
+    }
+    const warm = [C.coral, C.rose, C.violet, C.coral, C.gold];
+    for (let i = 0; i < 30; i++) {
+      const a = R() * TAU, r = 0.5 + R() * 7.5, x = Math.cos(a) * r, z = Math.sin(a) * r - 1, kind = i % 4;
+      if (kind === 0) staghorn(still, x, z, warm[i % warm.length], R);
+      else if (kind === 1) still.add(K.blob(1.05, C.gold, { detail: 1, jitter: 0.18, squash: 0.65, seed: i, x, y: H(x, z), z }));
+      else if (kind === 2) still.add(K.cyl(0.14, 0.18, 1, C.kelp, { x, y: H(x, z), z }), K.cyl(1.6, 1.3, 0.2, C.mint, { x, y: H(x, z) + 1, z, seg: 10 }));
+      else for (let j = 0; j < 3; j++) still.add(K.cyl(0.26, 0.22, 1.2 + j * 0.6, C.violet, { x: x + j * 0.35, y: H(x, z), z: z + (j % 2) * 0.3, seg: 6, open: false }));
+    }
+    for (let i = 0; i < 18; i++) {
+      const x = (R() - 0.5) * 70, z = (R() - 0.5) * 60 - 10;
+      if (Math.hypot(x, z + 1) > 13) still.add(K.blob(0.6 + R() * 1.4, R() > 0.5 ? C.navy : C.sea, { jitter: 0.4, seed: 40 + i, squash: 0.6, x, y: H(x, z) - 0.2, z }));
+    }
+    k.add(K.bake(still));
+    const fans = [[-3.5, 4.5, C.rose, 0.4], [6, -4, C.violet, -0.5], [-6.5, -3.5, C.rose, 1.2], [2.5, 6.5, C.violet, 0.1]].map(([x, z, c, ry]) => k.add(seaFan(x, z, c, ry)));
+    const anemones = [[4.5, 3.5, C.coral, C.pearl], [-2, 6, C.gold, C.coral], [-7.5, 1, C.coral, C.gold]].map(([x, z, c, tip]) => k.add(anemone(x, z, c, tip)));
+    const kelps = [[-13, -6, 8], [-11, -9, 10], [-15, -2, 7], [-12.5, -3.5, 9], [11, 6, 7], [13, 3, 9], [12, 4.5, 6], [9, -10, 8], [-9, 10, 6]].map(([x, z, n]) => {
+      const kp = kelp(x, z, n, R);
+      k.add(kp.root);
+      return kp;
+    });
+    // Light shafts: slanted translucent columns that pulse.
+    const rays = [[-8, -6, 3], [-2, -12, 2.2], [5, -8, 2.6], [12, -14, 3.2], [-16, -14, 2.4], [2, 2, 1.6]].map(([x, z, w], i) => {
+      const m = K.glow(C.foam, 1, { opacity: 0.1 });
+      k.add(K.box(w, 30, w * 0.6, null, { material: m, center: true, x, y: 9, z, rz: 0.28, rx: 0.12, cast: false, receive: false }));
+      return m;
+    });
+    // School of fish: each keeps its place in the school, swims and wriggles.
+    const school = K.path([[0, 9, 10.5], [11.5, 8.5, 4], [10.5, 10, -9], [-2, 9.5, -12.5], [-12.5, 8.5, -4], [-10.5, 9, 7]], true);
+    const fish = Array.from({ length: 34 }, (_, i) => {
+      const f = K.fish({ size: 0.68, color: i % 3 ? C.gold : C.pearl, fin: C.coral });
+      f.group.rotation.order = 'YXZ';
+      k.add(f.group);
+      return { f, lag: R() * 0.06, off: [(R() - 0.5) * 3.4, (R() - 0.5) * 2, (R() - 0.5) * 3.4], seed: R() };
+    });
+    const clowns = [0, 1].map(() => { const f = K.fish({ size: 0.38, color: C.coral, fin: C.pearl }); k.add(f.group); return f; });
+    // Jellyfish: pulsing bell, tentacles, slow drift.
+    const jellies = [[8, 10.5, -5, C.rose], [-9, 11.5, 2, C.pearl], [3, 12.5, 7, C.violet]].map(([x, y, z, c], i) => {
+      const g = new THREE.Group(), bell = new THREE.Group(), m = K.glow(c, 1.1, { opacity: 0.7 });
+      bell.add(K.mesh(new THREE.SphereGeometry(0.7, 10, 5, 0, TAU, 0, Math.PI / 2), m, { cast: false }));
+      g.add(bell);
+      for (let j = 0; j < 6; j++) g.add(K.box(0.05, 1.4 + (j % 3) * 0.5, 0.05, null, { material: K.glow(C.foam, 1, { opacity: 0.55 }), x: Math.cos(j) * 0.4, y: -1.7, z: Math.sin(j) * 0.4, cast: false }));
+      k.add(g);
+      return { g, bell, x, y, z, i };
+    });
+    const ray = manta();
+    ray.group.scale.setScalar(1.6);
+    k.add(ray.group);
+    const rayPath = K.path([[-4, 10, 4], [8, 11, -4], [2, 12, -16], [-12, 10.5, -14], [-15, 9.5, -2]], true);
+    // Diver: swims to the anemone, watches, turns back; his bubbles rise.
+    const diver = K.figure({ h: 1.6, body: C.ink, skin: C.pearl, legs: C.ink, hair: C.ink, arms: C.ink });
+    const holder = new THREE.Group();
+    diver.group.rotation.z = -Math.PI / 2;
+    diver.group.position.x = -0.8;
+    diver.group.add(K.cyl(0.17, 0.17, 0.75, C.gold, { x: -0.26, y: 0.72, seg: 8 }));
+    for (const leg of [diver.parts.lL, diver.parts.lR]) leg.add(K.box(0.05, 0.55, 0.32, C.rose, { center: true, y: -1.02 }));
+    holder.add(diver.group);
+    holder.rotation.order = 'YXZ';
+    k.add(holder);
+    const route = K.path([[-14, 7.5, 8.5], [-8, 7, 10.5], [-1, 6.4, 9.5], [4.5, 5.4, 6.4]], false);
+    const bubbles = Array.from({ length: 12 }, (_, i) => k.add(K.sphere(0.13, C.pearl, { cast: false, seg: 6, rings: 4 })));
+    const vent = K.particles({ kind: 'bubbles', count: 26, period: P, area: [1.2, 12, 1.2], x: -1.5, z: -3, y0: 3.5, cycles: 3, size: 0.13, colors: [C.pearl, C.foam] });
+    k.add(vent.object);
+    k.state = { surf, rays, fans, anemones, kelps, school, fish, clowns, jellies, ray, rayPath, diver, holder, route, bubbles, vent };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, E = k.ease.inOutSine, sm = k.smoothstep;
+    s.surf.update(t); s.vent.update(t);
+    s.rays.forEach((m, i) => { m.opacity = 0.05 + 0.09 * L.wave(t, 2 + (i % 3), i * 0.17); });
+    s.fans.forEach((f, i) => { f.rotation.x = 0.12 * L.sin(t, 2, i * 0.3); });
+    s.anemones.forEach((a, i) => K.sway(a, t, L, 0.12, 3, i));
+    s.kelps.forEach((kp, i) => kp.joints.forEach((j, n) => { j.rotation.z = 0.1 * L.sin(t, 2, kp.seed - n * 0.08); j.rotation.x = 0.06 * L.sin(t, 3, kp.seed + i * 0.1 - n * 0.07); }));
+    // school: one lap per period, each fish offset, the school ripples
+    s.fish.forEach((o, i) => {
+      const u = ph + o.lag, a = s.school.at(u), w = L.sin(t, 3, o.seed);
+      o.f.group.position.set(a.p.x + o.off[0] * (1 + 0.3 * w), a.p.y + o.off[1] + 0.4 * L.sin(t, 5, u), a.p.z + o.off[2]);
+      o.f.group.rotation.y = a.yaw + 0.15 * L.sin(t, 7, o.seed);
+      o.f.swim(L.saw(t, 40, o.seed));
+    });
+    s.clowns.forEach((f, i) => {
+      const a = TAU * L.saw(t, 3, i * 0.5);
+      f.group.position.set(4.5 + Math.cos(a) * 0.9, H(4.5, 3.5) + 1 + 0.25 * L.sin(t, 7, i * 0.3), 3.5 + Math.sin(a) * 0.9);
+      f.group.rotation.y = -a - Math.PI / 2;
+      f.swim(L.saw(t, 45, i * 0.4));
+    });
+    s.jellies.forEach((j) => {
+      const p = L.sin(t, 6 + j.i, j.i * 0.3);
+      j.bell.scale.set(1 + 0.15 * p, 1 - 0.22 * p, 1 + 0.15 * p);
+      j.g.position.set(j.x + 0.6 * L.sin(t, 1, j.i * 0.4), j.y + 1.2 * L.sin(t, 1, j.i * 0.3 + 0.25) + 0.15 * p, j.z + 0.5 * L.cos(t, 1, j.i * 0.2));
+    });
+    // ray: two laps per period, wide wingbeats, roll in the turns
+    K.follow(s.ray.group, s.rayPath, L.saw(t, 2));
+    s.ray.group.rotation.x = 0.2 * L.sin(t, 4);
+    s.ray.wings.forEach((w, i) => { w.rotation.x = (i ? 1 : -1) * 0.45 * L.sin(t, 12); });
+    // diver: out (6-46 %), watching and turning (46-58 %), back, turn
+    const dv = (tt) => {
+      const q0 = k.fract(tt / P);
+      if (q0 < 0.06) return { u: 0, turn: Math.PI * (1 - E(q0 / 0.06)), swim: 0 };
+      if (q0 < 0.46) { const q = (q0 - 0.06) / 0.4; return { u: E(q), turn: 0, swim: q }; }
+      if (q0 < 0.58) { const q = (q0 - 0.46) / 0.12; return { u: 1, turn: Math.PI * E(sm(0.5, 1, q)), swim: 0, look: Math.sin(Math.PI * q) }; }
+      if (q0 < 0.98) { const q = (q0 - 0.58) / 0.4; return { u: 1 - E(q), turn: Math.PI, swim: q }; }
+      return { u: 0, turn: Math.PI, swim: 0 };
+    };
+    const d = dv(t);
+    K.follow(s.holder, s.route, d.u);
+    s.holder.rotation.y += d.turn;
+    s.holder.rotation.z = -0.35 * (d.look || 0);
+    s.holder.position.y += 0.2 * L.sin(t, 3);
+    const kick = d.swim ? sm(0, 0.1, d.swim) * sm(1, 0.9, d.swim) : 0;
+    s.diver.pose(L.saw(t, 15), 0.35 + 0.65 * kick);
+    s.diver.parts.aL.rotation.z = s.diver.parts.aR.rotation.z = 0;
+    // regulator bubbles: released every 2.5 s from the head, rise while wobbling
+    s.bubbles.forEach((b, i) => {
+      const age = k.fract((t - (i + 0.5) * (P / 12)) / P) * P, life = 6.2, dd = dv(t - age), at = s.route.at(dd.u), yaw = at.yaw + dd.turn;
+      const sc = sm(0, 0.3, age) * (1 - sm(life - 0.8, life, age));
+      b.position.set(at.p.x + Math.cos(yaw) * 0.9 + 0.15 * Math.sin(age * 4 + i), at.p.y + 0.3 + age * 1.3, at.p.z - Math.sin(yaw) * 0.9 + 0.15 * Math.cos(age * 3 + i));
+      b.scale.setScalar(Math.max(1e-4, sc * (0.8 + age * 0.12)));
+    });
+  },
+});
+</script>
+</body>
+</html>

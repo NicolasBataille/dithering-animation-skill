@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Village in the rain — dithered diorama</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/scene-kit.js"></script>
+<script>
+// A mountain hamlet in the Edo period, autumn dusk in a downpour: a street of machiya with
+// red lattices, a stream lined with lanterns, lacquered bridges, maples, a woman with a parasol, a cat.
+const K = Dither.kit, P = 28;
+const C = {
+  ink: '#06080b', dusk: '#18242a', slate: '#24353b', stone: '#344a4f', moss: '#4b6466', sage: '#6b8582',
+  mist: '#97aca4', pale: '#cbd6cc', paper: '#f3f1e6', light: '#ffd98a', amber: '#f2a33c', maple: '#d2622a',
+  lacquer: '#8f2f24', indigo: '#3b4f6b', blue: '#6d86a8',
+};
+const BRIDGES = [-2.6, -16];
+// Street (x < 2.4), stream between two low walls (2.4 – 6), path and houses on the far bank.
+function H(x, z) {
+  if (x > 2.7 && x < 5.7) return -1.4;
+  const s = Math.max(0, Math.abs(x - 2) - 15), f = Math.max(0, -z - 34);
+  return 0.55 * (s + f) + (Dither.fbm2(x * 0.09, z * 0.09, 3, 5) - 0.35) * 0.3 * (s + f);
+}
+const deckY = (x) => 0.1 + 0.36 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 2.4) / 3.6)));
+const walkY = (x, z) => (Math.abs(z - BRIDGES[0]) < 1 && x > 2.4 && x < 6 ? deckY(x) : 0);
+
+// Two-pitch tiled roof, ridge along x: rows of tiles as stripes, rendered gables.
+function roof(g, w, d, y, z, rise) {
+  const half = d / 2 + 0.45, a = Math.atan2(rise, half), len = Math.hypot(half, rise) + 0.1;
+  const m = K.mat('#ffffff', { map: K.tex.stripes({ size: 8, count: 1, colors: [C.sage, C.moss], repeat: [Math.round(w / 0.42), 1] }) });
+  for (const s of [-1, 1]) g.add(K.box(w + 0.5, 0.14, len, null, { material: m, center: true, y: y + rise / 2, z: z + (s * half) / 2, rx: s * a }));
+  g.add(K.prism(d, rise, w, C.pale, { y, z, ry: Math.PI / 2 }), K.box(w + 0.6, 0.22, 0.26, C.dusk, { y: y + rise - 0.06, z }));
+}
+// Machiya: front on +z (like K.house), w along the street; h2 = 0 for a low house.
+function machiya(o, lamps, lit) {
+  const { w, d, h2 } = o, g = new THREE.Group(), h1 = 2.3, back = h2 ? 0.6 : 0;
+  g.add(K.box(w, h1, d, C.dusk));
+  for (let x = -w / 2 + 0.3; x < w / 2 - 0.2; x += 0.3) if (Math.abs(x - o.door) > 0.6) g.add(K.box(0.09, h1 - 0.6, 0.09, C.lacquer, { x, y: 0.3, z: d / 2 + 0.06 }));
+  g.add(K.box(1, 1.3, 0.05, C.indigo, { x: o.door, y: 0.9, z: d / 2 + 0.05 }));
+  if (h2) {
+    g.add(K.box(w, h2, d - back, C.pale, { y: h1, z: -back / 2 }));
+    g.add(K.box(w + 0.3, 0.12, 1.1, C.slate, { center: true, y: h1 + 0.1, z: d / 2 + 0.25, rx: 0.32 }));
+    for (const sx of [-1, 1]) {
+      const x = (sx * w) / 4, zf = d / 2 - back + 0.02;
+      g.add(K.box(1.1, 0.55, 0.04, null, { material: lit && (sx > 0 || o.both) ? lit : K.mat(C.slate), x, y: h1 + 0.7, z: zf, cast: false }));
+      for (let i = -1; i <= 1; i++) g.add(K.box(0.07, 0.6, 0.06, C.dusk, { x: x + i * 0.3, y: h1 + 0.68, z: zf + 0.03 }));
+    }
+  }
+  roof(g, w, d - back, h1 + h2, -back / 2, h2 ? 1.3 : 1.6);
+  const m = K.glow(o.lantern || C.amber, 1.6);
+  m.userData.base = m.color.clone();
+  lamps.push(m);
+  g.add(K.sphere(0.2, null, { material: m, x: o.door + 0.75, y: 1.85, z: d / 2 + 0.45, s: [1, 1.35, 1], cast: false }));
+  return K.place(g, o);
+}
+function bridge(z) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const x0 = 2.4 + i * 0.6, y0 = deckY(x0), y1 = deckY(x0 + 0.6);
+    g.add(K.box(0.64, 0.14, 1.7, C.slate, { center: true, x: x0 + 0.3, y: (y0 + y1) / 2, z, rz: Math.atan2(y1 - y0, 0.6) }));
+  }
+  for (const s of [-1, 1]) for (let i = 0; i <= 4; i++) {
+    const x = 2.5 + i * 0.85;
+    g.add(K.box(0.11, 0.62, 0.11, C.lacquer, { x, y: deckY(x), z: z + s * 0.78 }));
+    if (i < 4) {
+      const x1 = x + 0.85, ya = deckY(x) + 0.55, yb = deckY(x1) + 0.55;
+      g.add(K.box(0.9, 0.08, 0.08, C.lacquer, { center: true, x: x + 0.425, y: (ya + yb) / 2, z: z + s * 0.78, rz: Math.atan2(yb - ya, 0.85) }));
+    }
+  }
+  return g;
+}
+function cat(o) {
+  const g = new THREE.Group(), c = o.color;
+  g.add(K.box(0.36, 0.36, 0.3, c, { x: -0.05 }));
+  const head = new THREE.Group();
+  head.position.set(0.1, 0.46, 0);
+  head.add(K.box(0.24, 0.2, 0.26, c, { center: true }));
+  for (const s of [-1, 1]) head.add(K.cone(0.05, 0.13, c, { y: 0.08, z: s * 0.08, seg: 4 }));
+  g.add(head);
+  const tail = new THREE.Group();
+  tail.position.set(-0.22, 0.05, 0.08);
+  tail.add(K.box(0.46, 0.07, 0.07, o.tail, { center: true, x: -0.2 }));
+  g.add(tail);
+  return { group: K.place(g, o), head, tail };
+}
+
+Dither.diorama({
+  title: 'Village in the rain',
+  palette: 'rain',
+  period: P,
+  still: 7.5,
+  background: C.stone,
+  fog: { color: C.stone, near: 62, far: 150 },
+  camera: { fov: 30, distance: 44, pitch: 24, yaw: -2, sweep: 4, target: [1.5, 1.2, -6] },
+  light: { sun: { color: C.pale, intensity: 1.9, dir: [-0.5, 0.8, -0.55], area: 36 }, hemi: { sky: '#dce6ec', ground: '#3a2a24', intensity: 1.45 } },
+  tilt: { focus: 0.58, band: 0.18, falloff: 0.25, blur: 8 },
+
+  build(k) {
+    const { THREE } = k, R = k.rng, lamps = [], lights = [];
+    k.add(K.terrain({
+      size: [64.8, 106], seg: [108, 106], x: 2.4, z: -27, height: H,
+      color(x, y, z, slope) {
+        const n = Dither.fbm2(x * 0.2, z * 0.2, 2, 3);
+        if (y < -0.5) return C.slate;
+        if (y > 0.6) return slope > 0.5 ? C.slate : n > 0.55 ? C.dusk : C.stone;
+        return n > 0.62 ? C.moss : C.stone;
+      },
+    }));
+    const stream = K.water({
+      size: [2.4, 62], seg: [4, 124], x: 4.2, z: -9, level: -0.75, period: P,
+      depthAt: (x) => Math.max(0, Math.min(x - 3, 5.4 - x)) * 1.5 + 0.02,
+      deep: C.dusk, mid: C.slate, shallow: C.indigo, spray: C.mist, foam: C.pale, foamDepth: 0.4, crest: 0.6, crestGrain: 0.62,
+      waves: [{ dir: [0, 1], amp: 0.05, len: 2.6, cycles: 9 }, { dir: [0.4, 1], amp: 0.04, len: 1.4, cycles: 16 }],
+    });
+    k.add(stream.mesh);
+
+    const still = new THREE.Group();
+    for (const x of [2.7, 5.7]) still.add(K.box(0.6, 1.55, 62, C.moss, { x, y: -1.4, z: -9 }));
+    // Street paved with wet flagstones, puddles reflecting the sky.
+    for (let r = 0, z = 20; z > -33; z -= 0.95, r++) for (let x = -2.5 + (r % 2) * 0.55; x < 2.3; x += 1.1) {
+      const c = Dither.hash2(r, Math.round(x * 7), 4);
+      still.add(K.box(1.04, 0.08, 0.9, c > 0.9 ? C.sage : c > 0.45 ? C.moss : C.stone, { x: x + 0.52, z }));
+    }
+    for (let i = 0; i < 9; i++) still.add(K.blob(0.35 + R() * 0.5, C.blue, { squash: 0.04, seed: i, x: -1.8 + R() * 3.8, y: 0.09, z: 14 - i * 5.5 + R() * 2, cast: false }));
+    BRIDGES.forEach((z) => still.add(bridge(z)));
+    const winLit = K.glow(C.light, 1.35);
+    const rowL = [[16, 5.6, 1.9], [10.1, 5, 0], [4.8, 4.6, 1.9], [-0.2, 6, 1.7], [-6.6, 5.2, 0], [-12.2, 5.8, 1.9], [-18.4, 5.4, 0], [-24.2, 6, 1.9]];
+    rowL.forEach(([z0, w, h2], i) => still.add(machiya({ w, d: 4.4, h2, door: 0.8 - (i % 3) * 0.8, x: -4.7, z: z0 - w / 2, ry: Math.PI / 2, both: i % 2 }, lamps, i % 3 !== 2 ? winLit : null)));
+    const rowR = [[16, 5.2, 0], [10.4, 5.6, 1.6], [1.8, 5.8, 1.6], [-4.4, 5, 0], [-9.8, 5.6, 1.6], [-16, 6, 1.6], [-22.4, 5.4, 0]];
+    rowR.forEach(([z0, w, h2], i) => still.add(machiya({ w, d: 4.2, h2, door: -0.6 + (i % 2) * 1.2, x: 9.3, z: z0 - w / 2, ry: -Math.PI / 2, lantern: C.maple }, lamps, i % 2 ? winLit : null)));
+    // Small shrine between two houses: lacquered torii, stone lantern.
+    still.add(K.box(0.18, 2.3, 0.18, C.maple, { x: 7.4, z: 3.4 }), K.box(0.18, 2.3, 0.18, C.maple, { x: 7.4, z: 5.4 }));
+    still.add(K.box(0.24, 0.16, 2.9, C.maple, { x: 7.4, y: 2.3, z: 4.4 }), K.box(0.14, 0.12, 2.3, C.maple, { x: 7.4, y: 1.85, z: 4.4 }));
+    still.add(K.house({ w: 1.6, d: 1.4, h: 1.2, x: 9.6, z: 4.4, ry: -Math.PI / 2, wall: C.lacquer, roofColor: C.slate, doorColor: C.dusk, windows: 0 }));
+    // Lanterns on posts along the stream.
+    const andon = [11, 5.5, 0.2, -5.6, -11, -21.5, -27], gleam = K.glow(C.amber, 1, { opacity: 0.3 });
+    andon.forEach((z) => {
+      const m = K.glow(C.light, 1.6);
+      m.userData.base = m.color.clone();
+      lamps.push(m);
+      still.add(K.box(0.12, 1.3, 0.12, C.dusk, { x: 2.15, z }), K.box(0.36, 0.48, 0.36, null, { material: m, x: 2.15, y: 1.3, z, cast: false }), K.cone(0.32, 0.22, C.dusk, { x: 2.15, y: 1.78, z, seg: 4 }));
+      still.add(K.sphere(0.4, null, { material: gleam, x: 1.55, y: 0.1, z: z + 1.1, s: [0.35, 0.04, 2.6], cast: false, receive: false }));
+    });
+    // Background: second rows of roofs, pine slopes, mountains in the mist.
+    for (let z = 14; z > -32; z -= 6.5) {
+      still.add(K.house({ w: 5.6, d: 5, h: 3.6, x: -10.6, z, ry: Math.PI / 2, wall: C.slate, roofColor: C.stone, door: false, windows: z % 13 < 3 ? 2 : 0, lit: C.light }));
+      still.add(K.house({ w: 5.6, d: 5, h: 3.2, x: 14.6, z: z - 2, ry: -Math.PI / 2, wall: C.slate, roofColor: C.stone, door: false, windows: 0 }));
+    }
+    for (let i = 0; i < 60; i++) {
+      const x = (R() - 0.5) * 70 + 2, z = 16 - R() * 76, y = H(x, z);
+      if (y > 1.5) still.add(K.tree.pine({ x, y: y - 0.3, z, h: 4 + R() * 3, r: 1.2, colors: [C.dusk, C.slate], trunk: C.ink }));
+    }
+    [[-26, -80, 26], [6, -92, 32], [34, -78, 24]].forEach(([x, z, r], i) => still.add(K.blob(r, i % 2 ? C.slate : C.dusk, { detail: 1, jitter: 0.3, squash: 0.7, seed: i + 4, x, y: -4, z })));
+    k.add(K.bake(still));
+
+    [[3.7, 0.2, -5.6], [3.7, 0.2, -11], [8.6, 0.2, 4.4], [-2.9, 0.2, -9.3]].forEach(([x, y, z]) => {
+      const l = new THREE.PointLight(C.amber, 10, 10, 2);
+      l.position.set(x, y + 1.7, z);
+      k.add(l);
+      lights.push(l);
+    });
+    const maples = [[6.6, -8.8, 3.6], [6.7, 9.6, 3.2], [-10, -6, 4], [13.5, -18, 4.4], [6.8, -20.2, 3.4]].map(([x, z, h], i) => k.add(K.tree.round({ x, y: H(x, z), z, h, r: 1.3, seed: i + 2, colors: [C.maple, C.lacquer, C.amber], trunk: C.dusk })));
+    const leaves = K.particles({ kind: 'leaves', count: 36, period: P, area: [12, 5, 34], x: 5.5, z: -4, y0: -0.6, cycles: 1, size: 0.3, colors: [C.maple, C.amber] });
+    k.add(leaves.object);
+    const smokes = [[-7.2, 6.4, 7.7], [-7.4, 6.4, -9.6], [11.7, 6, -7]].map(([x, y, z]) => {
+      const m = K.smoke({ x, y, z, period: P, cycles: 2, count: 6, rise: 3.6, drift: [1.5, 0.4], size: 0.4, color: C.mist, opacity: 0.45 });
+      k.add(m.group);
+      return m;
+    });
+    const rain = K.particles({ kind: 'rain', count: 650, period: P, area: [30, 15, 46], x: 2, z: -12, y0: -1, cycles: 14, wind: [0.12, 0.05], colors: [C.moss, C.sage, C.sage, C.mist] });
+    rain.object.geometry = new THREE.BoxGeometry(0.05, 0.75, 0.05); // the kit's drops are 0.03 wide: invisible at a 2 px dither pixel
+    rain.object.material = K.glow('#ffffff', 1, { opacity: 0.7 });
+    k.add(rain.object);
+
+    // Woman with a parasol: leaves her house, crosses the bridge, prays at the shrine, comes back.
+    const walker = K.figure({ h: 1.5, body: C.indigo, skin: C.paper, robe: true, hair: C.ink, arms: C.indigo });
+    walker.group.rotation.order = 'YXZ';
+    walker.group.add(K.cyl(0.025, 0.025, 1.25, C.dusk, { x: 0.12, y: 0.8, seg: 4 }));
+    walker.group.add(K.cone(0.8, 0.34, C.maple, { x: 0.12, y: 1.92, seg: 12, rz: -0.12 }));
+    walker.group.add(K.cyl(0.07, 0.07, 0.1, C.lacquer, { x: 0.16, y: 2.25, seg: 6 }));
+    k.add(walker.group);
+    const route = K.path([[-2.2, -9.3], [-0.6, -8], [1.4, -3.6], [2.6, -2.6], [4.2, -2.6], [5.9, -2.6], [6.6, -1.2], [6.6, 2.6], [7, 4.4]], false);
+    const tabby = cat({ color: C.amber, tail: C.lacquer, x: -1.5, z: -4.7, s: 1.15 });
+    k.add(tabby.group);
+    k.state = { stream, lamps, lights, maples, leaves, rain, walker, route, tabby, smokes, steps: Math.round(route.length / 0.72) };
+  },
+
+  update(k, t) {
+    const s = k.state, L = k.L, ph = t / P, E = k.ease.inOutSine;
+    s.stream.update(t); s.rain.update(t); s.leaves.update(t);
+    s.smokes.forEach((m) => m.update(t));
+    s.maples.forEach((m, i) => K.sway(m, t, L, 0.03, 2 + (i % 2), i));
+    s.lamps.forEach((m, i) => m.color.copy(m.userData.base).multiplyScalar(0.82 + 0.3 * L.noise(t, i * 1.7, 9)));
+    s.lights.forEach((l, i) => K.flicker(l, t, L, 10, 0.35, i * 2.3, 9));
+
+    // out (6-46 %), prayer and turn (46-58 %), back (58-98 %), turn at the door
+    let u, turn, walk = 0, bow = 0, q;
+    if (ph < 0.06) { q = ph / 0.06; u = 0; turn = Math.PI * (1 - E(q)); }
+    else if (ph < 0.46) { q = (ph - 0.06) / 0.4; u = E(q); turn = 0; walk = q; }
+    else if (ph < 0.58) { q = (ph - 0.46) / 0.12; u = 1; turn = Math.PI * E(k.smoothstep(0.5, 1, q)); bow = Math.sin(Math.PI * k.clamp(q * 2)); }
+    else if (ph < 0.98) { q = (ph - 0.58) / 0.4; u = 1 - E(q); turn = Math.PI; walk = q; }
+    else { u = 0; turn = Math.PI; }
+    K.follow(s.walker.group, s.route, u, walkY);
+    s.walker.group.rotation.y += turn;
+    s.walker.group.rotation.z = -0.3 * bow;
+    s.walker.pose(u * s.steps, walk ? k.smoothstep(0, 0.1, walk) * k.smoothstep(1, 0.9, walk) : 0);
+
+    // cat under the eaves: follows the woman with its eyes, tail flicking
+    s.tabby.head.rotation.y = 0.7 * L.sin(t, 1, 0.15) + 0.15 * L.sin(t, 7);
+    s.tabby.tail.rotation.y = 0.5 * L.sin(t, 5) + 0.25 * L.sin(t, 3, 0.3);
+  },
+});
+</script>
+</body>
+</html>
