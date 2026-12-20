@@ -1,0 +1,11 @@
+{
+  "name": "dithering-animation",
+  "version": "1.1.0",
+  "description": "Looping dithered animations as standalone HTML pages: tilt-shift 3D dioramas, pixel-art scenes, ASCII and glyph scenes, CRT and retro site backgrounds. Engine, templates, 70 examples and checking tools.",
+  "author": { "name": "Nicolas Bataille", "url": "https://github.com/NicolasBataille" },
+  "homepage": "https://nicolasbataille.github.io/dithering-animation-skill/",
+  "repository": "https://github.com/NicolasBataille/dithering-animation-skill",
+  "license": "MIT",
+  "keywords": ["dithering", "pixel-art", "ascii-art", "retro", "crt", "diorama", "tilt-shift", "generative-art", "animated-background", "canvas", "webgl", "threejs", "skill"],
+  "skills": ["./dithering-animation"]
+}

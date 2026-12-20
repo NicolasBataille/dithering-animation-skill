@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rebuilds the README images (animated hero, social card, loops) from the skill's software preview.
+// Rebuilds the README images (animated hero, loops) and the social card (social-preview.png at the root) from the skill's software preview.
 // The gallery posters are made by tools/gallery-posters.mjs. Needs ffmpeg and img2webp. Scaling is always by
 // a whole factor of the scene's own pixel grid, so the dither pattern is never resampled:
 // a 320×180 scene becomes 320×180 or 640×360, never 480×270.
@@ -122,7 +122,7 @@ async function main() {
     const sizes = await gridSizes();
     heroLoop(await import(path.join(SKILL, 'scripts', 'lib', 'frames.mjs')), await import(path.join(SKILL, 'scripts', 'lib', 'png.mjs')), tmp);
     preview([path.join(SKILL, 'examples', HERO_SCENE + '.html'), '--view', '1280x640'], path.join(tmp, 'social'));
-    ffmpeg(path.join(tmp, 'social', HERO_SCENE + '.png'), PALETTE, path.join(ASSETS, 'social.png'));
+    ffmpeg(path.join(tmp, 'social', HERO_SCENE + '.png'), PALETTE, path.join(ROOT, 'social-preview.png'));
 
     fs.mkdirSync(path.join(ASSETS, 'loops'), { recursive: true });
     for (const slug of LOOPS) {
