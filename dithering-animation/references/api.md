@@ -1,10 +1,11 @@
 # API: dither.js and scene-kit.js
 
-Everything is local: `engine/vendor/three.min.js` (Three.js r180, global `THREE`), `engine/dither.js` (global `Dither`), `engine/scene-kit.js` (adds `Dither.kit`). Classic scripts, in that order, no modules: the page works from `file://`.
+Everything is local: `engine/vendor/three.min.js` (Three.js r180, global `THREE`), `engine/dither.js` (global `Dither`), `engine/glyphs.js` (adds `Dither.glyphs`), `engine/scene-kit.js` (adds `Dither.kit`). Classic scripts, in that order, no modules: the page works from `file://`.
 
 ```html
 <script src="../engine/vendor/three.min.js"></script>   <!-- optional for a dither-only 2D scene -->
 <script src="../engine/dither.js"></script>
+<script src="../engine/glyphs.js"></script>             <!-- only for the glyph output (Dither.glyphs) -->
 <script src="../engine/scene-kit.js"></script>          <!-- only for 3D dioramas -->
 ```
 
@@ -42,7 +43,7 @@ The engine places the camera (looped sweep), renders the scene, applies the tilt
 
 ### The `k` context (build and update)
 
-`THREE`, `scene`, `camera`, `sun`, `hemi`, `renderer` (browser only), `palette` (object), `pal(i)` (hex colour number i), `period`, `L` (loops, see below), `rng()`/`random()` (fixed seed), `noise2(x,y,seed)`, `fbm2(x,y,octaves,seed)`, `loopNoise(phase,seed,radius)`, `ease.{linear,inOutSine,inOutCubic,outCubic,inCubic,outBack,smoother}`, `clamp`, `lerp`, `smoothstep(a,b,x)`, `fract`, `TAU`, `kit`, `pointer {x, y, active, down, clicks}` (0..1 in the image), `scroll {y, p}`, `aspect`, `add(...objects)`, `state` (free object to pass references from `build` to `update`), `t`, `phase`, `cameraHook(camera, t)` (optional, called after the automatic camera).
+`THREE`, `scene`, `camera`, `sun`, `hemi`, `renderer` (browser only), `palette` (object), `pal(i)` (hex colour number i), `period`, `L` (loops, see below), `rng()`/`random()` (fixed seed), `noise2(x,y,seed)`, `fbm2(x,y,octaves,seed)`, `loopNoise(phase,seed,radius)`, `ease.{linear,inOutSine,inOutCubic,outCubic,inCubic,outBack,smoother,outQuad,outQuart,outQuint,outExpo,outCirc,brake(k)}`, `motion.{drag,flight}`, `clamp`, `lerp`, `smoothstep(a,b,x)`, `fract`, `TAU`, `kit`, `pointer {x, y, active, down, clicks}` (0..1 in the image), `scroll {y, p}`, `aspect`, `add(...objects)`, `state` (free object to pass references from `build` to `update`), `t`, `phase`, `cameraHook(camera, t)` (optional, called after the automatic camera).
 
 ## Dither.pixels(spec): 2D scene (CPU framebuffer)
 
@@ -56,13 +57,21 @@ Same general options (`title`, `palette`, `period`, `still`, `mode`, `dither`, `
 | `draw(g, t, k)` | redraws the **whole** image for instant `t` | |
 | `intensity` | 0..1: pulls the image towards the darkest colour of the palette before dithering (contrast of a background); `?intensity=` in the URL overrides it; `app.setIntensity(v)` live | 1 |
 
-`k`: `w`, `h`, `period`, `L`, `palette`, `pal(i)`, `rng`, `noise2`, `fbm2`, `loopNoise`, `ease`, `clamp`, `lerp`, `smoothstep`, `fract`, `TAU`, `font`, `sprite`, `mix(a,b,t)`, `hex(rgb)`, `pointer`, `scroll {y, p}` (page scroll in px, and from 0 at the top to 1 at the bottom), `state`, `t`, `phase`, `ditherOffsetX/Y` (shift the dither grid with a scroll to avoid the "shower door" effect).
+`k`: `w`, `h`, `period`, `L`, `palette`, `pal(i)`, `rng`, `noise2`, `fbm2`, `loopNoise`, `ease`, `motion`, `clamp`, `lerp`, `smoothstep`, `fract`, `TAU`, `font`, `sprite`, `mix(a,b,t)`, `hex(rgb)`, `pointer`, `scroll {y, p}` (page scroll in px, and from 0 at the top to 1 at the bottom), `state`, `t`, `phase`, `ditherOffsetX/Y` (shift the dither grid with a scroll to avoid the "shower door" effect).
 
 `Dither.pixels(spec)` and `Dither.diorama(spec)` return `{ app }` (filled once the page is ready): `app.setIntensity(v)`, `app.setMode(m)`, `app.setPalette(p)`, `app.pause()`, `app.play()`.
 
 ### Raster `g` (colours: `'#rrggbb'`, number `0xrrggbb`, `[r,g,b]` 0..1)
 
-`clear(c)`, `px(x,y,c,a)`, `get(x,y)` → `[r,g,b]`, `rect(x,y,w,h,c,a)`, `hline(x0,x1,y,c,a)`, `vgrad([[0,c],[0.5,c],[1,c]], y0, y1, x0, x1)`, `ellipse(cx,cy,rx,ry,c,a)`, `circle(cx,cy,r,c,a)`, `ring(cx,cy,r,width,c,a)`, `glow(cx,cy,r,c,k)` (additive halo), `line(x0,y0,x1,y1,c,a,width)`, `poly([x0,y0,x1,y1,…],c,a)`, `tri(…)`, `text(str,x,y,c,{scale,align:'left'│'center'│'right',shadow,outline,alpha})` (returns the width), `sprite(spr,x,y,{scale,flipX,alpha,tint,tintAmount})`, `blend('normal'│'add'│'multiply'│'screen')`. Every drawing method can be chained.
+`clear(c)`, `px(x,y,c,a)`, `get(x,y)` → `[r,g,b]`, `rect(x,y,w,h,c,a)`, `hline(x0,x1,y,c,a)`, `vgrad([[0,c],[0.5,c],[1,c]], y0, y1, x0, x1)`, `ellipse(cx,cy,rx,ry,c,a)`, `circle(cx,cy,r,c,a)`, `ring(cx,cy,r,width,c,a)`, `glow(cx,cy,r,c,k)` (additive halo), `halo(cx,cy,core,r,c,k)` (light with a core that may pass 1, for `blend('add')`), `expose({knee,spill})` (soft shoulder after added light: overlaps burn to white), `line(x0,y0,x1,y1,c,a,width)`, `poly([x0,y0,x1,y1,…],c,a)`, `tri(…)`, `text(str,x,y,c,{scale,align:'left'│'center'│'right',shadow,outline,alpha})` (returns the width), `sprite(spr,x,y,{scale,flipX,alpha,tint,tintAmount})`, `blend('normal'│'add'│'multiply'│'screen')`. Every drawing method can be chained.
+
+### Glyph output: `Dither.glyphs` (engine/glyphs.js)
+
+`Dither.glyphs.layer({ramp, mode:'over'│'ink'│'add', palette, color, bg, bgGain, gain, measure:'luma'│'max', curve, dither, scale})` → a grid of character cells over the raster: `fit(g)`, `clear(c)`, `field` (Raster, one pixel per cell), `sample(raster)`, `put(cx,cy,ch,c)`, `mask` + `fillMask(fn)`, `stamp(g)`, `charAt(cx,cy)`, `cols`, `rows`, `x0`, `y0`, `cellW`, `cellH`. `Dither.glyphs.RAMPS`, `ramp(chars)`, `cellThreshold(cx,cy)`. See `glyphs.md`.
+
+### Braking curves and flight
+
+`Dither.ease.brake(k)(u)`: path slowed by air drag, 0 → 1. `Dither.motion.flight(t, vx, vy, drag, gravity)` → `[dx, dy]` (y down): opens fast, brakes, falls at `gravity / drag`. `Dither.motion.drag(t, k)`: distance at unit speed.
 
 ### Sprites and font
 

@@ -19,7 +19,7 @@ const SOCIAL = path.join(ROOT, 'assets', 'social.png');
 export const SITE_URL = 'https://nicolasbataille.github.io/dithering-animation-skill/';
 const TITLE = 'Dithering animation · a skill for coding agents';
 const DESCRIPTION = 'Looping dithered animations as standalone HTML pages: tilt-shift 3D dioramas, '
-  + 'pixel-art scenes and quiet site backgrounds. 67 examples, Bayer, blue noise, 37 palettes.';
+  + 'pixel-art scenes, glyph scenes and quiet site backgrounds. 70 examples, Bayer, blue noise, 39 palettes.';
 
 const COPY = ['engine', 'examples'];
 const KEEP = 'captures';

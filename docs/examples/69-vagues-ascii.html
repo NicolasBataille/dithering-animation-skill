@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII swell — glyph output</title>
+</head>
+<body>
+<script src="../engine/vendor/three.min.js"></script>
+<script src="../engine/dither.js"></script>
+<script src="../engine/glyphs.js"></script>
+<script>
+// Open sea at night, seen from the side, drawn only in characters. Each column of cells marches
+// over a height field from near to far (floating horizon: a crest hides the trough behind it).
+// Brightness picks the character on the ramp " .~:+xo8@": dense, bright crests, light foam
+// on their edges, near-empty troughs. Depth works three ways: smaller swell, darker cyan, and a
+// few pale points far out. The swell is a sum of trains with a whole number of cycles per loop:
+// the 14 s loop closes exactly.
+const P = 14, TAU = Math.PI * 2;
+// [wavenumber (rad/m), cycles per loop, amplitude (m), heading (rad), phase]. The cycles follow
+// deep-water dispersion (omega² = g k, rounded to whole cycles): long swells run faster.
+const TRAINS = [[0.6, 5, 0.5, 0.05, 0.4], [0.9, 7, 0.26, -0.45, 2.1], [1.4, 8, 0.13, 0.6, 4.4], [2.2, 10, 0.07, -0.85, 1.3], [3.4, 13, 0.035, 0.3, 5.2]];
+for (const w of TRAINS) w.push(w[0] * Math.cos(w[3]), w[0] * Math.sin(w[3]));   // wave vector, once
+const CAM = 4, ZNEAR = 5, ZFAR = 220;
+const NEAR = Dither.parseColor('#62e8e0'), FAR = Dither.parseColor('#0f8c8f'), PALE = Dither.parseColor('#e6fffb');
+
+/** Sea at (x, z) and time t: [height, crest]. Pointed tops and wide troughs; `crest` is high
+ *  only on the tops of the larger trains, where the characters get dense. */
+const SEA = [0, 0];
+function sea(x, z, t) {
+  let h = 0, c = 0;
+  for (let i = 0; i < TRAINS.length; i++) {
+    const [k, n, a, , ph, kc, ks] = TRAINS[i];
+    const th = kc * z + ks * x + TAU * n * t / P + ph;
+    const s = 0.5 + 0.5 * Math.sin(th), s3 = s * s * s;
+    h += a * (2 * s3 - 0.55);
+    if (i < 3) { const s4 = s3 * s; c += a * s4 * s4; }
+  }
+  SEA[0] = h; SEA[1] = c / 0.98;
+  return SEA;
+}
+
+Dither.pixels({
+  title: 'ASCII swell',
+  palette: 'tide',
+  period: P,
+  still: 4.2,
+  pixelSize: 2,
+  setup(g, k) {
+    const R = k.rng;
+    k.state = {
+      layer: Dither.glyphs.layer({ ramp: 'waves', palette: 'tide', mode: 'ink', measure: 'max', gain: 1 }),
+      stars: Array.from({ length: 70 }, () => ({ u: R(), v: R(), b: 0.25 + R() * 0.5, n: 1 + Math.floor(R() * 3), o: R() })),
+      night: null,
+    };
+  },
+  draw(g, t, k) {
+    const s = k.state, L = s.layer.fit(g), F = L.field, cols = L.cols, rows = L.rows;
+    const hy = Math.round(rows * 0.34), fy = rows * 1.25, fx = fy * 8 / 6;
+    // A faint dithered night under the characters: haze on the horizon, the sea darker below.
+    if (!s.night || s.night.w !== g.w || s.night.h !== g.h) {
+      const hpx = L.y0 + hy * L.cellH;
+      s.night = new Dither.Raster(g.w, g.h).vgrad([[0, '#000203'], [0.6, '#010a0e'], [1, '#032428']], 0, hpx)
+        .vgrad([[0, '#021619'], [0.4, '#010a0e'], [1, '#000203']], hpx, g.h);
+    }
+    g.buf.set(s.night.buf);
+    F.clear('#000000');
+    const B = F.buf;
+    const put = (cx, cy, b, c) => {
+      const i = (cy * cols + cx) * 3, m = Math.max(c[0], c[1], c[2]);
+      B[i] = c[0] / m * b; B[i + 1] = c[1] / m * b; B[i + 2] = c[2] / m * b;
+    };
+    // Sky: a few pale points, twinkling on whole cycles; a faint band of haze on the horizon.
+    for (const st of s.stars) {
+      const cy = Math.floor(st.v * (hy - 2)), cx = Math.floor(st.u * cols);
+      const b = st.b * (0.6 + 0.4 * Math.sin(TAU * (st.n * t / P + st.o)));
+      if (b > 0.22) put(cx, cy, b > 0.5 ? 0.42 : 0.14, PALE);
+    }
+    for (let cx = 0; cx < cols; cx++) if ((cx * 7 + Math.floor(t / P * 33)) % 11 === 0) put(cx, hy - 1, 0.14, FAR);
+    // Sea: one march per column, from near to far.
+    for (let cx = 0; cx < cols; cx++) {
+      const sx = (cx + 0.5 - cols / 2) / fx;
+      let top = rows, z = ZNEAR, prevH = sea(sx * z, z, t)[0];
+      while (z < ZFAR && top > hy) {
+        const dz = z * 0.036 + 0.03, z2 = z + dz;
+        const w = sea(sx * z2, z2, t), h = w[0], cr = Math.min(1, w[1]);
+        const row = Math.floor(hy + fy * (CAM - h) / z2);
+        if (row < top) {
+          const face = Math.max(0, Math.min(1, (h - prevH) / dz * 2.2));   // the face turned towards us
+          const hn = Math.max(0, Math.min(1, (h + 0.3) / 0.95));
+          const fog = Math.min(1, (z2 - ZNEAR) / 110);
+          const b = (0.02 + 0.9 * Math.pow(hn, 2.2) + 0.5 * cr + 0.25 * face * hn) * (1 - 0.72 * Math.sqrt(fog));
+          const c = [NEAR[0] + (FAR[0] - NEAR[0]) * fog, NEAR[1] + (FAR[1] - NEAR[1]) * fog, NEAR[2] + (FAR[2] - NEAR[2]) * fog];
+          for (let cy = Math.max(row, hy); cy < top; cy++) {
+            const d = cy - row;
+            if (d === 0 && cr > 0.25) {
+              // light foam on the lip of a crest; far out, only a pale point now and then
+              if (fog < 0.7) put(cx, cy, 0.22 + 0.2 * cr, PALE);
+              else if (cr > 0.5) put(cx, cy, 0.2, PALE);
+              else put(cx, cy, b, c);
+            } else put(cx, cy, Math.min(1, b * (1 - Math.min(0.5, d * 0.09))), c);
+          }
+          top = row;
+        }
+        prevH = h; z = z2;
+      }
+    }
+    L.stamp(g);
+  },
+});
+</script>
+</body>
+</html>

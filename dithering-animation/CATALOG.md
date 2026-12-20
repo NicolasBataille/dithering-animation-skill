@@ -1,6 +1,6 @@
 # Example catalog
 
-67 standalone pages in `examples/`: 32 3D dioramas and 35 other examples. Generated from `examples/catalog.js` by `node scripts/docs.mjs`.
+70 standalone pages in `examples/`: 32 3D dioramas and 38 other examples. Generated from `examples/catalog.js` by `node scripts/docs.mjs`.
 
 Open `index.html` for the gallery; each page runs on its own (double-click, `file://`). Keys: `1`–`6` render modes, `A` algorithm, `P` palette, `Space` pause.
 
@@ -80,3 +80,6 @@ Open `index.html` for the gallery; each page runs on its own (double-click, `fil
 | 65 | [Lorenz attractor](examples/65-attracteur-lorenz.html) | abstract | 2D · dither | `embers` | The Lorenz attractor in glowing wire, travelled by twelve comets. (turning butterfly, ember comets) | 2D, Runge–Kutta trajectory, spaced comets, reacts to the pointer |
 | 66 | [Harmonograph](examples/66-harmonographe.html) | abstract | 2D · dither | `spring` | An ink harmonograph rosette folds and unfolds slowly. (rosette folding, pen) | 2D, damped pendulums, turning phase, reacts to the pointer |
 | 67 | [Mesh gradient page](examples/67-page-gradient-maille.html) | abstract | 2D · dither | `fjord` | Demo: a dithered mesh gradient behind a real page (heading, text, buttons). (sliding colours, time of day follows the scroll, light at the pointer) | 2D page background (backdrop), mesh gradient, scroll and pointer, adjustable intensity |
+| 68 | [Fireworks over the city](examples/68-feu-artifice-ville.html) | ASCII | 2D · dither | `champagne` | A finale over a river city: gold bursts with white cores, the town drawn in small dark characters. (rising fuses, chrysanthemums that open and brake, satellite stars bursting in turn, windows going on and off, lamps on the bridge, reflections in the river) | 2D, dithering and glyphs mixed by zone: dithered stars with halos added as light, city, bridge and trails in glyphs, braking bursts |
+| 69 | [ASCII swell](examples/69-vagues-ascii.html) | ASCII | 2D · dither | `tide` | The open sea at night, seen from the side, drawn only in cyan characters. (swell rolling in, foam on the crests, pale points far out, twinkling stars) | 2D, glyph output only, height field marched per column, density ramp " .~:+xo8@" |
+| 70 | [Dither to ASCII](examples/70-tramage-ascii.html) | ASCII | 2D · dither | `fjord` | A lake under the midnight sun comes apart into characters, holds, then comes back. (front crossing the frame, rowing boat, sun path on the water, two birds) | 2D, transition: the dithered scene is sampled into cells and dissolves into glyphs behind a ragged front, then recomposes |
