@@ -16,8 +16,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'dithering-animation');
 const ASSETS = path.join(ROOT, 'assets');
 
-export const LOOPS = ['16-chateau-hiver', '38-bassin-koi', '41-combat-jrpg', '48-gb-plateforme', '56-champ-de-flux', '57-polyedres'];
-const HERO_SCENE = '01-sanctuaire-egeen';
+export const LOOPS = ['16-winter-castle', '38-koi-pond', '41-jrpg-battle', '48-gb-platformer', '56-flow-field', '57-polyhedra'];
+const HERO_SCENE = '01-aegean-sanctuary';
 const LOOP_MIN_WIDTH = 400;
 /**
  * The README hero: one whole loop as a lossless animated WebP at 30 fps (about 1.2 MB).

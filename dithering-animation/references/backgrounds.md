@@ -6,7 +6,7 @@ A site background is seen from a distance, behind text someone is reading. It ha
 
 | Use | Setting | Example |
 |---|---|---|
-| Whole-page background | `backdrop: true`: fixed behind the content, no interface; the pointer is tracked over the whole window | `67-page-gradient-maille.html`, `templates/page-background.html` |
+| Whole-page background | `backdrop: true`: fixed behind the content, no interface; the pointer is tracked over the whole window | `67-mesh-gradient-page.html`, `templates/page-background.html` |
 | Hero or section | `container: '#hero'`, `ui: false`; add `pointer: 'window'` if content covers the scene | `templates/banner.html` |
 | Demo page | full screen (default) | 56 to 66 |
 
