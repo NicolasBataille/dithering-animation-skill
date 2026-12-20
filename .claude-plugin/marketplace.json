@@ -1,7 +1,9 @@
 {
   "name": "dithering-animation-skill",
   "description": "The dithering-animation skill as a Claude Code plugin.",
-  "owner": { "name": "Nicolas Bataille", "url": "https://github.com/NicolasBataille" },
+  "owner": {
+    "name": "Nicolas Bataille"
+  },
   "plugins": [
     {
       "name": "dithering-animation",
@@ -9,7 +11,14 @@
       "description": "Looping dithered animations as standalone HTML pages: tilt-shift 3D dioramas, pixel-art scenes, ASCII and glyph scenes, CRT and retro site backgrounds.",
       "version": "1.1.0",
       "category": "design",
-      "tags": ["dithering", "pixel-art", "ascii-art", "retro", "generative-art", "animation"],
+      "tags": [
+        "dithering",
+        "pixel-art",
+        "ascii-art",
+        "retro",
+        "generative-art",
+        "animation"
+      ],
       "homepage": "https://nicolasbataille.github.io/dithering-animation-skill/",
       "repository": "https://github.com/NicolasBataille/dithering-animation-skill",
       "license": "MIT"
