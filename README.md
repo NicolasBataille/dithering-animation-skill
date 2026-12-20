@@ -145,7 +145,7 @@ dithering-animation/     the skill: copy this folder
   index.html             the gallery
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites
-docs/                    the demo site served by GitHub Pages (generated, plus the gallery previews)
+docs/                    the demo site served by GitHub Pages (generated, plus the gallery posters and redirects from renamed pages)
 assets/                  images for this README and the social card
 tools/                   site build, gallery loops, link check, README media, their tests
 ```
@@ -153,6 +153,7 @@ tools/                   site build, gallery loops, link check, README media, th
 ## Credits
 
 - [ascii-diorama](https://github.com/JDhruv14/ascii-diorama) by JDhruv14 (MIT): tilt-shift miniatures drawn in coloured glyphs, the main inspiration.
+- [@leo.code.art](https://www.instagram.com/leo.code.art/) inspired the city fireworks (68) and the ASCII swell (69).
 - [Three.js](https://threejs.org/) r180, MIT, bundled as a classic script so pages work from `file://`. Its licence is in `dithering-animation/engine/vendor/`.
 - Bryce Bayer (ordered dither, 1973), Robert Floyd and Louis Steinberg (1976), Bill Atkinson (MacPaint), Robert Ulichney (blue noise) and Björn Ottosson (OKLab).
 - The pixel font is a 5×7 bitmap drawn for the engine.

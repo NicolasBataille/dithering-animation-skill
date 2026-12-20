@@ -25,4 +25,6 @@ A new example needs:
 - a still poster in `docs/captures/` (the gallery card plays the page itself over it): `node tools/gallery-posters.mjs NN-short-name` makes it, and with no argument rebuilds them all (needs ffmpeg);
 - `node tools/build-site.mjs` to refresh the demo site in `docs/`.
 
+Renaming an example changes its address on the site. Leave a redirect page at the old address, `docs/examples/NN-old-name.html`, made with `redirectPage('NN-new-name.html')` from `tools/build-site.mjs`; the build keeps it and `--check` makes sure it points to a page that exists.
+
 The skill, its examples and the site are written in English.

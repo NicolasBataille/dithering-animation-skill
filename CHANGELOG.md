@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Every example file now has an English name, still led by its number: `68-feu-artifice-ville` becomes `68-city-fireworks`, `01-sanctuaire-egeen` becomes `01-aegean-sanctuary`, and so on for 62 of the 70 (the others were already neutral: `03-kowloon-2089`, `29-bayou`, `46-plasma`, `49-gb-village`, `51-arcade-crt`, `60-truchet`, `61-reaction-diffusion`, `63-moire`). Pages, gallery posters and README loops are moved unchanged; catalog ids, `CATALOG.md`, the README, references, tests and tools follow. Old site addresses stay valid: `docs/examples/` keeps a small redirect page at each one (meta refresh to the new page, query and fragment kept), which `tools/build-site.mjs` preserves and checks.
+- README credits: @leo.code.art inspired the city fireworks (68) and the ASCII swell (69).
+
 - Glyph output (`engine/glyphs.js`, `Dither.glyphs`): brightness to characters of a ramp (five presets or your own), stamped in the pixel font into a 2D scene before dithering. Colour per cell or one ink, snapped to the palette so the strokes stay flat; modes `over`, `ink` and `add`; `put()` for given characters; a per-cell mask to mix glyphs and dithering by zone or to dissolve one into the other. `references/glyphs.md` explains both uses and the rule that only one of the two carries the motion.
 - Light and motion in `dither.js`: `Raster.halo()` (a core that may pass 1 inside a soft halo) and `Raster.expose()` (soft shoulder, overlapping lights burn to white); `ease.outQuad`, `outQuart`, `outQuint`, `outExpo`, `outCirc`, `ease.brake(k)`; `Dither.motion.flight()` and `drag()` for stars and sparks slowed by air.
 - Two palettes: `champagne` (night blues and champagne golds) and `tide` (one cyan ramp).

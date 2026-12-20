@@ -1,7 +1,10 @@
 // Tests for the repository tools (site build, link check, media sizes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rewriteHead, SITE_URL, check } from './build-site.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { rewriteHead, SITE_URL, check, build, redirectPage, redirectTarget, redirects } from './build-site.mjs';
 import { markdownLinks, htmlLinks } from './check-links.mjs';
 import { loopSize, heroTimes, heroDelays, HERO } from './readme-media.mjs';
 import { thumbSize } from './gallery-posters.mjs';
@@ -48,6 +51,38 @@ test('loopSize picks the smallest whole multiple at least 400 px wide', () => {
 
 test('docs/ matches a fresh build of the site and has every poster', () => {
   assert.deepEqual(check(), []);
+});
+
+test('redirectPage sends to the new page, keeps the query, and is read back by redirectTarget', () => {
+  const html = redirectPage('01-new-name.html');
+  assert.match(html, /<meta http-equiv="refresh" content="0; url=01-new-name.html">/);
+  assert.match(html, new RegExp(`<link rel="canonical" href="${SITE_URL}examples/01-new-name.html">`));
+  assert.match(html, /location\.search \+ location\.hash/);
+  assert.match(html, /<a href="01-new-name.html">/, 'a plain link for the link checker and for no-script readers');
+  assert.equal(redirectTarget(html), '01-new-name.html');
+  assert.equal(redirectTarget('<!doctype html><title>A scene</title>'), null);
+  assert.throws(() => redirectPage('../index.html'), /bad redirect target/);
+});
+
+test('build keeps redirect pages, check skips them but flags a missing target or a hidden page', () => {
+  const site = build(fs.mkdtempSync(path.join(os.tmpdir(), 'site-test-')));
+  try {
+    const real = fs.readdirSync(path.join(site, 'examples')).find((n) => /^\d\d-.+\.html$/.test(n));
+    fs.writeFileSync(path.join(site, 'examples', '00-old-good.html'), redirectPage(real));
+    fs.writeFileSync(path.join(site, 'examples', '00-old-bad.html'), redirectPage('99-nowhere.html'));
+    build(site);
+    assert.deepEqual(redirects(site).map((r) => r.name).sort(), ['00-old-bad.html', '00-old-good.html']);
+    fs.writeFileSync(path.join(site, 'examples', real), redirectPage('99-nowhere.html'));
+    const diffs = check(site).filter((d) => !d.startsWith('missing poster'));
+    assert.deepEqual(diffs.sort(), [
+      'missing in docs/: examples/' + real,
+      'redirect hides a page: docs/examples/' + real,
+      'redirect to a missing page: docs/examples/' + real + ' -> 99-nowhere.html',
+      'redirect to a missing page: docs/examples/00-old-bad.html -> 99-nowhere.html',
+    ].sort());
+  } finally {
+    fs.rmSync(site, { recursive: true, force: true });
+  }
 });
 
 test('heroTimes covers the whole loop at an even step, with no cap on the frame count', () => {
