@@ -4,7 +4,8 @@
 // The gallery posters live in docs/captures/ (made by tools/gallery-posters.mjs) and are kept.
 // So are the redirect pages in docs/examples/ left at the addresses of renamed examples
 // (marked by <meta name="moved-to">): links shared before a rename keep working.
-// Only the gallery's <head> is changed (title, description, Open Graph, Twitter).
+// Only the <head> of the gallery and of each example page is changed (title, description, canonical URL,
+// Open Graph, Twitter, JSON-LD: tools/site-meta.mjs); sitemap.xml and robots.txt are written next to them.
 //
 //   node tools/build-site.mjs            rebuild docs/
 //   node tools/build-site.mjs --check    exit 1 if docs/ differs from the skill
@@ -12,48 +13,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SITE_URL, SOCIAL_IMAGE, pngSize, rewriteExample, sitemap, robots, indexHead } from './site-meta.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'dithering-animation');
 export const DOCS = path.join(ROOT, 'docs');
-const SOCIAL = path.join(ROOT, 'assets', 'social.png');
 
-export const SITE_URL = 'https://nicolasbataille.github.io/dithering-animation-skill/';
-const TITLE = 'Dithering animation · a skill for coding agents';
-const DESCRIPTION = 'Looping dithered animations as standalone HTML pages: tilt-shift 3D dioramas, '
-  + 'pixel-art scenes, glyph scenes and quiet site backgrounds. 70 examples, Bayer, blue noise, 39 palettes.';
+const SOCIAL = path.join(ROOT, 'social-preview.png');
 
 const COPY = ['engine', 'examples'];
 const KEEP = 'captures';
 const EXAMPLES = 'examples';
 const MOVED = /<meta name="moved-to" content="([\w-]+\.html)">/;
 
-function head() {
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const image = SITE_URL + 'social.png';
-  return [
-    `<title>${esc(TITLE)}</title>`,
-    `<meta name="description" content="${esc(DESCRIPTION)}">`,
-    `<link rel="canonical" href="${SITE_URL}">`,
-    '<meta name="theme-color" content="#0b0c12">',
-    '<meta property="og:type" content="website">',
-    `<meta property="og:url" content="${SITE_URL}">`,
-    `<meta property="og:title" content="${esc(TITLE)}">`,
-    `<meta property="og:description" content="${esc(DESCRIPTION)}">`,
-    `<meta property="og:image" content="${image}">`,
-    '<meta property="og:image:width" content="1280">',
-    '<meta property="og:image:height" content="640">',
-    '<meta property="og:image:alt" content="A dithered island temple, seen from above like a scale model">',
-    '<meta name="twitter:card" content="summary_large_image">',
-    `<meta name="twitter:title" content="${esc(TITLE)}">`,
-    `<meta name="twitter:description" content="${esc(DESCRIPTION)}">`,
-    `<meta name="twitter:image" content="${image}">`,
-  ].join('\n');
-}
+export { SITE_URL };
 
 export function rewriteHead(html) {
   if (!/<title>[^<]*<\/title>/.test(html)) throw new Error('index.html has no <title> to replace');
-  return html.replace(/<title>[^<]*<\/title>/, head());
+  return html.replace(/<title>[^<]*<\/title>/, indexHead());
 }
 
 export function catalog(dir = path.join(SKILL, 'examples')) {
@@ -100,6 +77,13 @@ export function redirects(site) {
   });
 }
 
+/** Size of an example's gallery poster (the share image of its page); the posters are not rebuilt here. */
+function posterSize(e) {
+  const file = path.join(DOCS, KEEP, e.id + '.png');
+  if (!fs.existsSync(file)) throw new Error(`missing poster ${path.relative(ROOT, file)}: run node tools/gallery-posters.mjs ${e.id}`);
+  return pngSize(fs.readFileSync(file));
+}
+
 /** Writes every generated file of the site into out (captures/ and redirect pages are left alone). */
 export function build(out) {
   fs.mkdirSync(out, { recursive: true });
@@ -111,7 +95,14 @@ export function build(out) {
     if (!fs.existsSync(file)) fs.writeFileSync(file, r.html);
   }
   fs.writeFileSync(path.join(out, 'index.html'), rewriteHead(fs.readFileSync(path.join(SKILL, 'index.html'), 'utf8')));
-  fs.copyFileSync(SOCIAL, path.join(out, 'social.png'));
+  const entries = catalog();
+  for (const e of entries) {
+    const file = path.join(out, EXAMPLES, e.file);
+    fs.writeFileSync(file, rewriteExample(fs.readFileSync(file, 'utf8'), e, posterSize(e)));
+  }
+  fs.writeFileSync(path.join(out, 'sitemap.xml'), sitemap(entries));
+  fs.writeFileSync(path.join(out, 'robots.txt'), robots());
+  fs.copyFileSync(SOCIAL, path.join(out, SOCIAL_IMAGE));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   return out;
 }

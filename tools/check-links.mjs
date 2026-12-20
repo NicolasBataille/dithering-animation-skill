@@ -62,7 +62,7 @@ function checkSiteRuntime(problems) {
   for (const tag of ['og:title', 'og:description', 'og:image', 'twitter:card', 'twitter:image']) {
     if (!index.includes(`"${tag}"`)) problems.push(`docs/index.html: missing ${tag}`);
   }
-  if (!fs.existsSync(path.join(SITE, 'social.png'))) problems.push('docs: social.png missing');
+  for (const f of ['social.png', 'sitemap.xml', 'robots.txt']) if (!fs.existsSync(path.join(SITE, f))) problems.push(`docs: ${f} missing`);
 }
 
 function main() {

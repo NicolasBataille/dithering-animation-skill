@@ -6,15 +6,28 @@
 
 An agent skill that makes dithered animations: tilt-shift 3D dioramas, pixel-art scenes and quiet site backgrounds, each one a single HTML page that loops without a seam.
 
-The pages open from `file://` and call nothing external. The skill ships with its engine, four templates, 70 worked examples and the tools an agent needs to check its own output.
+```sh
+npx skills add NicolasBataille/dithering-animation-skill
+```
 
-[Live gallery](https://nicolasbataille.github.io/dithering-animation-skill/) · [Example catalog](dithering-animation/CATALOG.md) · [SKILL.md](dithering-animation/SKILL.md)
+**[Live gallery](https://nicolasbataille.github.io/dithering-animation-skill/)**, all 70 scenes running in the browser · [Example catalog](dithering-animation/CATALOG.md) · [SKILL.md](dithering-animation/SKILL.md)
+
+The pages open from `file://` and call nothing external. The skill ships with its engine, four templates, 70 worked examples and the tools an agent needs to check its own output.
 
 ## Install
 
-The skill is the `dithering-animation/` folder. Nothing to build.
+`npx skills add` installs the skill for Claude Code, Codex, Cursor, Gemini CLI, Copilot and the other agents the [skills](https://github.com/vercel-labs/skills) installer knows. It asks which agents and whether to install for this project or for every project.
 
-**Claude Code.** Copy it into a skills directory:
+**As a Claude Code plugin.** The repository is also a plugin marketplace:
+
+```sh
+claude plugin marketplace add NicolasBataille/dithering-animation-skill
+claude plugin install dithering-animation@dithering-animation-skill
+```
+
+or, inside a session, `/plugin marketplace add NicolasBataille/dithering-animation-skill` and then `/plugin install dithering-animation@dithering-animation-skill`.
+
+**By hand.** The skill is the `dithering-animation/` folder. Nothing to build.
 
 ```sh
 git clone https://github.com/NicolasBataille/dithering-animation-skill.git
@@ -22,15 +35,17 @@ cp -R dithering-animation-skill/dithering-animation ~/.claude/skills/        # e
 cp -R dithering-animation-skill/dithering-animation .claude/skills/          # this project only
 ```
 
-Claude Code picks it up at the next session and loads it when a request mentions dithering, pixel art, a diorama or a retro background. You can also call it by name: `/dithering-animation`.
+Claude Code picks it up at the next session and loads it when a request mentions dithering, pixel art, ASCII, a CRT look, a diorama or a retro background. You can also call it by name: `/dithering-animation`.
 
 **Claude apps.** Zip the folder (`dithering-animation/` at the root of the archive) and upload it from the Skills section of the settings.
 
-**Other agents** (Codex, Cursor, Gemini CLI, Copilot). Put the folder in your repository and point the agent at it, for example in `AGENTS.md`:
+**Other agents.** Put the folder in your repository and point the agent at it, for example in `AGENTS.md`:
 
 ```md
 For dithered animation, animated pixel art or dioramas, follow skills/dithering-animation/SKILL.md.
 ```
+
+If the skill is useful to you, a star on the repository helps other people find it.
 
 ## Use
 
@@ -146,7 +161,9 @@ dithering-animation/     the skill: copy this folder
   scripts/               preview, capture, shader check, docs generator
   tests/                 node --test suites
 docs/                    the demo site served by GitHub Pages (generated, plus the gallery posters and redirects from renamed pages)
-assets/                  images for this README and the social card
+assets/                  images for this README
+.claude-plugin/          plugin and marketplace manifests for Claude Code (also read by npx skills)
+social-preview.png       1280 × 640 social card, from a real render of the Aegean sanctuary
 tools/                   site build, gallery loops, link check, README media, their tests
 ```
 
